@@ -1,0 +1,30 @@
+# Static assets with weekly revalidation (more specific paths first)
+/assets/demo/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/mediapipe/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/mindar/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# Hashed Vite build output - immutable forever
+# Pattern matches files like /assets/index-abc123.js (content-hashed filenames)
+# This comes AFTER /assets/demo/* and /assets/models/* so those take precedence
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+# Security headers for all routes
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self)
