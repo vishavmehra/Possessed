@@ -4,7 +4,7 @@
 
 Collab Matchmaker looks at the user's creatures and proposes exactly three fusion pairings, each with a specific reason, so the user knows what to put on the Stitch operating table. It is a pure, deterministic function in `shared/matchmaker/`; it makes no network calls and uses no AI. Authority: `CLAUDE.md`, `docs/06_FEATURE_SPECIFICATIONS.md` section 6 (F22), `.kiro/steering/*.md`. Stretch tier: build only on top of a stable Stitch.
 
-**Implementation baseline (2026-11-25):** the logic and tests are written by a Kiro CLI session in this repository. No UI exists yet; wiring into `src/rituals/stitch/` is out of scope for this spec. Nothing here is a claim about live AI output: the reasons are generated from product and creature data by templates, and the UI must not present them as AI-written.
+**Implementation baseline (2026-11-25, re-audited 2026-11-25 (reconciliation pass)):** the logic and tests are written by a Kiro CLI session in this repository. Built: `shared/matchmaker/index.ts` (`suggestPairings` and the scoring helpers) and `shared/matchmaker/matchmaker.test.ts` (26 tests, all passing on 2026-11-25). Absent: any UI (nothing under `src/` imports the matchmaker; wiring into `src/rituals/stitch/` is out of scope for this spec), a recorded typecheck/lint run, a `docs/kirojournal.md` entry and a `docs/14` note. Nothing here is a claim about live AI output: the reasons are generated from product and creature data by templates, and the UI must not present them as AI-written.
 
 ## Glossary
 
