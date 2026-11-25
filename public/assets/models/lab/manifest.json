@@ -9,7 +9,7 @@
       "file": "lab/env-operating-table-v01.glb",
       "url": "/assets/models/lab/env-operating-table-v01.glb",
       "role": "ENV-002 / STITCH-001/002: Stitch screen centrepiece (table, clamps, towers, lamp, lever)",
-      "bytes": 1196580,
+      "bytes": 1136548,
       "triangles": 41770,
       "drawCalls": 48,
       "boundsMin": [
@@ -88,7 +88,7 @@
       "file": "lab/prop-specimen-jar-v01.glb",
       "url": "/assets/models/lab/prop-specimen-jar-v01.glb",
       "role": "Lab prop: translucent specimen jar (decor, Summon/Codex dressing)",
-      "bytes": 179896,
+      "bytes": 178972,
       "triangles": 6492,
       "drawCalls": 9,
       "boundsMin": [
@@ -123,7 +123,7 @@
       "file": "lab/prop-ritual-pedestal-v01.glb",
       "url": "/assets/models/lab/prop-ritual-pedestal-v01.glb",
       "role": "Lab prop: ritual pedestal (Summon / Possess display stand)",
-      "bytes": 211856,
+      "bytes": 211260,
       "triangles": 7312,
       "drawCalls": 6,
       "boundsMin": [
@@ -158,7 +158,7 @@
       "file": "lab/prop-crypt-shelf-v01.glb",
       "url": "/assets/models/lab/prop-crypt-shelf-v01.glb",
       "role": "ENV-003: Crypt shelf unit with 6 creature slots",
-      "bytes": 201180,
+      "bytes": 200360,
       "triangles": 6080,
       "drawCalls": 8,
       "boundsMin": [
@@ -218,7 +218,7 @@
       "file": "lab/prop-lever-v01.glb",
       "url": "/assets/models/lab/prop-lever-v01.glb",
       "role": "Standalone lever with LeverPull clip",
-      "bytes": 112756,
+      "bytes": 110804,
       "triangles": 3680,
       "drawCalls": 12,
       "boundsMin": [
@@ -259,7 +259,7 @@
       "file": "lab/env-lab-entrance-v01.glb",
       "url": "/assets/models/lab/env-lab-entrance-v01.glb",
       "role": "Entrance screen: lancet door + portal, hinge nodes, DoorOpen clip",
-      "bytes": 476572,
+      "bytes": 461196,
       "triangles": 15384,
       "drawCalls": 23,
       "boundsMin": [
@@ -342,7 +342,7 @@
       "file": "lab/env-lab-backdrop-v01.glb",
       "url": "/assets/models/lab/env-lab-backdrop-v01.glb",
       "role": "Crypt/Possess backdrop kit: floor, walls, 3 alcoves, ceiling beams, mount empties",
-      "bytes": 599592,
+      "bytes": 590884,
       "triangles": 19416,
       "drawCalls": 8,
       "boundsMin": [
@@ -432,7 +432,7 @@
       "file": "lab/prop-candle-cluster-v01.glb",
       "url": "/assets/models/lab/prop-candle-cluster-v01.glb",
       "role": "Instancable candle cluster (5 candles, flame empties)",
-      "bytes": 77864,
+      "bytes": 77228,
       "triangles": 2244,
       "drawCalls": 5,
       "boundsMin": [
@@ -487,7 +487,7 @@
       "file": "lab/prop-lamp-cluster-v01.glb",
       "url": "/assets/models/lab/prop-lamp-cluster-v01.glb",
       "role": "Instancable hanging lamp cluster (3 dome lamps, bulb empties)",
-      "bytes": 97492,
+      "bytes": 97016,
       "triangles": 3704,
       "drawCalls": 5,
       "boundsMin": [
@@ -537,7 +537,7 @@
       "file": "lab/env-fusion-machinery-v01.glb",
       "url": "/assets/models/lab/env-fusion-machinery-v01.glb",
       "role": "Stitch: Tesla coils, rod array, cables, emitter empties aligned to the operating table",
-      "bytes": 470356,
+      "bytes": 456340,
       "triangles": 15924,
       "drawCalls": 24,
       "boundsMin": [

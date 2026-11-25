@@ -1,0 +1,325 @@
+{
+  "generatedAt": "2026-11-25T14:00:40.392Z",
+  "origin": "http://127.0.0.1:5173",
+  "generator": "bakeHauntedLabel (src/engine/ar/renderLabel.ts) in headless Chromium via the dev server",
+  "labels": [
+    {
+      "slug": "sauce-boss",
+      "size": "a6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_sauce-boss",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1240,
+        "height": 1748,
+        "bytes": 578881
+      },
+      "facts": [
+        {
+          "key": "Net volume",
+          "value": "500 ml",
+          "verified": true
+        },
+        {
+          "key": "Ingredients",
+          "value": "Tomatoes, sugar, vinegar, salt, spices",
+          "verified": true
+        },
+        {
+          "key": "Storage",
+          "value": "Keep refrigerated after opening and use within 8 weeks",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 423,
+        "width": 568,
+        "height": 800,
+        "byteLength": 601768,
+        "compileMs": 10179,
+        "level": "good",
+        "score": 0.7901515151515152,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (79/100, 423 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 10731,
+      "files": {
+        "png": "/assets/labels/sauce-boss-label-a6.png",
+        "mind": "/assets/labels/sauce-boss-label-a6.mind"
+      }
+    },
+    {
+      "slug": "sauce-boss",
+      "size": "us-4x6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_sauce-boss",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1200,
+        "height": 1800,
+        "bytes": 599417
+      },
+      "facts": [
+        {
+          "key": "Net volume",
+          "value": "500 ml",
+          "verified": true
+        },
+        {
+          "key": "Ingredients",
+          "value": "Tomatoes, sugar, vinegar, salt, spices",
+          "verified": true
+        },
+        {
+          "key": "Storage",
+          "value": "Keep refrigerated after opening and use within 8 weeks",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 437,
+        "width": 533,
+        "height": 800,
+        "byteLength": 614739,
+        "compileMs": 9076,
+        "level": "good",
+        "score": 0.8007575757575758,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (80/100, 437 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 9626,
+      "files": {
+        "png": "/assets/labels/sauce-boss-label-us-4x6.png",
+        "mind": "/assets/labels/sauce-boss-label-us-4x6.mind"
+      }
+    },
+    {
+      "slug": "zap-can",
+      "size": "a6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_zap-can",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1240,
+        "height": 1748,
+        "bytes": 569497
+      },
+      "facts": [
+        {
+          "key": "Flavour",
+          "value": "Volt Berry",
+          "verified": true
+        },
+        {
+          "key": "Net volume",
+          "value": "250 ml",
+          "verified": true
+        },
+        {
+          "key": "Caffeine",
+          "value": "80 mg per 250 ml can",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 396,
+        "width": 568,
+        "height": 800,
+        "byteLength": 564612,
+        "compileMs": 2590,
+        "level": "good",
+        "score": 0.7696969696969698,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (77/100, 396 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 3149,
+      "files": {
+        "png": "/assets/labels/zap-can-label-a6.png",
+        "mind": "/assets/labels/zap-can-label-a6.mind"
+      }
+    },
+    {
+      "slug": "zap-can",
+      "size": "us-4x6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_zap-can",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1200,
+        "height": 1800,
+        "bytes": 598174
+      },
+      "facts": [
+        {
+          "key": "Flavour",
+          "value": "Volt Berry",
+          "verified": true
+        },
+        {
+          "key": "Net volume",
+          "value": "250 ml",
+          "verified": true
+        },
+        {
+          "key": "Caffeine",
+          "value": "80 mg per 250 ml can",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 425,
+        "width": 533,
+        "height": 800,
+        "byteLength": 582162,
+        "compileMs": 2537,
+        "level": "good",
+        "score": 0.7916666666666667,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (79/100, 425 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 3388,
+      "files": {
+        "png": "/assets/labels/zap-can-label-us-4x6.png",
+        "mind": "/assets/labels/zap-can-label-us-4x6.mind"
+      }
+    },
+    {
+      "slug": "grandpa-mug",
+      "size": "a6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_grandpa-mug",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1240,
+        "height": 1748,
+        "bytes": 584683
+      },
+      "facts": [
+        {
+          "key": "Capacity",
+          "value": "350 ml",
+          "verified": true
+        },
+        {
+          "key": "Material",
+          "value": "Glazed stoneware",
+          "verified": true
+        },
+        {
+          "key": "Dishwasher safe",
+          "value": "Yes",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 397,
+        "width": 568,
+        "height": 800,
+        "byteLength": 563659,
+        "compileMs": 2645,
+        "level": "good",
+        "score": 0.7704545454545455,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (77/100, 397 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 3053,
+      "files": {
+        "png": "/assets/labels/grandpa-mug-label-a6.png",
+        "mind": "/assets/labels/grandpa-mug-label-a6.mind"
+      }
+    },
+    {
+      "slug": "grandpa-mug",
+      "size": "us-4x6",
+      "density": "standard",
+      "url": "http://127.0.0.1:5173/h/demo_creature_grandpa-mug",
+      "qrModules": 33,
+      "qrSymbolMm": 22.35,
+      "qrPixelMismatches": 0,
+      "png": {
+        "width": 1200,
+        "height": 1800,
+        "bytes": 559615
+      },
+      "facts": [
+        {
+          "key": "Capacity",
+          "value": "350 ml",
+          "verified": true
+        },
+        {
+          "key": "Material",
+          "value": "Glazed stoneware",
+          "verified": true
+        },
+        {
+          "key": "Dishwasher safe",
+          "value": "Yes",
+          "verified": true
+        }
+      ],
+      "notes": [],
+      "target": {
+        "ok": true,
+        "featureCount": 429,
+        "width": 533,
+        "height": 800,
+        "byteLength": 578193,
+        "compileMs": 2378,
+        "level": "good",
+        "score": 0.7946969696969697,
+        "warnings": [],
+        "advice": {
+          "level": "good",
+          "meetsThreshold": true,
+          "message": "Tracking estimate good (79/100, 429 feature points). This is an estimate: test a printed copy before the demo."
+        }
+      },
+      "wallMs": 3095,
+      "files": {
+        "png": "/assets/labels/grandpa-mug-label-us-4x6.png",
+        "mind": "/assets/labels/grandpa-mug-label-us-4x6.mind"
+      }
+    }
+  ]
+}
