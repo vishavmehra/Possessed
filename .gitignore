@@ -25,3 +25,5 @@ playwright-report
 !README.md
 /docs/
 *.pdf
+# Kiroween requires .kiro to be committed: its specs and steering are the one .md exception
+!.kiro/**/*.md
