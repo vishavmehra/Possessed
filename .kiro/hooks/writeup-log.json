@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "writeup-log-after-task",
+      "description": "Docs journaling. After a spec task finishes, the agent drafts a factual entry for docs/kirojournal.md. docs/19 section 6.5 names the Stop event; PostTaskExec is used instead because an agent-prompt hook on Stop re-enters the agent every turn and could loop (Kiro does not document loop protection). The entry is a DRAFT for human review (journal rule 3: agent work must be reviewed before it is claimed). Not executed by Kiro yet.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "agent",
+        "prompt": "Append ONE entry to docs/kirojournal.md (append only; never edit or delete existing text) using the Development entry template in section 3 of that file. Rules: (1) Title it with the spec task you just ran and put 'DRAFT - hook-generated, needs human review' on the first line of the entry. (2) Developer / Agent: record that this was Kiro (state the surface you are actually running in: IDE, CLI or Web) and name the spec and task. (3) Only list files you actually changed in this task. (4) In the Tests table write 'Passed' or 'Failed' ONLY for commands you actually ran in this task, with the exact command and the real result; otherwise write 'Not run'. Never infer or invent results. (5) If no defect was found write exactly: No specific defect was discovered during this session. (6) Tick only the Kiro capabilities genuinely used in this task (Spec-driven development, Steering if a steering rule changed your output, Hook if this very hook counts, Custom agent, MCP) and explain how. (7) Do not attribute any Claude Code work to Kiro. (8) Do not record secrets or private data. (9) Do not commit or push. Keep it concise."
+      }
+    }
+  ]
+}

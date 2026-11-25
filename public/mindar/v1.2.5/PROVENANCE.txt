@@ -1,0 +1,21 @@
+Vendored MindAR image-tracking runtime (prebuilt, unmodified)
+=============================================================
+
+Package : mind-ar@1.2.5  (npm, published 2024-01-16)  https://github.com/hiukim/mind-ar-js
+License : MIT (see LICENSE-mind-ar.txt). The bundle also contains TensorFlow.js
+          (Apache-2.0, license headers are preserved inside controller-*.js).
+Files   : copied byte-for-byte from the package's dist/ folder:
+            mindar-image.prod.js     a21eef9a98ed73aee589a219b35e580c50b501c6f50f88d6eed16dcef9b8dec2
+            controller-mGt1s8dJ.js   98a90806c01077a46fc5a3daddc6441ac9d61c5b85b3cc09d3f0b2087d228713
+            ui-fBadYuor.js           aed9538fec28fecfb0a564da48fbf053ac2549d3314746e67182d381b3a24c31
+
+Why vendored instead of `npm install mind-ar`:
+  - mind-ar depends on `canvas` (node-canvas, native) whose install script fails to build on
+    current Node/Windows and can abort the whole install;
+  - it drags @tensorflow/tfjs + mathjs + a 13 MB package into node_modules for code that is only
+    ever needed on /lab/ar and /haunt;
+  - it is loaded lazily at runtime (src/engine/ar/mindar.ts) so it never enters the main bundle.
+
+Only the image-target Compiler and Controller are used (our own three.js renderer drives the
+scene; MindAR's MindARThree/UI wrappers are not used). To upgrade: copy the new dist/ files into
+a new v<version>/ folder, update MINDAR_VERSION in src/engine/ar/mindar.ts and re-run the AR tests.

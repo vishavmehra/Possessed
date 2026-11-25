@@ -1,0 +1,427 @@
+{
+  "file": "env-lab-entrance-v01.glb",
+  "bytes": 476572,
+  "mb": 0.454,
+  "triangles": 15384,
+  "vertices": 11421,
+  "primitives_drawcalls": 23,
+  "mesh_nodes": 4,
+  "nodes_total": 14,
+  "bounds_min": [
+    -3.65,
+    -0.26,
+    -1.81
+  ],
+  "bounds_max": [
+    3.65,
+    5.6,
+    1.65
+  ],
+  "size_xyz": [
+    7.3,
+    5.86,
+    3.46
+  ],
+  "empties": {
+    "hinge_L": [
+      -1.115,
+      0.0,
+      -0.05
+    ],
+    "hinge_R": [
+      1.115,
+      0.0,
+      -0.05
+    ],
+    "keystone_eye": [
+      0.0,
+      4.2687,
+      0.62
+    ],
+    "lamp_arch": [
+      0.0,
+      4.6,
+      1.0
+    ],
+    "lamp_L": [
+      -2.15,
+      3.1,
+      0.64
+    ],
+    "lamp_R": [
+      2.15,
+      3.1,
+      0.64
+    ],
+    "portal_light": [
+      0.0,
+      1.9,
+      -1.2
+    ],
+    "sigil_eye": [
+      0.0,
+      1.78,
+      0.04
+    ],
+    "threshold": [
+      0.0,
+      0.12,
+      1.15
+    ],
+    "LabEntrance": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "door_L",
+    "door_R",
+    "entrance_frame",
+    "portal_glow"
+  ],
+  "animations": [
+    {
+      "name": "DoorOpen",
+      "duration_s": 2.4,
+      "start_s": 0,
+      "channels": [
+        "hinge_L.rotation",
+        "hinge_R.rotation"
+      ],
+      "rotation": {
+        "node": "hinge_L",
+        "keys": 73,
+        "first_deg": 0.0,
+        "last_deg": 100.0,
+        "axis": "y",
+        "node_rest_deg": 0.0,
+        "max_abs_deg": 100.87,
+        "per_node": [
+          {
+            "node": "hinge_L",
+            "keys": 73,
+            "first_deg": 0.0,
+            "last_deg": 100.0,
+            "axis": "y",
+            "node_rest_deg": 0.0,
+            "max_abs_deg": 100.87
+          },
+          {
+            "node": "hinge_R",
+            "keys": 73,
+            "first_deg": 0.0,
+            "last_deg": -100.0,
+            "axis": "y",
+            "node_rest_deg": 0.0,
+            "max_abs_deg": 100.86
+          }
+        ]
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "stone",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.105,
+        0.095,
+        0.147,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "bonestone",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.723,
+        0.658,
+        0.521,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8199999928474426,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "candy",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        1,
+        0.195,
+        0.01,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.44999998807907104,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "bulb",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.037,
+        0.021,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.4000000059604645,
+      "emissive": [
+        1,
+        0.88,
+        0.644
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "portal_a",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.023,
+        0.01,
+        0.091,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.28,
+        0.116,
+        1
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "portal_b",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.027,
+        0.102,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.584,
+        0.456,
+        1
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "portal_c",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.068,
+        0.058,
+        0.04,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        1,
+        0.896,
+        0.73
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 15384,
+    "mesh_objects": 4,
+    "bounds_gltf": {
+      "min": [
+        -3.65,
+        -0.26,
+        -1.81
+      ],
+      "max": [
+        3.65,
+        5.6,
+        1.65
+      ]
+    },
+    "empties": [
+      "LabEntrance",
+      "hinge_L",
+      "hinge_R",
+      "keystone_eye",
+      "lamp_L",
+      "lamp_R",
+      "lamp_arch",
+      "portal_light",
+      "sigil_eye",
+      "threshold"
+    ],
+    "actions": [
+      {
+        "name": "DoorOpen",
+        "frame_range": [
+          0.0,
+          72.0
+        ]
+      }
+    ]
+  },
+  "preview": "docs/assets-preview/lab/env-lab-entrance-v01.png"
+}

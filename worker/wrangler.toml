@@ -1,0 +1,35 @@
+# Spirit Router (Cloudflare Worker). Run locally with:  cd worker && npx wrangler dev   (listens on :8787; Vite proxies /api there)
+name = "possessed-spirit"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+ENVIRONMENT = "development"
+# Production: set ENVIRONMENT = "production" and ALLOWED_ORIGINS = "https://your-site.example"
+
+# Secrets are NEVER put here. Set them with:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put WHISPERS_READ_TOKEN
+# Local dev reads them from worker/.dev.vars (see .dev.vars.example).
+
+# Haunted Arena rooms: SQLite-backed Durable Object (works on the free plan). Class is exported from src/index.ts.
+[[durable_objects.bindings]]
+name = "ARENA_ROOM"
+class_name = "ArenaRoom"
+
+[[migrations]]
+tag = "arena-v1"
+new_sqlite_classes = ["ArenaRoom"]
+
+# --- optional bindings (documented, commented until the namespaces exist) ---
+# Without SPIRIT_KV the cache, rate limiter and whispers live in per-isolate memory (fine for dev/demo).
+# [[kv_namespaces]]
+# binding = "SPIRIT_KV"
+# id = "<npx wrangler kv namespace create SPIRIT_KV>"
+
+# D1 is reserved for a future Whispers analytics store; the current code does not use it.
+# [[d1_databases]]
+# binding = "SPIRIT_DB"
+# database_name = "possessed"
+# database_id = "<npx wrangler d1 create possessed>"

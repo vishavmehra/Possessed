@@ -1,0 +1,253 @@
+{
+  "file": "prop-lever-v01.glb",
+  "bytes": 112756,
+  "mb": 0.108,
+  "triangles": 3680,
+  "vertices": 2480,
+  "primitives_drawcalls": 12,
+  "mesh_nodes": 2,
+  "nodes_total": 4,
+  "bounds_min": [
+    -0.48,
+    0.0,
+    -0.2093
+  ],
+  "bounds_max": [
+    0.48,
+    1.0335,
+    0.28
+  ],
+  "size_xyz": [
+    0.96,
+    1.0335,
+    0.4893
+  ],
+  "empties": {
+    "lever_hinge": [
+      0.0,
+      0.445,
+      0.085
+    ],
+    "Lever": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "lever",
+    "lever_base"
+  ],
+  "animations": [
+    {
+      "name": "LeverPull",
+      "duration_s": 0.8,
+      "start_s": 0,
+      "channels": [
+        "lever.rotation"
+      ],
+      "rotation": {
+        "keys": 25,
+        "first_deg": -36.0,
+        "last_deg": 36.0,
+        "axis": "z",
+        "node_rest_deg": -36.0
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "candy",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        1,
+        0.195,
+        0.01,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.44999998807907104,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "candy_glow",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.01,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        1,
+        0.195,
+        0.01
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 3680,
+    "mesh_objects": 2,
+    "bounds_gltf": {
+      "min": [
+        -0.48,
+        0.0,
+        -0.209
+      ],
+      "max": [
+        0.48,
+        1.033,
+        0.28
+      ]
+    },
+    "empties": [
+      "Lever",
+      "lever_hinge"
+    ],
+    "actions": [
+      {
+        "name": "LeverPull",
+        "frame_range": [
+          0.0,
+          24.0
+        ]
+      }
+    ]
+  },
+  "preview": "docs/assets-preview/lab/prop-lever-v01.png"
+}

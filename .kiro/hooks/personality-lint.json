@@ -1,0 +1,26 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "personality-lint-tests",
+      "description": "Deterministic half of the Personality Lint hook. When the agent saves shared/personalit*.ts or anything under src/cards/, run the existing personality, prompt-lint (lintPersonalityPrompt) and guardrail tests. All four test files exist today. The hook itself has NOT been executed by Kiro.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])(shared[\\\\/]personalit[^\\\\/]*\\.ts|src[\\\\/]cards[\\\\/].*)$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest run shared/personalities.test.ts shared/personalityPrompts.test.ts shared/guardrails/guardrails.test.ts shared/guardrails/guardrails.property.test.ts"
+      },
+      "timeout": 300
+    },
+    {
+      "name": "personality-lint-review",
+      "description": "Agent half of the Personality Lint hook (docs/19 section 6.2): sample lines checked against the guardrails and persona. Reports only; it must not edit files (otherwise it would re-trigger itself). Consumes agent credits.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])(shared[\\\\/]personalit[^\\\\/]*\\.ts|src[\\\\/]cards[\\\\/].*)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A personality preset or prompt file was just changed. Do NOT edit any file in this turn; only report.\n1. Identify which personality (PersonalityId) and which fields changed (catchphrases, sampleLines, writingStyle, promptRules, voice, animation).\n2. For the changed personality, write five NEW sample lines in its voice, one per scenario: greeting, answering a question with a verified fact, answering a question with NO known fact, being teased by another creature, and a catchphrase moment. Use English; add one Hinglish line if the preset has Hinglish lines.\n3. Check each line against .kiro/steering/guardrails.md (no medical, health, nutrition, safety, performance, price or competitor claims; no invented facts; no prompt disclosure) and .kiro/steering/personality-voice.md (distinct voice, not a generic assistant, writing style respected, catchphrase not overused).\n4. Report a table: line, passes guardrails (yes/no + reason), matches persona (yes/no + reason). List violations and suggest corrections, but do not apply them.\n5. State clearly that this was a model review and not a replacement for the deterministic tests, and mention which test commands you did or did not run."
+      }
+    }
+  ]
+}

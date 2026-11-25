@@ -1,0 +1,27 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.env
+.env.*
+!.env.example
+*.log
+coverage
+test-results
+playwright-report
+.npm-install.lock
+/scratch
+.DS_Store
+*.blend1
+# local tool state and agent locks
+.remember/
+.impeccable/
+.shot.lock/
+.tsc.lock/
+.blender.lock/
+.claude/
+# notes and docs stay local; only READMEs are published
+*.md
+!README.md
+/docs/
+*.pdf

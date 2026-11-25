@@ -1,0 +1,413 @@
+{
+  "file": "env-operating-table-v01.glb",
+  "bytes": 1196580,
+  "mb": 1.141,
+  "triangles": 41770,
+  "vertices": 29184,
+  "primitives_drawcalls": 48,
+  "mesh_nodes": 10,
+  "nodes_total": 18,
+  "bounds_min": [
+    -2.23,
+    0.0,
+    -1.1311
+  ],
+  "bounds_max": [
+    2.3689,
+    3.02,
+    1.01
+  ],
+  "size_xyz": [
+    4.5989,
+    3.02,
+    2.1411
+  ],
+  "empties": {
+    "bolt_A": [
+      -0.3893,
+      1.8497,
+      -0.1452
+    ],
+    "bolt_B": [
+      0.3893,
+      1.8497,
+      -0.1452
+    ],
+    "lamp_light": [
+      0.0,
+      2.3,
+      -0.05
+    ],
+    "lever_hinge": [
+      1.92,
+      0.6,
+      0.61
+    ],
+    "seam_focus": [
+      0.0,
+      1.5,
+      0.0
+    ],
+    "slot_A": [
+      -0.68,
+      1.112,
+      0.0
+    ],
+    "slot_B": [
+      0.68,
+      1.112,
+      0.0
+    ],
+    "OperatingTable": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "clamps_A",
+    "clamps_B",
+    "indicator_idle",
+    "indicator_live",
+    "lamp",
+    "lever",
+    "straps",
+    "table_base",
+    "tower_A",
+    "tower_B"
+  ],
+  "animations": [
+    {
+      "name": "LeverPull",
+      "duration_s": 0.8,
+      "start_s": 0,
+      "channels": [
+        "lever.rotation"
+      ],
+      "rotation": {
+        "keys": 25,
+        "first_deg": -36.0,
+        "last_deg": 36.0,
+        "axis": "z",
+        "node_rest_deg": -36.0
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "candy_glow",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.01,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        1,
+        0.195,
+        0.01
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "bulb",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.037,
+        0.021,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.4000000059604645,
+      "emissive": [
+        1,
+        0.88,
+        0.644
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "candy",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        1,
+        0.195,
+        0.01,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.44999998807907104,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "leather",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.175,
+        0.054,
+        0.04,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.6200000047683716,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "porcelain",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.776,
+        0.716,
+        0.591,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.18000000715255737,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "violet_liquid",
+      "alphaMode": "BLEND",
+      "doubleSided": false,
+      "baseColor": [
+        0.105,
+        0.028,
+        0.631,
+        0.84
+      ],
+      "metallic": 0,
+      "roughness": 0.25,
+      "emissive": [
+        0.245,
+        0.102,
+        0.876
+      ],
+      "extensions": []
+    },
+    {
+      "name": "violet_glass",
+      "alphaMode": "BLEND",
+      "doubleSided": false,
+      "baseColor": [
+        0.258,
+        0.107,
+        0.922,
+        0.36
+      ],
+      "metallic": 0,
+      "roughness": 0.05999999865889549,
+      "emissive": [
+        0.116,
+        0.048,
+        0.415
+      ],
+      "extensions": []
+    },
+    {
+      "name": "copper",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.839,
+        0.323,
+        0.122,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 41770,
+    "mesh_objects": 10,
+    "bounds_gltf": {
+      "min": [
+        -2.23,
+        0.0,
+        -1.131
+      ],
+      "max": [
+        2.376,
+        3.02,
+        1.01
+      ]
+    },
+    "empties": [
+      "OperatingTable",
+      "bolt_A",
+      "bolt_B",
+      "lamp_light",
+      "lever_hinge",
+      "seam_focus",
+      "slot_A",
+      "slot_B"
+    ],
+    "actions": [
+      {
+        "name": "LeverPull",
+        "frame_range": [
+          0.0,
+          24.0
+        ]
+      }
+    ]
+  },
+  "preview": "docs/assets-preview/lab/env-operating-table-v01.png"
+}

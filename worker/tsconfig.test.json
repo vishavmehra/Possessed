@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM", "WebWorker"] },
+  "include": ["src/**/*.ts", "../shared/**/*.test.ts"],
+  "exclude": []
+}

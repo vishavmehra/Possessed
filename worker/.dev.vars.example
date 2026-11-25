@@ -1,0 +1,26 @@
+# Copy to worker/.dev.vars (git-ignored) for `npx wrangler dev`. NEVER commit real keys.
+# With no keys the router still works: every route answers from the labelled offline spirit (x-spirit-mode: offline).
+
+# --- provider keys (secrets) ---
+GEMINI_API_KEY=
+ANTHROPIC_API_KEY=
+
+# --- model ids (defaults shown; verify against each provider's live model list) ---
+# GEMINI_MODEL_FLASH=gemini-3.5-flash
+# GEMINI_MODEL_LITE=gemini-3.5-flash-lite
+# ANTHROPIC_MODEL_SONNET=claude-sonnet-5-5
+# ANTHROPIC_MODEL_HAIKU=claude-haiku-5-5
+# GEMINI_THINKING_LEVEL=low
+
+# --- routing override per task: provider:tier[,provider:tier...]  tiers: gemini flash|lite, anthropic sonnet|haiku ---
+# SPIRIT_ROUTE_FUSE=anthropic:sonnet,gemini:flash
+
+# --- behaviour ---
+# ENVIRONMENT=development        # "production" tightens CORS (no localhost) and closes GET /whispers without a token
+# ALLOWED_ORIGINS=https://possessed.example.com
+# WHISPERS_READ_TOKEN=           # bearer token for GET /whispers (required when ENVIRONMENT=production)
+# RATE_LIMIT_SALT=               # any random string
+# AI_REQUEST_TIMEOUT_MS=         # per-attempt cap (1000-60000)
+# AI_DAILY_CALL_BUDGET=          # max live provider calls per UTC day, blank = unlimited
+# AI_CACHE_ENABLED=true
+# WHISPER_RETENTION_DAYS=90

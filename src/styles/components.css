@@ -1,0 +1,556 @@
+/*
+ * Component layer for the Possessed kit (src/components/ui, effects, layout, cards).
+ * Rule: every keyframe ends in the resting state, so the reduced-motion collapse (base.css) is safe.
+ */
+
+/* ───────────────────────── Keyframes ───────────────────────── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.97); }
+}
+@keyframes sheet-in-bottom { from { transform: translate3d(0, 100%, 0); } to { transform: none; } }
+@keyframes sheet-out-bottom { from { transform: none; } to { transform: translate3d(0, 100%, 0); } }
+@keyframes sheet-in-right { from { transform: translate3d(100%, 0, 0); } to { transform: none; } }
+@keyframes sheet-out-right { from { transform: none; } to { transform: translate3d(100%, 0, 0); } }
+@keyframes sheet-in-left { from { transform: translate3d(-100%, 0, 0); } to { transform: none; } }
+@keyframes sheet-out-left { from { transform: none; } to { transform: translate3d(-100%, 0, 0); } }
+@keyframes sheet-in-top { from { transform: translate3d(0, -100%, 0); } to { transform: none; } }
+@keyframes sheet-out-top { from { transform: none; } to { transform: translate3d(0, -100%, 0); } }
+@keyframes accordion-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
+@keyframes accordion-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+@keyframes sigil-spin { to { transform: rotate(360deg); } }
+@keyframes sigil-spin-rev { to { transform: rotate(-360deg); } }
+@keyframes blink-led {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes sticker-slap {
+  0% { opacity: 0; transform: scale(1.4) rotate(9deg); }
+  45% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1) rotate(var(--slap-rot, -4deg)); }
+}
+@keyframes stamp-thunk {
+  0% { opacity: 0; transform: scale(1.7) rotate(var(--stamp-rot, -4deg)); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1) rotate(var(--stamp-rot, -4deg)); }
+}
+@keyframes route-reveal {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes route-scan {
+  0% { opacity: 1; transform: translate3d(0, -12px, 0); }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(0, 100dvh, 0); }
+}
+@keyframes glitch-a {
+  0% { clip-path: inset(12% 0 70% 0); transform: translate3d(-4px, 0, 0); }
+  20% { clip-path: inset(62% 0 18% 0); transform: translate3d(3px, 0, 0); }
+  40% { clip-path: inset(30% 0 52% 0); transform: translate3d(-2px, 0, 0); }
+  60% { clip-path: inset(78% 0 4% 0); transform: translate3d(4px, 0, 0); }
+  80% { clip-path: inset(4% 0 86% 0); transform: translate3d(-3px, 0, 0); }
+  100% { clip-path: inset(50% 0 50% 0); transform: none; }
+}
+@keyframes glitch-b {
+  0% { clip-path: inset(70% 0 10% 0); transform: translate3d(4px, 0, 0); }
+  25% { clip-path: inset(8% 0 72% 0); transform: translate3d(-3px, 0, 0); }
+  50% { clip-path: inset(44% 0 36% 0); transform: translate3d(2px, 0, 0); }
+  75% { clip-path: inset(86% 0 2% 0); transform: translate3d(-4px, 0, 0); }
+  100% { clip-path: inset(50% 0 50% 0); transform: none; }
+}
+@keyframes glitch-shake {
+  0% { transform: none; }
+  25% { transform: translate3d(-1px, 0, 0) skewX(-5deg); }
+  50% { transform: translate3d(2px, 0, 0) skewX(3deg); }
+  75% { transform: translate3d(-1px, 0, 0) skewX(-1deg); }
+  100% { transform: none; }
+}
+@keyframes marquee-x { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@keyframes sheen-sweep {
+  from { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
+  to { transform: translate3d(220%, 0, 0) skewX(-18deg); }
+}
+@keyframes cursed-jitter {
+  0%, 90%, 100% { clip-path: inset(0 0 100% 0); transform: none; }
+  92% { clip-path: inset(18% 0 62% 0); transform: translate3d(-4px, 0, 0); }
+  94% { clip-path: inset(56% 0 26% 0); transform: translate3d(3px, 0, 0); }
+  96% { clip-path: inset(82% 0 6% 0); transform: translate3d(-2px, 0, 0); }
+}
+@keyframes rl-breathe {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.93); opacity: 0.7; }
+}
+@keyframes indeterminate-x { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
+@keyframes kinetic-char {
+  from { opacity: 0; transform: translate3d(0, 0.55em, 0) rotate(6deg); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(-20% -10% -25% -10%); }
+}
+
+/* ───────────────────────── Sticker button (StickerButton / IconButton) ───────────────────────── */
+@layer components {
+  .sb {
+    --sb-face: var(--color-ecto);
+    --sb-text: var(--color-void);
+    --sb-edge: var(--color-ink);
+    --sb-slab: var(--color-bone);
+    --sb-slab-edge: var(--color-ink);
+    --sb-depth: 4px;
+    --sb-h: 44px;
+    --sb-px: 18px;
+    --sb-fs: 0.8125rem;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    vertical-align: middle;
+    flex: none;
+    padding: 0 var(--sb-depth) var(--sb-depth) 0;
+    border: 0;
+    border-radius: var(--radius-sticker);
+    background: none;
+    color: var(--sb-text);
+    cursor: pointer;
+    text-decoration: none;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sb:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+  .sb__slab {
+    position: absolute;
+    inset: var(--sb-depth) 0 0 var(--sb-depth);
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--sb-slab);
+    border: 2px solid var(--sb-slab-edge);
+  }
+  .sb__face {
+    position: relative;
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6em;
+    min-height: var(--sb-h);
+    padding: 0 var(--sb-px);
+    overflow: hidden;
+    border: 2px solid var(--sb-edge);
+    border-radius: inherit;
+    background: var(--sb-face);
+    color: var(--sb-text);
+    font-family: var(--font-sans);
+    font-size: var(--sb-fs);
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow:
+      inset 0 2px 0 0 rgb(255 255 255 / 0.32),
+      inset 0 -3px 0 0 rgb(0 0 0 / 0.16);
+    transition:
+      transform var(--dur-micro) var(--ease-out),
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+  .sb__face svg {
+    width: 1.2em;
+    height: 1.2em;
+    flex: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .sb:not(:disabled, [aria-disabled='true'], [data-loading]):hover .sb__face {
+      transform: translate3d(-1px, -1px, 0);
+    }
+  }
+  .sb:not(:disabled, [aria-disabled='true'], [data-loading]):active .sb__face {
+    transform: translate3d(var(--sb-depth), var(--sb-depth), 0) scale(1.015, 0.955);
+    transition-duration: 70ms;
+  }
+
+  .sb[data-size='sm'] { --sb-h: 34px; --sb-px: 12px; --sb-fs: 0.71875rem; --sb-depth: 3px; }
+  .sb[data-size='lg'] { --sb-h: 56px; --sb-px: 26px; --sb-fs: 0.9375rem; --sb-depth: 5px; }
+  @media (pointer: coarse) {
+    .sb[data-size='sm'] { --sb-h: 40px; }
+  }
+  .sb[data-block] { display: flex; width: 100%; }
+
+  .sb[data-variant='secondary'] {
+    --sb-face: var(--color-tomb);
+    --sb-text: var(--color-bone);
+    --sb-edge: color-mix(in oklab, var(--color-bone) 82%, transparent);
+    --sb-slab: var(--color-rune);
+    --sb-slab-edge: var(--color-rune);
+  }
+  .sb[data-variant='secondary'] .sb__face { box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08); }
+  @media (hover: hover) and (pointer: fine) {
+    .sb[data-variant='secondary']:not(:disabled, [aria-disabled='true']):hover { --sb-face: var(--color-slab); }
+  }
+
+  .sb[data-variant='ghost'] {
+    --sb-face: transparent;
+    --sb-text: var(--color-bone);
+    --sb-edge: var(--color-rune);
+    --sb-depth: 0px;
+  }
+  .sb[data-variant='ghost'] .sb__slab { display: none; }
+  .sb[data-variant='ghost'] .sb__face { box-shadow: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .sb[data-variant='ghost']:not(:disabled, [aria-disabled='true']):hover {
+      --sb-face: var(--color-tomb);
+      --sb-edge: color-mix(in oklab, var(--color-bone) 40%, transparent);
+    }
+  }
+  .sb[data-variant='ghost']:not(:disabled, [aria-disabled='true'], [data-loading]):active .sb__face {
+    transform: scale(0.97);
+  }
+
+  .sb[data-variant='danger'] {
+    --sb-face: var(--color-blood);
+    --sb-text: var(--color-void);
+  }
+  .sb[data-variant='danger'] .sb__slab {
+    background: repeating-linear-gradient(-45deg, var(--color-blood) 0 5px, var(--color-ink) 5px 10px);
+  }
+
+  .sb[data-variant='special'] {
+    --sb-face: var(--color-violet);
+    --sb-text: var(--color-void);
+  }
+  .sb[data-variant='special'] .sb__face::after {
+    content: '';
+    position: absolute;
+    inset: -2px auto -2px 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    pointer-events: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .sb[data-variant='special']:not(:disabled, [aria-disabled='true']):hover .sb__face::after {
+      animation: sheen-sweep 700ms var(--ease-out) both;
+    }
+  }
+
+  .sb:disabled,
+  .sb[aria-disabled='true'] {
+    --sb-face: var(--color-slab);
+    --sb-text: var(--color-dust);
+    --sb-edge: var(--color-rune);
+    --sb-slab: transparent;
+    --sb-slab-edge: var(--color-slab);
+    cursor: not-allowed;
+  }
+  .sb:disabled .sb__face,
+  .sb[aria-disabled='true'] .sb__face { box-shadow: none; }
+  .sb:disabled .sb__slab,
+  .sb[aria-disabled='true'] .sb__slab { background: none; border-style: dashed; }
+  .sb[data-loading] { cursor: progress; }
+  .sb[data-loading] .sb__face { transform: translate3d(calc(var(--sb-depth) / 2), calc(var(--sb-depth) / 2), 0); }
+
+  /* Square icon variant (IconButton) */
+  .sb[data-shape='square'] .sb__face { padding: 0; width: var(--sb-h); }
+  .sb[data-shape='square'] .sb__face svg { width: 1.25rem; height: 1.25rem; }
+  .sb[data-shape='square'][data-size='sm'] .sb__face svg { width: 1.05rem; height: 1.05rem; }
+  .sb[data-pressed='true'][data-variant='ghost'] {
+    --sb-face: color-mix(in oklab, var(--color-ecto) 14%, transparent);
+    --sb-edge: color-mix(in oklab, var(--color-ecto) 60%, transparent);
+    --sb-text: var(--color-ecto);
+  }
+
+  /* ───────────────────────── Stamp (rubber-stamp label) ───────────────────────── */
+  .stamp {
+    --stamp-color: var(--color-blood);
+    --stamp-rot: -4deg;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.42em 0.72em 0.36em;
+    border: 2px solid currentColor;
+    border-radius: var(--radius-stamp);
+    outline: 1px solid currentColor;
+    outline-offset: -5px;
+    color: var(--stamp-color);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: var(--tracking-stamp);
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: rotate(var(--stamp-rot));
+    -webkit-mask-image: var(--texture-ink);
+    mask-image: var(--texture-ink);
+    -webkit-mask-size: 150px;
+    mask-size: 150px;
+  }
+  .stamp[data-size='md'] { font-size: var(--text-label); padding: 0.5em 0.85em 0.42em; outline-offset: -6px; }
+  .stamp[data-size='lg'] { font-size: 1rem; padding: 0.55em 1em 0.48em; border-width: 3px; outline-width: 1.5px; outline-offset: -8px; }
+  .stamp[data-animate] { animation: stamp-thunk 260ms var(--ease-snap) both; }
+
+  /* ───────────────────────── Paper, tape, annotations ───────────────────────── */
+  .paper {
+    background-color: var(--color-bone);
+    background-image: var(--texture-paper);
+    background-size: 240px;
+    color: var(--color-void);
+  }
+  .tape {
+    position: absolute;
+    width: 76px;
+    height: 22px;
+    background-color: color-mix(in oklab, var(--color-bone) 26%, transparent);
+    background-image: var(--texture-paper);
+    background-size: 120px;
+    clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .tape[data-pos='top'] { top: -11px; left: calc(50% - 38px); transform: rotate(-2.5deg); }
+  .tape[data-pos='tl'] { top: -8px; left: -18px; transform: rotate(-38deg); }
+  .tape[data-pos='tr'] { top: -8px; right: -18px; transform: rotate(38deg); }
+
+  /* ───────────────────────── Holo foil (HoloCard) ───────────────────────── */
+  .holo {
+    --holo-accent: var(--color-violet);
+    --holo-frame: var(--color-bone);
+    position: relative;
+    perspective: 900px;
+    border-radius: var(--radius-card);
+    outline: none;
+  }
+  .holo:focus-visible .holo__body {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+  .holo__body {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border: 3px solid var(--holo-frame);
+    border-radius: inherit;
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--holo-accent) 26%, transparent), transparent 62%),
+      var(--color-crypt);
+    box-shadow: 5px 6px 0 0 var(--color-ink);
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition:
+      box-shadow var(--dur-card) var(--ease-out),
+      border-color var(--dur-card) var(--ease-out);
+  }
+  .holo[data-settling] .holo__body { transition: transform 500ms var(--ease-out), box-shadow var(--dur-card) var(--ease-out); }
+  .holo__foil,
+  .holo__glare,
+  .holo__sparkle {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .holo__foil {
+    background-image: repeating-linear-gradient(
+      118deg,
+      color-mix(in oklab, var(--color-ecto) 70%, transparent) 0%,
+      color-mix(in oklab, var(--color-violet) 70%, transparent) 9%,
+      color-mix(in oklab, var(--color-blood) 60%, transparent) 18%,
+      color-mix(in oklab, var(--color-candy) 60%, transparent) 27%,
+      color-mix(in oklab, var(--color-ecto) 70%, transparent) 36%
+    );
+    background-size: 260% 260%;
+    background-position: var(--px, 50%) var(--py, 50%);
+    mix-blend-mode: color-dodge;
+    opacity: 0.22;
+    transition: opacity var(--dur-card) var(--ease-out);
+  }
+  .holo[data-foil='ectoplasm'] { --foil-a: var(--color-ecto); --foil-b: var(--color-bone); }
+  .holo[data-foil='violet'] { --foil-a: var(--color-violet); --foil-b: var(--color-blood); }
+  .holo[data-foil='candy'] { --foil-a: var(--color-candy); --foil-b: var(--color-ecto); }
+  .holo[data-foil='blood'] { --foil-a: var(--color-blood); --foil-b: var(--color-candy); }
+  .holo[data-foil='bone'] { --foil-a: var(--color-bone); --foil-b: var(--color-candy); }
+  .holo[data-foil]:not([data-foil='prism']) .holo__foil {
+    background-image: repeating-linear-gradient(
+      118deg,
+      color-mix(in oklab, var(--foil-a) 75%, transparent) 0%,
+      color-mix(in oklab, var(--foil-b) 55%, transparent) 10%,
+      color-mix(in oklab, var(--color-bone) 40%, transparent) 17%,
+      color-mix(in oklab, var(--foil-a) 75%, transparent) 26%
+    );
+  }
+  .holo__sparkle {
+    background-image: var(--texture-grain);
+    background-size: 120px;
+    mix-blend-mode: overlay;
+    opacity: 0.35;
+  }
+  .holo__glare {
+    background: radial-gradient(farthest-corner circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0.14) 28%, transparent 60%);
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    transition: opacity var(--dur-card) var(--ease-out);
+  }
+  /* reduced motion / no hover: a fixed, readable foil angle instead of tilt */
+  .holo[data-static] { --px: 28%; --py: 18%; }
+  .holo[data-static] .holo__foil { opacity: 0.34; }
+  .holo[data-active] .holo__foil { opacity: 0.5; }
+  .holo[data-active] .holo__glare { opacity: 1; }
+  .holo[data-selected] { --holo-frame: var(--color-violet); }
+  .holo[data-selected] .holo__body { box-shadow: 6px 7px 0 0 var(--color-violet); }
+  .holo[data-locked] .holo__body > :not(.holo__lock) { filter: grayscale(1) brightness(0.55); }
+  .holo[data-locked] .holo__foil { opacity: 0.06; }
+  .holo[data-rarity='cursed'] { --holo-frame: var(--color-blood); }
+  .holo[data-rarity='cursed'] .holo__foil {
+    background-image: repeating-linear-gradient(
+      118deg,
+      color-mix(in oklab, var(--color-blood) 80%, transparent) 0%,
+      color-mix(in oklab, var(--color-ink) 70%, transparent) 10%,
+      color-mix(in oklab, var(--color-blood) 55%, transparent) 20%,
+      color-mix(in oklab, var(--color-bone) 35%, transparent) 30%,
+      color-mix(in oklab, var(--color-blood) 80%, transparent) 40%
+    );
+  }
+  .holo[data-rarity='cursed'] .holo__body::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: linear-gradient(90deg, color-mix(in oklab, var(--color-blood) 35%, transparent), transparent 40%),
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.25) 0 2px, transparent 2px 4px);
+    mix-blend-mode: screen;
+    animation: cursed-jitter 4.2s steps(1, end) infinite;
+    pointer-events: none;
+  }
+
+  /* ───────────────────────── Ritual loader ───────────────────────── */
+  .rl-spin { transform-origin: 50% 50%; animation: sigil-spin 16s linear infinite; }
+  .rl-spin-rev { transform-origin: 50% 50%; animation: sigil-spin-rev 28s linear infinite; }
+  .rl-orbit { transform-origin: 50% 50%; animation: sigil-spin 1.6s var(--ease-in-out) infinite; }
+  .rl-breathe { transform-origin: 50% 50%; animation: rl-breathe 2.4s var(--ease-in-out) infinite; }
+  .rl-led { animation: blink-led 1.2s steps(2, jump-none) infinite; }
+  .indeterminate-bar { animation: indeterminate-x 1.4s var(--ease-in-out) infinite; }
+
+  /* ───────────────────────── Marquee ───────────────────────── */
+  .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .marquee__track { display: flex; width: max-content; animation: marquee-x var(--marquee-duration, 40s) linear infinite; }
+  .marquee[data-direction='right'] .marquee__track { animation-direction: reverse; }
+  .marquee:hover .marquee__track,
+  .marquee:focus-within .marquee__track { animation-play-state: paused; }
+
+  /* ───────────────────────── Glitch text ───────────────────────── */
+  .glitch { position: relative; display: inline-block; transition: opacity 220ms ease; }
+  .glitch[data-swap] { opacity: 0.35; transition-duration: 0ms; }
+  .glitch[data-glitching] { animation: glitch-shake var(--dur-glitch) steps(4, end) both; }
+  .glitch[data-glitching]::before,
+  .glitch[data-glitching]::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .glitch[data-glitching]::before { color: var(--color-ecto); animation: glitch-a var(--dur-glitch) steps(5, end) both; }
+  .glitch[data-glitching]::after { color: var(--color-blood); animation: glitch-b var(--dur-glitch) steps(5, end) both; }
+
+  /* ───────────────────────── Kinetic title ───────────────────────── */
+  .kinetic__unit {
+    display: inline-block;
+    white-space: pre;
+    animation: kinetic-char 620ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * var(--kinetic-stagger, 28ms) + var(--kinetic-delay, 0ms));
+  }
+  .kinetic[data-paused] .kinetic__unit { animation-play-state: paused; }
+
+  /* ───────────────────────── Global overlays ───────────────────────── */
+  .grain {
+    position: fixed;
+    inset: -24px;
+    z-index: var(--z-grain);
+    pointer-events: none;
+    background-image: var(--texture-grain);
+    background-size: 180px;
+    opacity: var(--grain-opacity);
+  }
+  .grain[data-animated] { animation: grain-shift 1s steps(1, end) infinite; }
+  @keyframes grain-shift {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    20% { transform: translate3d(-14px, 9px, 0); }
+    40% { transform: translate3d(11px, -16px, 0); }
+    60% { transform: translate3d(-7px, 18px, 0); }
+    80% { transform: translate3d(17px, -5px, 0); }
+  }
+
+  .atmos {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-stage);
+    pointer-events: none;
+    background:
+      radial-gradient(110% 70% at 50% -12%, color-mix(in oklab, var(--color-bone) 6%, transparent), transparent 62%),
+      radial-gradient(140% 110% at 50% 118%, color-mix(in oklab, var(--color-ink) 92%, transparent), transparent 58%);
+  }
+  /* Route change: the next chamber is revealed behind a possession scan band. */
+  .route-stage[data-enter='wipe'] { animation: route-reveal 420ms var(--ease-in-out) both; }
+  .route-stage[data-enter='fade'] { opacity: 0; }
+  .route-stage[data-enter='fade-in'] { opacity: 1; transition: opacity 180ms ease; }
+  .route-scan {
+    position: fixed;
+    top: 0;
+    left: var(--shell-inset-left);
+    right: 0;
+    height: 3px;
+    z-index: var(--z-cinematic);
+    pointer-events: none;
+    background: var(--color-ecto);
+    box-shadow:
+      0 -3px 0 0 color-mix(in oklab, var(--color-violet) 85%, transparent),
+      0 5px 0 0 color-mix(in oklab, var(--color-blood) 55%, transparent),
+      0 0 24px 4px color-mix(in oklab, var(--color-ecto) 45%, transparent);
+    animation: route-scan 420ms var(--ease-in-out) both;
+  }
+
+  /* ───────────────────────── Shell: ritual station sticker ───────────────────────── */
+  .station-sticker { animation: sticker-slap 320ms var(--ease-snap) both; }
+
+  /* ───────────────────────── Radix primitives (state-driven motion) ───────────────────────── */
+  [data-slot='dialog-overlay'][data-state='open'],
+  [data-slot='sheet-overlay'][data-state='open'] { animation: fade-in 220ms var(--ease-out) both; }
+  [data-slot='dialog-overlay'][data-state='closed'],
+  [data-slot='sheet-overlay'][data-state='closed'] { animation: fade-out 160ms var(--ease-out) both; }
+  [data-slot='dialog-content'][data-state='open'] { animation: pop-in 240ms var(--ease-out) both; }
+  [data-slot='dialog-content'][data-state='closed'] { animation: pop-out 150ms var(--ease-out) both; }
+  [data-slot='sheet-content'][data-side='bottom'][data-state='open'] { animation: sheet-in-bottom 380ms var(--ease-drawer) both; }
+  [data-slot='sheet-content'][data-side='bottom'][data-state='closed'] { animation: sheet-out-bottom 220ms var(--ease-out) both; }
+  [data-slot='sheet-content'][data-side='right'][data-state='open'] { animation: sheet-in-right 380ms var(--ease-drawer) both; }
+  [data-slot='sheet-content'][data-side='right'][data-state='closed'] { animation: sheet-out-right 220ms var(--ease-out) both; }
+  [data-slot='sheet-content'][data-side='left'][data-state='open'] { animation: sheet-in-left 380ms var(--ease-drawer) both; }
+  [data-slot='sheet-content'][data-side='left'][data-state='closed'] { animation: sheet-out-left 220ms var(--ease-out) both; }
+  [data-slot='sheet-content'][data-side='top'][data-state='open'] { animation: sheet-in-top 380ms var(--ease-drawer) both; }
+  [data-slot='sheet-content'][data-side='top'][data-state='closed'] { animation: sheet-out-top 220ms var(--ease-out) both; }
+  :is([data-slot='popover-content'], [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='select-content'], [data-slot='tooltip-content'])[data-state='open'],
+  [data-slot='tooltip-content'][data-state='delayed-open'],
+  [data-slot='tooltip-content'][data-state='instant-open'] { animation: pop-in 160ms var(--ease-out) both; }
+  :is([data-slot='popover-content'], [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='select-content'], [data-slot='tooltip-content'])[data-state='closed'] { animation: pop-out 110ms var(--ease-out) both; }
+  [data-slot='tooltip-content'][data-state='instant-open'] { animation-duration: 0ms; }
+  [data-slot='accordion-content'][data-state='open'] { animation: accordion-down 260ms var(--ease-out) both; }
+  [data-slot='accordion-content'][data-state='closed'] { animation: accordion-up 200ms var(--ease-out) both; }
+}

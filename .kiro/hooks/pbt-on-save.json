@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "property-tests-on-engine-change",
+      "description": "After Kiro's agent saves a .ts file under src/engine or shared, run only the vitest files that import it (vitest related). The documented `vitest --project pbt` does not exist (vitest.config.ts has no projects); property tests are fast-check tests living beside the code. Note: Kiro file triggers fire only for changes made by the agent, not manual editor saves. Command verified by hand on 2026-11-18 (4 related files, 113 tests passed for shared/cacheKey.ts); the hook itself has NOT been executed by Kiro.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])(src[\\\\/]engine|shared)[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest related \"{{filePath}}\" --run --passWithNoTests"
+      },
+      "timeout": 300
+    }
+  ]
+}

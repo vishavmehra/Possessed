@@ -1,0 +1,142 @@
+/*
+ * Base layer: document defaults, browser surfaces (focus, selection, caret, scrollbars) and the
+ * global reduced-motion contract. Owned by the design lead.
+ */
+
+/* `midnight:` → only while Midnight Mode is on. */
+@custom-variant midnight (&:where([data-theme='midnight'], [data-theme='midnight'] *));
+
+/*
+ * `motion-off:` → reduced motion is in effect. The shell mirrors useReducedMotion() (OS setting OR the
+ * in-app override) into <html data-motion="reduced|full">; before hydration the OS media query decides.
+ */
+@custom-variant motion-off {
+  &:where([data-motion='reduced'], [data-motion='reduced'] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion='full']), :root:not([data-motion='full']) *) {
+      @slot;
+    }
+  }
+}
+
+/* `coarse:` → touch-first devices (bigger targets, no hover-only affordances). */
+@custom-variant coarse (@media (pointer: coarse));
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-void);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: var(--color-rune) transparent;
+    scrollbar-width: thin;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-void);
+    color: var(--color-bone);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    font-synthesis-weight: none;
+    overflow-x: clip;
+  }
+
+  :where(h1, h2, h3, h4, h5) {
+    text-wrap: balance;
+  }
+
+  :where(p, li, dd, figcaption) {
+    text-wrap: pretty;
+  }
+
+  :where(a) {
+    color: inherit;
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: 1.5px;
+  }
+
+  :where(code, kbd, samp, pre) {
+    font-family: var(--font-mono);
+  }
+
+  /* Focus: one ring everywhere — ectoplasm, offset from the edge so it survives on any surface. */
+  :where(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+  :where(:focus:not(:focus-visible)) {
+    outline: none;
+  }
+
+  ::selection {
+    background-color: var(--color-ecto);
+    color: var(--color-void);
+  }
+
+  :where(input, textarea, [contenteditable='true']) {
+    caret-color: var(--color-ecto);
+  }
+
+  ::placeholder {
+    color: var(--color-dust);
+    opacity: 1;
+  }
+
+  /* Scrollbars (Chromium/Safari fallback; Firefox + modern Chromium use scrollbar-color above). */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-rune);
+    border: 3px solid var(--color-void);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-dust);
+  }
+
+  :where(img, video, canvas, svg) {
+    -webkit-user-drag: none;
+  }
+
+  [hidden]:where(:not([hidden='until-found'])) {
+    display: none !important;
+  }
+}
+
+/*
+ * Reduced motion contract (CLAUDE.md §5.6, docs/10 §12.2): keyframe animations collapse to their end
+ * state; short CSS *transitions* survive (they carry state feedback, e.g. colour/opacity). JS-driven
+ * motion (Motion, GSAP, R3F) must read useReducedMotion() — the shell also sets MotionConfig.
+ * Design every keyframe animation so its final frame is the resting state.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}

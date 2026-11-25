@@ -1,0 +1,38 @@
+/**
+ * Reel engine public API (Unleash ritual). See docs/_handoff/REEL.md.
+ *   script (ReelScript) + creatures -> buildReelPlan -> renderFrame (preview, shared) -> exportReel (MP4)
+ * React preview:  import { ReelPreview } from '@/engine/reel/ReelPreview'
+ * Real creatures: import { createReelSlots } from '@/engine/reel/slots'
+ */
+export * from './types'
+export { buildReelPlan, describeAudio, speakerSlot, type BuildReelPlanOptions } from './plan'
+export { renderFrame, creatureRect } from './renderer'
+export {
+  buildReelTimeline,
+  frameCount,
+  frameTimeMs,
+  sceneIndexAt,
+  transitionAt,
+  tokenizeCaption,
+  captionWordTimes,
+  groupCaptionWords,
+  MIN_REEL_SECONDS,
+  MAX_REEL_SECONDS,
+} from './timing'
+export { planAudio, planMusic, type AudioSchedule } from './audioPlan'
+export { mixReelAudio, MIX_SAMPLE_RATE, type MixOptions, type ReelMix } from './audio'
+export {
+  checkExportSupport,
+  exportReel,
+  ReelExportError,
+  type ExportErrorCode,
+  type ExportOptions,
+  type ExportProgress,
+  type ExportResult,
+  type ExportStage,
+  type ExportSupport,
+  type ExportValidation,
+} from './export'
+export { ensureReelFonts } from './fonts'
+export { createStubCreatureRenderer } from './stubCreature'
+export { themeFor, FORMAT_THEMES } from './themes'

@@ -1,0 +1,4 @@
+{
+  "_comment": "No budget is defined by the project docs (docs/19 section 6.3 forbids inventing one). Measure with `npm run build` then `node .kiro/scripts/bundle-budget.mjs`, record the number and decision in docs/14_DECISIONS_AND_CHANGELOG.md, then set initialJsGzipBytes here to enforce it.",
+  "initialJsGzipBytes": null
+}

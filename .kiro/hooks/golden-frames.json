@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "golden-frames-diff",
+      "description": "DISABLED / PLANNED. docs/19 section 6.1: after rig or shader files change, render the six reference frames and compare against approved golden frames. The `golden:diff` npm script does NOT exist yet (package.json has dev, build, preview, typecheck, test, test:watch, lint) and src/engine/shaders/ does not exist; no golden frame baselines exist. The command must only diff and report; it must never update or approve baselines. Enable only after the script exists and has been run once by hand. Not executed by Kiro.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])src[\\\\/]engine[\\\\/](rig|shaders)[\\\\/].*\\.(ts|glsl)$",
+      "action": {
+        "type": "command",
+        "command": "npm run golden:diff"
+      },
+      "timeout": 300,
+      "enabled": false
+    }
+  ]
+}

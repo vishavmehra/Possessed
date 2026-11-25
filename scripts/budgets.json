@@ -1,0 +1,19 @@
+{
+  "_proposed": "PROPOSED budgets. docs/18 §18 and docs/19 §6.3 require a bundle-budget hook but define NO numbers (docs/10 §7: initial JS/image/font transfer NOT SPECIFIED). These values are engineering judgement for a Three.js/R3F app; baseline after the first real build and tighten. Do not present them as spec.",
+  "js": {
+    "initialGzKB": 250,
+    "chunkGzKB": 400,
+    "totalGzKB": 1500,
+    "chunkOverridesGzKB": {}
+  },
+  "css": { "totalGzKB": 60 },
+  "files": [
+    { "glob": "**/*.glb", "maxKB": 2560, "measure": "raw", "why": "hero GLB <= 2.5 MB (docs/09 §20.4: compress, size appropriately)" },
+    { "glob": "assets/demo/*.png", "maxKB": 600, "measure": "raw", "why": "Demo Crypt cutouts load on first Crypt visit" }
+  ],
+  "_notes": {
+    "initialGzKB": "entry chunk + every chunk modulepreloaded by dist/index.html (what the browser fetches before first render)",
+    "chunkGzKB": "any other JS chunk (lazy route / shared vendor chunk). Per-file override: chunkOverridesGzKB { \"assets/three-*.js\": 520 }",
+    "measure": "gzip level 9 for js/css; 'raw' = bytes on disk (GLB/PNG are already compressed)"
+  }
+}

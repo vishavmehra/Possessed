@@ -1,0 +1,195 @@
+{
+  "file": "prop-candle-cluster-v01.glb",
+  "bytes": 77864,
+  "mb": 0.074,
+  "triangles": 2244,
+  "vertices": 1833,
+  "primitives_drawcalls": 5,
+  "mesh_nodes": 1,
+  "nodes_total": 7,
+  "bounds_min": [
+    -0.3673,
+    0.0,
+    -0.3636
+  ],
+  "bounds_max": [
+    0.3673,
+    0.59,
+    0.3636
+  ],
+  "size_xyz": [
+    0.7346,
+    0.59,
+    0.7271
+  ],
+  "empties": {
+    "flame_1": [
+      0.0,
+      0.522,
+      0.0
+    ],
+    "flame_2": [
+      0.15,
+      0.382,
+      -0.07
+    ],
+    "flame_3": [
+      -0.14,
+      0.302,
+      -0.08
+    ],
+    "flame_4": [
+      0.05,
+      0.442,
+      0.16
+    ],
+    "flame_5": [
+      -0.12,
+      0.232,
+      0.12
+    ],
+    "CandleCluster": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "candles"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "wax",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.863,
+        0.799,
+        0.617,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.550000011920929,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "flame",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.014,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        1,
+        0.386,
+        0.047
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "bulb",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.037,
+        0.021,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.4000000059604645,
+      "emissive": [
+        1,
+        0.88,
+        0.644
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 2244,
+    "mesh_objects": 1,
+    "bounds_gltf": {
+      "min": [
+        -0.367,
+        0.0,
+        -0.364
+      ],
+      "max": [
+        0.367,
+        0.59,
+        0.364
+      ]
+    },
+    "empties": [
+      "CandleCluster",
+      "flame_1",
+      "flame_2",
+      "flame_3",
+      "flame_4",
+      "flame_5"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/prop-candle-cluster-v01.png"
+}

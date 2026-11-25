@@ -1,0 +1,259 @@
+{
+  "generator": "scripts/blender/lab/build_lab.py",
+  "blender": "5.2.1",
+  "up": "Y",
+  "unit": "metre",
+  "generated": "2026-11-18",
+  "assets": [
+    {
+      "file": "lab/env-operating-table-v01.glb",
+      "url": "/assets/models/lab/env-operating-table-v01.glb",
+      "role": "ENV-002 / STITCH-001/002: Stitch screen centrepiece (table, clamps, towers, lamp, lever)",
+      "bytes": 1196580,
+      "triangles": 41770,
+      "drawCalls": 48,
+      "boundsMin": [
+        -2.23,
+        0.0,
+        -1.1311
+      ],
+      "boundsMax": [
+        2.3689,
+        3.02,
+        1.01
+      ],
+      "empties": {
+        "bolt_A": [
+          -0.3893,
+          1.8497,
+          -0.1452
+        ],
+        "bolt_B": [
+          0.3893,
+          1.8497,
+          -0.1452
+        ],
+        "lamp_light": [
+          0.0,
+          2.3,
+          -0.05
+        ],
+        "lever_hinge": [
+          1.92,
+          0.6,
+          0.61
+        ],
+        "seam_focus": [
+          0.0,
+          1.5,
+          0.0
+        ],
+        "slot_A": [
+          -0.68,
+          1.112,
+          0.0
+        ],
+        "slot_B": [
+          0.68,
+          1.112,
+          0.0
+        ],
+        "OperatingTable": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [
+        {
+          "name": "LeverPull",
+          "durationSec": 0.8
+        }
+      ],
+      "meshNodes": [
+        "clamps_A",
+        "clamps_B",
+        "indicator_idle",
+        "indicator_live",
+        "lamp",
+        "lever",
+        "straps",
+        "table_base",
+        "tower_A",
+        "tower_B"
+      ],
+      "preview": "docs/assets-preview/lab/env-operating-table-v01.png"
+    },
+    {
+      "file": "lab/prop-specimen-jar-v01.glb",
+      "url": "/assets/models/lab/prop-specimen-jar-v01.glb",
+      "role": "Lab prop: translucent specimen jar (decor, Summon/Codex dressing)",
+      "bytes": 179896,
+      "triangles": 6492,
+      "drawCalls": 9,
+      "boundsMin": [
+        -0.34,
+        0.0,
+        -0.34
+      ],
+      "boundsMax": [
+        0.434,
+        1.044,
+        0.3428
+      ],
+      "empties": {
+        "slot_specimen": [
+          0.0,
+          0.42,
+          0.0
+        ],
+        "SpecimenJar": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "jar"
+      ],
+      "preview": "docs/assets-preview/lab/prop-specimen-jar-v01.png"
+    },
+    {
+      "file": "lab/prop-ritual-pedestal-v01.glb",
+      "url": "/assets/models/lab/prop-ritual-pedestal-v01.glb",
+      "role": "Lab prop: ritual pedestal (Summon / Possess display stand)",
+      "bytes": 211856,
+      "triangles": 7312,
+      "drawCalls": 6,
+      "boundsMin": [
+        -0.769,
+        0.0,
+        -0.769
+      ],
+      "boundsMax": [
+        0.769,
+        0.924,
+        0.769
+      ],
+      "empties": {
+        "slot_top": [
+          0.0,
+          0.636,
+          0.0
+        ],
+        "RitualPedestal": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "pedestal"
+      ],
+      "preview": "docs/assets-preview/lab/prop-ritual-pedestal-v01.png"
+    },
+    {
+      "file": "lab/prop-crypt-shelf-v01.glb",
+      "url": "/assets/models/lab/prop-crypt-shelf-v01.glb",
+      "role": "ENV-003: Crypt shelf unit with 6 creature slots",
+      "bytes": 201180,
+      "triangles": 6080,
+      "drawCalls": 8,
+      "boundsMin": [
+        -0.825,
+        0.0,
+        -0.245
+      ],
+      "boundsMax": [
+        0.825,
+        2.025,
+        0.245
+      ],
+      "empties": {
+        "slot_1": [
+          -0.38,
+          0.2,
+          0.0
+        ],
+        "slot_2": [
+          0.38,
+          0.2,
+          0.0
+        ],
+        "slot_3": [
+          -0.38,
+          0.8,
+          0.0
+        ],
+        "slot_4": [
+          0.38,
+          0.8,
+          0.0
+        ],
+        "slot_5": [
+          -0.38,
+          1.4,
+          0.0
+        ],
+        "slot_6": [
+          0.38,
+          1.4,
+          0.0
+        ],
+        "CryptShelf": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "shelf"
+      ],
+      "preview": "docs/assets-preview/lab/prop-crypt-shelf-v01.png"
+    },
+    {
+      "file": "lab/prop-lever-v01.glb",
+      "url": "/assets/models/lab/prop-lever-v01.glb",
+      "role": "Standalone lever with LeverPull clip",
+      "bytes": 112756,
+      "triangles": 3680,
+      "drawCalls": 12,
+      "boundsMin": [
+        -0.48,
+        0.0,
+        -0.2093
+      ],
+      "boundsMax": [
+        0.48,
+        1.0335,
+        0.28
+      ],
+      "empties": {
+        "lever_hinge": [
+          0.0,
+          0.445,
+          0.085
+        ],
+        "Lever": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [
+        {
+          "name": "LeverPull",
+          "durationSec": 0.8
+        }
+      ],
+      "meshNodes": [
+        "lever",
+        "lever_base"
+      ],
+      "preview": "docs/assets-preview/lab/prop-lever-v01.png"
+    }
+  ]
+}

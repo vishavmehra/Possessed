@@ -1,0 +1,188 @@
+{
+  "file": "prop-ritual-pedestal-v01.glb",
+  "bytes": 211856,
+  "mb": 0.202,
+  "triangles": 7312,
+  "vertices": 5052,
+  "primitives_drawcalls": 6,
+  "mesh_nodes": 1,
+  "nodes_total": 3,
+  "bounds_min": [
+    -0.769,
+    0.0,
+    -0.769
+  ],
+  "bounds_max": [
+    0.769,
+    0.924,
+    0.769
+  ],
+  "size_xyz": [
+    1.538,
+    0.924,
+    1.538
+  ],
+  "empties": {
+    "slot_top": [
+      0.0,
+      0.636,
+      0.0
+    ],
+    "RitualPedestal": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "pedestal"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "violet_glass",
+      "alphaMode": "BLEND",
+      "doubleSided": false,
+      "baseColor": [
+        0.258,
+        0.107,
+        0.922,
+        0.36
+      ],
+      "metallic": 0,
+      "roughness": 0.05999999865889549,
+      "emissive": [
+        0.116,
+        0.048,
+        0.415
+      ],
+      "extensions": []
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 7312,
+    "mesh_objects": 1,
+    "bounds_gltf": {
+      "min": [
+        -0.769,
+        0.0,
+        -0.769
+      ],
+      "max": [
+        0.769,
+        0.924,
+        0.769
+      ]
+    },
+    "empties": [
+      "RitualPedestal",
+      "slot_top"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/prop-ritual-pedestal-v01.png"
+}

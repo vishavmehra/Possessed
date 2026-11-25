@@ -1,0 +1,245 @@
+{
+  "file": "prop-specimen-jar-v01.glb",
+  "bytes": 179896,
+  "mb": 0.172,
+  "triangles": 6492,
+  "vertices": 4119,
+  "primitives_drawcalls": 9,
+  "mesh_nodes": 1,
+  "nodes_total": 3,
+  "bounds_min": [
+    -0.34,
+    0.0,
+    -0.34
+  ],
+  "bounds_max": [
+    0.434,
+    1.044,
+    0.3428
+  ],
+  "size_xyz": [
+    0.774,
+    1.044,
+    0.6828
+  ],
+  "empties": {
+    "slot_specimen": [
+      0.0,
+      0.42,
+      0.0
+    ],
+    "SpecimenJar": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "jar"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "glass",
+      "alphaMode": "BLEND",
+      "doubleSided": false,
+      "baseColor": [
+        0.571,
+        0.497,
+        0.823,
+        0.2
+      ],
+      "metallic": 0,
+      "roughness": 0.03999999910593033,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "violet_liquid",
+      "alphaMode": "BLEND",
+      "doubleSided": false,
+      "baseColor": [
+        0.105,
+        0.028,
+        0.631,
+        0.84
+      ],
+      "metallic": 0,
+      "roughness": 0.25,
+      "emissive": [
+        0.245,
+        0.102,
+        0.876
+      ],
+      "extensions": []
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "candy",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        1,
+        0.195,
+        0.01,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.44999998807907104,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 6492,
+    "mesh_objects": 1,
+    "bounds_gltf": {
+      "min": [
+        -0.34,
+        0.0,
+        -0.34
+      ],
+      "max": [
+        0.434,
+        1.044,
+        0.343
+      ]
+    },
+    "empties": [
+      "SpecimenJar",
+      "slot_specimen"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/prop-specimen-jar-v01.png"
+}

@@ -1,0 +1,11 @@
+/*
+ * POSSESSED stylesheet entry (imported once by src/main.tsx).
+ * tokens.css  → @theme palette / type / shape / depth / motion + Midnight overrides + shell geometry
+ * base.css    → custom variants (midnight:, motion-off:, coarse:), document defaults, browser surfaces
+ * components.css → kit classes (sticker buttons, stamps, holo foil, loader, overlays, primitive motion)
+ * Fonts are loaded from src/styles/fonts.ts (imported by the AppShell) so Vite rewrites the font URLs.
+ */
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
+@import './components.css';

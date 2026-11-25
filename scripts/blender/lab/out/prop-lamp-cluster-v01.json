@@ -1,0 +1,187 @@
+{
+  "file": "prop-lamp-cluster-v01.glb",
+  "bytes": 97492,
+  "mb": 0.093,
+  "triangles": 3704,
+  "vertices": 2181,
+  "primitives_drawcalls": 5,
+  "mesh_nodes": 1,
+  "nodes_total": 6,
+  "bounds_min": [
+    -0.4035,
+    -1.178,
+    -0.2698
+  ],
+  "bounds_max": [
+    0.4513,
+    0.1,
+    0.2721
+  ],
+  "size_xyz": [
+    0.8548,
+    1.278,
+    0.5419
+  ],
+  "empties": {
+    "bulb_1": [
+      0.0,
+      -1.12,
+      0.0
+    ],
+    "bulb_2": [
+      0.3,
+      -0.77,
+      -0.12
+    ],
+    "bulb_3": [
+      -0.27,
+      -0.57,
+      0.14
+    ],
+    "hang_point": [
+      0,
+      0,
+      0
+    ],
+    "LampCluster": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "lamps"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "enamel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.672,
+        0.61,
+        0.479,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "bulb",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.037,
+        0.021,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.4000000059604645,
+      "emissive": [
+        1,
+        0.88,
+        0.644
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 3704,
+    "mesh_objects": 1,
+    "bounds_gltf": {
+      "min": [
+        -0.404,
+        -1.178,
+        -0.27
+      ],
+      "max": [
+        0.451,
+        0.1,
+        0.272
+      ]
+    },
+    "empties": [
+      "LampCluster",
+      "bulb_1",
+      "bulb_2",
+      "bulb_3",
+      "hang_point"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/prop-lamp-cluster-v01.png"
+}

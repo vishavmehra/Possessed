@@ -1,0 +1,294 @@
+{
+  "file": "env-lab-backdrop-v01.glb",
+  "bytes": 599592,
+  "mb": 0.572,
+  "triangles": 19416,
+  "vertices": 14815,
+  "primitives_drawcalls": 8,
+  "mesh_nodes": 1,
+  "nodes_total": 14,
+  "bounds_min": [
+    -6.545,
+    -0.16,
+    -4.6
+  ],
+  "bounds_max": [
+    6.545,
+    5.65,
+    3.45
+  ],
+  "size_xyz": [
+    13.09,
+    5.81,
+    8.05
+  ],
+  "empties": {
+    "mount_candle_1": [
+      -2.4,
+      0.0,
+      -3.55
+    ],
+    "mount_candle_2": [
+      2.4,
+      0.0,
+      -3.55
+    ],
+    "mount_candle_3": [
+      -5.2,
+      0.0,
+      -2.4
+    ],
+    "mount_candle_4": [
+      5.2,
+      0.0,
+      -2.4
+    ],
+    "mount_lamp_1": [
+      -3.4,
+      5.3,
+      -1.0
+    ],
+    "mount_lamp_2": [
+      0.0,
+      5.3,
+      -1.0
+    ],
+    "mount_lamp_3": [
+      3.4,
+      5.3,
+      -1.0
+    ],
+    "mount_pedestal": [
+      0.0,
+      0.0,
+      -1.4
+    ],
+    "mount_shelf_L": [
+      -4.0,
+      0.0,
+      -4.2
+    ],
+    "mount_shelf_R": [
+      4.0,
+      0.0,
+      -4.2
+    ],
+    "sigil_center": [
+      0.0,
+      2.2,
+      -4.46
+    ],
+    "stage_center": [
+      0,
+      0,
+      0
+    ],
+    "LabBackdrop": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "lab_backdrop"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "stone",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.105,
+        0.095,
+        0.147,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "bonestone",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.723,
+        0.658,
+        0.521,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8199999928474426,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "portal_a",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.023,
+        0.01,
+        0.091,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.28,
+        0.116,
+        1
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 19416,
+    "mesh_objects": 1,
+    "bounds_gltf": {
+      "min": [
+        -6.545,
+        -0.16,
+        -4.6
+      ],
+      "max": [
+        6.545,
+        5.65,
+        3.45
+      ]
+    },
+    "empties": [
+      "LabBackdrop",
+      "mount_candle_1",
+      "mount_candle_2",
+      "mount_candle_3",
+      "mount_candle_4",
+      "mount_lamp_1",
+      "mount_lamp_2",
+      "mount_lamp_3",
+      "mount_pedestal",
+      "mount_shelf_L",
+      "mount_shelf_R",
+      "sigil_center",
+      "stage_center"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/env-lab-backdrop-v01.png"
+}

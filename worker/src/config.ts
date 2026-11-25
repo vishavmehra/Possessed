@@ -1,0 +1,193 @@
+/**
+ * Spirit Router configuration. Every number here is a DECISION (docs define none — see docs/_handoff/SPIRIT.md).
+ * Model ids come from env vars with defaults; verify them against the provider's live model list before production.
+ */
+import { SPIRIT_TASK_BUDGET_MS } from '../../shared/schemas'
+import type { SpiritTask } from '../../shared/schemas'
+import type { Env } from './env'
+
+export type ProviderId = 'gemini' | 'anthropic'
+export type Tier = 'flash' | 'lite' | 'sonnet' | 'haiku'
+export interface RouteStep {
+  provider: ProviderId
+  tier: Tier
+}
+
+/** provider preference per job (CLAUDE §10.3 / docs/07 §5.2). Steps whose provider has no key are skipped. */
+export const DEFAULT_ROUTES: Record<SpiritTask, RouteStep[]> = {
+  identify: [
+    { provider: 'gemini', tier: 'flash' },
+    { provider: 'anthropic', tier: 'sonnet' },
+  ],
+  speak: [
+    { provider: 'gemini', tier: 'lite' },
+    { provider: 'gemini', tier: 'flash' },
+    { provider: 'anthropic', tier: 'haiku' },
+  ],
+  fuse: [
+    { provider: 'anthropic', tier: 'sonnet' },
+    { provider: 'gemini', tier: 'flash' },
+  ],
+  script: [
+    { provider: 'anthropic', tier: 'sonnet' },
+    { provider: 'gemini', tier: 'flash' },
+  ],
+  ask: [
+    { provider: 'gemini', tier: 'lite' },
+    { provider: 'anthropic', tier: 'haiku' },
+  ],
+}
+
+const TIERS_BY_PROVIDER: Record<ProviderId, Tier[]> = { gemini: ['flash', 'lite'], anthropic: ['sonnet', 'haiku'] }
+
+/** "gemini:flash,anthropic:sonnet" -> steps; invalid entries are ignored */
+export function parseRoute(spec: string | undefined): RouteStep[] | undefined {
+  if (!spec || !spec.trim()) return undefined
+  const steps: RouteStep[] = []
+  for (const part of spec.split(',')) {
+    const [p, t] = part.trim().toLowerCase().split(':')
+    if ((p === 'gemini' || p === 'anthropic') && t && (TIERS_BY_PROVIDER[p] as string[]).includes(t)) {
+      steps.push({ provider: p, tier: t as Tier })
+    }
+  }
+  return steps.length > 0 ? steps : undefined
+}
+
+export interface RateSpec {
+  /** burst size (tokens) */
+  capacity: number
+  /** tokens added per second */
+  refillPerSec: number
+}
+export type RateClass = SpiritTask | 'whisper_post' | 'whisper_get'
+
+/** per-IP token buckets. Public Haunt /ask is stricter than brand workflows (docs/16 §21). */
+export const RATE_LIMITS: Record<RateClass, RateSpec> = {
+  identify: { capacity: 5, refillPerSec: 5 / 60 },
+  speak: { capacity: 20, refillPerSec: 0.5 },
+  ask: { capacity: 12, refillPerSec: 0.2 },
+  fuse: { capacity: 6, refillPerSec: 0.1 },
+  script: { capacity: 6, refillPerSec: 0.1 },
+  whisper_post: { capacity: 20, refillPerSec: 0.5 },
+  whisper_get: { capacity: 30, refillPerSec: 1 },
+}
+
+/** request body caps in bytes. /identify carries a base64 image crop (schema allows 2.8M chars). */
+export const BODY_LIMITS = { default: 131_072, identify: 3_145_728, whisper: 8_192 } as const
+
+/** cache TTLs in seconds (KV minimum is 60) */
+export const CACHE_TTL_SEC: Record<SpiritTask, number> = {
+  identify: 7 * 24 * 3600,
+  speak: 600,
+  fuse: 24 * 3600,
+  script: 24 * 3600,
+  ask: 3600,
+}
+
+/** generation limits per task */
+export const GEN: Record<SpiritTask, { maxTokens: number; temperature: number }> = {
+  identify: { maxTokens: 2048, temperature: 0.2 },
+  speak: { maxTokens: 1024, temperature: 0.9 },
+  fuse: { maxTokens: 3072, temperature: 0.9 },
+  script: { maxTokens: 4096, temperature: 0.85 },
+  ask: { maxTokens: 1024, temperature: 0.4 },
+}
+
+const DEFAULT_MODELS = {
+  geminiFlash: 'gemini-3.5-flash',
+  geminiLite: 'gemini-3.5-flash-lite',
+  anthropicSonnet: 'claude-sonnet-5-5',
+  anthropicHaiku: 'claude-haiku-5-5',
+} as const
+
+const PLACEHOLDER = /^(your|change|xxx|todo|placeholder|test_?key$|sk-\.\.\.|<)/i
+/** true for something that looks like a real secret (not empty, not a template placeholder) */
+export function looksLikeKey(v: string | undefined): v is string {
+  return typeof v === 'string' && v.trim().length >= 16 && !PLACEHOLDER.test(v.trim())
+}
+
+function intEnv(v: string | undefined, min: number, max: number): number | undefined {
+  if (v === undefined || v.trim() === '') return undefined
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.trunc(n))) : undefined
+}
+
+export interface Config {
+  production: boolean
+  keys: { gemini?: string; anthropic?: string }
+  configured: { gemini: boolean; anthropic: boolean }
+  models: Record<Tier, { gemini?: string; anthropic?: string }>
+  geminiThinkingLevel?: string
+  routes: Record<SpiritTask, RouteStep[]>
+  budgets: Record<SpiritTask, { attempt: number; total: number }>
+  cacheEnabled: boolean
+  rateLimitEnabled: boolean
+  dailyCallBudget?: number
+  allowedOrigins: Set<string>
+  whisperRetentionDays: number
+  whispersReadToken?: string
+  rateSalt: string
+}
+
+export function loadConfig(env: Env): Config {
+  const gemini = looksLikeKey(env.GEMINI_API_KEY) ? env.GEMINI_API_KEY.trim() : undefined
+  const anthropic = looksLikeKey(env.ANTHROPIC_API_KEY) ? env.ANTHROPIC_API_KEY.trim() : undefined
+  const attemptCap = intEnv(env.AI_REQUEST_TIMEOUT_MS, 1000, 60_000)
+
+  const routes = {} as Record<SpiritTask, RouteStep[]>
+  const budgets = {} as Record<SpiritTask, { attempt: number; total: number }>
+  const overrides: Record<SpiritTask, string | undefined> = {
+    identify: env.SPIRIT_ROUTE_IDENTIFY,
+    speak: env.SPIRIT_ROUTE_SPEAK,
+    fuse: env.SPIRIT_ROUTE_FUSE,
+    script: env.SPIRIT_ROUTE_SCRIPT,
+    ask: env.SPIRIT_ROUTE_ASK,
+  }
+  for (const task of Object.keys(DEFAULT_ROUTES) as SpiritTask[]) {
+    routes[task] = parseRoute(overrides[task]) ?? DEFAULT_ROUTES[task]
+    const b = SPIRIT_TASK_BUDGET_MS[task]
+    budgets[task] = { attempt: attemptCap ? Math.min(attemptCap, b.attempt) : b.attempt, total: b.total }
+  }
+
+  const origins = new Set<string>()
+  for (const o of (env.ALLOWED_ORIGINS ?? '').split(',')) {
+    const t = o.trim().replace(/\/+$/, '')
+    if (t) origins.add(t)
+  }
+
+  return {
+    production: (env.ENVIRONMENT ?? 'development').toLowerCase() === 'production',
+    keys: { gemini, anthropic },
+    configured: { gemini: !!gemini, anthropic: !!anthropic },
+    models: {
+      flash: { gemini: env.GEMINI_MODEL_FLASH?.trim() || DEFAULT_MODELS.geminiFlash },
+      lite: { gemini: env.GEMINI_MODEL_LITE?.trim() || DEFAULT_MODELS.geminiLite },
+      sonnet: { anthropic: env.ANTHROPIC_MODEL_SONNET?.trim() || DEFAULT_MODELS.anthropicSonnet },
+      haiku: { anthropic: env.ANTHROPIC_MODEL_HAIKU?.trim() || DEFAULT_MODELS.anthropicHaiku },
+    },
+    geminiThinkingLevel: env.GEMINI_THINKING_LEVEL?.trim() || undefined,
+    routes,
+    budgets,
+    cacheEnabled: (env.AI_CACHE_ENABLED ?? 'true').toLowerCase() !== 'false',
+    rateLimitEnabled: (env.RATE_LIMIT_ENABLED ?? 'true').toLowerCase() !== 'false',
+    dailyCallBudget: intEnv(env.AI_DAILY_CALL_BUDGET, 0, 10_000_000),
+    allowedOrigins: origins,
+    whisperRetentionDays: intEnv(env.WHISPER_RETENTION_DAYS, 1, 3650) ?? 90,
+    whispersReadToken: env.WHISPERS_READ_TOKEN?.trim() || undefined,
+    rateSalt: env.RATE_LIMIT_SALT?.trim() || 'possessed-spirit',
+  }
+}
+
+/** effective steps for a task: only providers with a key, each with its resolved model id */
+export interface ResolvedStep extends RouteStep {
+  model: string
+}
+export function resolveRoute(cfg: Config, task: SpiritTask): ResolvedStep[] {
+  const out: ResolvedStep[] = []
+  for (const step of cfg.routes[task]) {
+    if (!cfg.configured[step.provider]) continue
+    const model = cfg.models[step.tier][step.provider]
+    if (model) out.push({ ...step, model })
+  }
+  return out
+}

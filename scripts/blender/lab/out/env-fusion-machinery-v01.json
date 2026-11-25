@@ -1,0 +1,266 @@
+{
+  "file": "env-fusion-machinery-v01.glb",
+  "bytes": 470356,
+  "mb": 0.449,
+  "triangles": 15924,
+  "vertices": 12185,
+  "primitives_drawcalls": 24,
+  "mesh_nodes": 6,
+  "nodes_total": 17,
+  "bounds_min": [
+    -2.7228,
+    0.0,
+    -2.4228
+  ],
+  "bounds_max": [
+    2.7228,
+    5.35,
+    -0.7339
+  ],
+  "size_xyz": [
+    5.4456,
+    5.35,
+    1.6889
+  ],
+  "empties": {
+    "emitter_coil_A": [
+      -2.15,
+      4.14,
+      -1.85
+    ],
+    "emitter_coil_B": [
+      2.15,
+      4.14,
+      -1.85
+    ],
+    "emitter_rod_C": [
+      0.0,
+      3.5779,
+      -1.6297
+    ],
+    "emitter_rod_L": [
+      -0.7812,
+      3.597,
+      -1.6447
+    ],
+    "emitter_rod_R": [
+      0.7812,
+      3.597,
+      -1.6447
+    ],
+    "ref_bolt_A": [
+      -0.3893,
+      1.8497,
+      -0.1452
+    ],
+    "ref_bolt_B": [
+      0.3893,
+      1.8497,
+      -0.1452
+    ],
+    "ref_seam_focus": [
+      0.0,
+      1.5,
+      0.0
+    ],
+    "ref_slot_A": [
+      -0.68,
+      1.112,
+      0.0
+    ],
+    "ref_slot_B": [
+      0.68,
+      1.112,
+      0.0
+    ],
+    "FusionMachinery": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mesh_nodes_names": [
+    "cables_fusion",
+    "coil_A",
+    "coil_B",
+    "ring_A",
+    "ring_B",
+    "rod_array"
+  ],
+  "animations": [],
+  "materials": [
+    {
+      "name": "rubber",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.042,
+        0.04,
+        0.06,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7799999713897705,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "brass",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.761,
+        0.468,
+        0.112,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.3799999952316284,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "gunmetal",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.254,
+        0.266,
+        0.342,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4399999976158142,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "ecto",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.01,
+        0.018,
+        0.002,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "emissive": [
+        0.468,
+        1,
+        0.044
+      ],
+      "extensions": [
+        "KHR_materials_emissive_strength"
+      ]
+    },
+    {
+      "name": "steel",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.578,
+        0.591,
+        0.672,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.3400000035762787,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "porcelain",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.776,
+        0.716,
+        0.591,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.18000000715255737,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    },
+    {
+      "name": "copper",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "baseColor": [
+        0.839,
+        0.323,
+        0.122,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.36000001430511475,
+      "emissive": [
+        0,
+        0,
+        0
+      ],
+      "extensions": []
+    }
+  ],
+  "vertex_colors": true,
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "extensionsRequired": [],
+  "images": 0,
+  "textures": 0,
+  "reimport": {
+    "blender_triangles": 15924,
+    "mesh_objects": 6,
+    "bounds_gltf": {
+      "min": [
+        -2.723,
+        0.0,
+        -2.423
+      ],
+      "max": [
+        2.723,
+        5.35,
+        -0.734
+      ]
+    },
+    "empties": [
+      "FusionMachinery",
+      "emitter_coil_A",
+      "emitter_coil_B",
+      "emitter_rod_C",
+      "emitter_rod_L",
+      "emitter_rod_R",
+      "ref_bolt_A",
+      "ref_bolt_B",
+      "ref_seam_focus",
+      "ref_slot_A",
+      "ref_slot_B"
+    ],
+    "actions": []
+  },
+  "preview": "docs/assets-preview/lab/env-fusion-machinery-v01.png"
+}

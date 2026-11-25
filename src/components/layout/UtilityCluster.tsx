@@ -1,0 +1,58 @@
+import { Moon, MoonStar, Volume2, VolumeX, Waves, Pause } from 'lucide-react'
+import { useMidnight, useReducedMotion, useSession } from '@/state/session'
+import { IconButton } from '@/components/ui/IconButton'
+import { cn } from '@/lib/utils'
+
+/** Session toggles with real behaviour only: sound, Midnight Mode (manual always wins), reduced motion. */
+export function useShellToggles() {
+  const muted = useSession((s) => s.muted)
+  const toggleMuted = useSession((s) => s.toggleMuted)
+  const setMidnight = useSession((s) => s.setMidnight)
+  const setMidnightAuto = useSession((s) => s.setMidnightAuto)
+  const setReducedMotionOverride = useSession((s) => s.setReducedMotionOverride)
+  const midnight = useMidnight()
+  const reduced = useReducedMotion()
+  return {
+    muted,
+    toggleMuted,
+    midnight,
+    // turning it off also stops the 00:00–04:00 auto trigger, so the manual choice sticks
+    toggleMidnight: () => {
+      if (midnight) {
+        setMidnight(false)
+        setMidnightAuto(false)
+      } else setMidnight(true)
+    },
+    reduced,
+    toggleReduced: () => setReducedMotionOverride(!reduced),
+  }
+}
+
+export function UtilityCluster({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' }) {
+  const t = useShellToggles()
+  return (
+    <div role="group" aria-label="Session settings" className={cn('flex items-center gap-1.5', className)}>
+      <IconButton
+        size={size}
+        label="Mute sound"
+        pressed={t.muted}
+        onClick={t.toggleMuted}
+        icon={t.muted ? <VolumeX strokeWidth={1.75} /> : <Volume2 strokeWidth={1.75} />}
+      />
+      <IconButton
+        size={size}
+        label="Midnight Mode"
+        pressed={t.midnight}
+        onClick={t.toggleMidnight}
+        icon={t.midnight ? <MoonStar strokeWidth={1.75} /> : <Moon strokeWidth={1.75} />}
+      />
+      <IconButton
+        size={size}
+        label="Reduce motion"
+        pressed={t.reduced}
+        onClick={t.toggleReduced}
+        icon={t.reduced ? <Pause strokeWidth={1.75} /> : <Waves strokeWidth={1.75} />}
+      />
+    </div>
+  )
+}

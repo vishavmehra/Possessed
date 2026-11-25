@@ -1,0 +1,38 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "pre-tool-guard-write",
+      "description": "Secret protection. Before any built-in file-write tool runs, block (exit code 2) writes to protected secret files (worker/secrets*, .dev.vars, .env and .env.*, *.pem, *.key; the .example variants are allowed) and writes whose content looks like a provider key or private key under src/, shared/ or worker/ (or when the target path cannot be determined). Script tested by hand 2026-11-18 with 18 synthetic payloads. UNVERIFIED: the exact stdin field names Kiro sends for write tools are not documented in detail, so the script walks every string in tool_input; check the first real hook run and adjust. Shell redirections are covered only by the separate shell hook below. The hook itself has NOT been executed by Kiro.",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/scripts/secret-guard.mjs pre"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "pre-tool-guard-shell",
+      "description": "Same guard for shell commands: blocks a command whose text contains a provider-key pattern. It does not understand redirections to protected files. Not executed by Kiro yet.",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/scripts/secret-guard.mjs pre"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "secret-scan-on-save",
+      "description": "Defence in depth: after the agent saves a file under src/, shared/ or worker/, scan the saved file for key patterns (exit 1 reports the finding to the agent; PostFileSave cannot block). Independent of the PreToolUse payload shape. Not executed by Kiro yet.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])(src|shared|worker)[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/scripts/secret-guard.mjs file \"{{filePath}}\""
+      },
+      "timeout": 30
+    }
+  ]
+}
