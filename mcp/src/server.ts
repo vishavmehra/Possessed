@@ -467,7 +467,10 @@ export function createPossessedServer(): McpServer {
       if (!(await devServerUp())) return fail(NO_DEV)
       const other = rows.find((r) => r.c.id !== hit.c.id) // slot B is not captured, but the lab wants two
       const q = new URLSearchParams({ a: hit.slug, ...(other ? { b: other.slug } : {}), emotion: a.emotion })
-      if (a.viseme) (q.set('viseme', a.viseme), q.set('open', String(a.mouthOpen)))
+      if (a.viseme) {
+        q.set('viseme', a.viseme)
+        q.set('open', String(a.mouthOpen))
+      }
       if (a.eyeStyle) q.set('eye', a.eyeStyle)
       if (a.mouthStyle) q.set('mouth', a.mouthStyle)
       if (a.sleeping) q.set('sleep', '1')

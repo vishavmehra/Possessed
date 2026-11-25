@@ -75,11 +75,10 @@ export async function captureCreatureStage(o: {
     } catch (e) {
       // a broken module elsewhere in the app shows Vite's error overlay instead of the route: say so
       const overlay = await page.evaluate(() => document.querySelector('vite-error-overlay')?.shadowRoot?.querySelector('.message')?.textContent ?? null).catch(() => null)
-      throw new Error(
-        overlay
-          ? `the dev server is showing a Vite error overlay instead of the page (someone's half-written file?): ${overlay.replace(/\s+/g, ' ').trim().slice(0, 300)}`
-          : `creature stage did not appear: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${logs.length ? ` | console: ${logs.slice(0, 3).join(' | ')}` : ''}`,
-      )
+      const message = overlay
+        ? `the dev server is showing a Vite error overlay instead of the page (someone's half-written file?): ${overlay.replace(/\s+/g, ' ').trim().slice(0, 300)}`
+        : `creature stage did not appear: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}${logs.length ? ` | console: ${logs.slice(0, 3).join(' | ')}` : ''}`
+      throw new Error(message, { cause: e })
     }
     const live = await stage
       .locator('canvas')
