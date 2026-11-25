@@ -12,10 +12,11 @@ import { collectTranscript, createListener, mapRecognitionError, recognitionLang
 import { MIDNIGHT, effectiveVoice, generateImpulseResponse, resolveMidnight } from './midnight'
 import { voiceFor } from './personalityVoice'
 import { SilentEngine } from './silent'
-import { createSpeech, planEngines, type EnginePlanInput } from './speak'
+import { createSpeech, planEngines, stopAllSpeech, type EnginePlanInput } from './speak'
 import { validateTimeline } from './visemes'
 import { guessGender, normaliseGender, pickVoice, scoreVoice, type VoiceLike } from './voices'
-import type { VoiceHandle } from './handle'
+import { BaseVoiceHandle, type VoiceHandle, type VoiceState } from './handle'
+import type { DuckOptions } from '../audio/engine'
 import { WebSpeechEngine, type SynthLike, type UtteranceLike } from './webspeech'
 
 const cfg = (over: Partial<VoiceConfig> = {}): VoiceConfig => ({ engine: 'webspeech', rate: 1, pitch: 1, language: 'en', ...over })
@@ -144,6 +145,164 @@ describe('createSpeech', () => {
     expect(h.durationMs).toBeGreaterThan(500)
     expect(validateTimeline(h.timeline ?? [], h.durationMs ?? 0)).toEqual([])
     expect(h.syncQuality).toBe('estimated')
+  })
+})
+
+/* ───────────────────────── ambience ducking ───────────────────────── */
+
+describe('createSpeech ducks the ambience while speaking', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    stopAllSpeech()
+    vi.useRealTimers()
+  })
+
+  /** fake audio engine: counts ducks and releases per key (a release must be called at most once) */
+  const fakeAudio = () => {
+    const ducks: { key: string; maxMs?: number }[] = []
+    const releases = new Map<string, number>()
+    return {
+      ducks,
+      releases,
+      active: () => ducks.filter((d) => (releases.get(d.key) ?? 0) === 0).length,
+      duck(key: string, options?: DuckOptions) {
+        ducks.push({ key, maxMs: options?.maxMs })
+        return () => releases.set(key, (releases.get(key) ?? 0) + 1)
+      },
+    }
+  }
+
+  /** handle whose transitions the test drives directly; stop() deliberately does not emit (worst case for dispose) */
+  class ScriptedHandle extends BaseVoiceHandle {
+    readonly engineId = 'webspeech' as const
+    readonly syncQuality = 'estimated' as const
+    readonly voiceLabel = 'scripted'
+    readonly estimatedDurationMs = 1000
+    readonly durationMs = 1000
+    readonly timeline = null
+    stops = 0
+    emit(s: VoiceState) {
+      this.setState(s)
+    }
+    elapsedMs() {
+      return this.playing ? 0 : -1
+    }
+    play() {
+      this.setState('playing')
+      return Promise.resolve()
+    }
+    stop() {
+      this.stops++
+    }
+    pause() {}
+    resume() {}
+    setMuted() {}
+  }
+  const scripted = async (fa: ReturnType<typeof fakeAudio>) => {
+    const h = new ScriptedHandle('Hello')
+    const engine = { id: 'webspeech' as const, isAvailable: async () => true, prepare: async () => h }
+    await createSpeech('Hello', cfg(), { engines: { webspeech: engine }, audio: fa })
+    return h
+  }
+  const silent = (fa: ReturnType<typeof fakeAudio>, text = 'Hello there my friend, how are you today?') =>
+    createSpeech(text, cfg({ engine: 'silent' }), { audio: fa })
+
+  it('does not duck before play; ducks on play and releases once on ended', async () => {
+    const fa = fakeAudio()
+    const h = await silent(fa)
+    expect(fa.ducks).toEqual([])
+    const done = h.play()
+    expect(fa.ducks.length).toBe(1)
+    expect(fa.ducks[0]!.maxMs).toBeGreaterThanOrEqual(20_000)
+    vi.advanceTimersByTime((h.durationMs as number) + 5)
+    await done
+    expect(h.state).toBe('ended')
+    expect(fa.releases.get(fa.ducks[0]!.key)).toBe(1)
+    h.dispose()
+    expect(fa.releases.get(fa.ducks[0]!.key)).toBe(1)
+  })
+
+  it('pause keeps the duck and resume does not duck twice; stop releases once', async () => {
+    const fa = fakeAudio()
+    const h = await silent(fa)
+    void h.play()
+    h.pause()
+    h.resume()
+    expect(fa.ducks.length).toBe(1)
+    expect(fa.active()).toBe(1)
+    h.stop()
+    h.stop()
+    h.dispose()
+    expect(h.state).toBe('stopped')
+    expect(fa.releases.get(fa.ducks[0]!.key)).toBe(1)
+  })
+
+  it('error releases once', async () => {
+    const fa = fakeAudio()
+    const h = await scripted(fa)
+    void h.play()
+    h.emit('error')
+    h.emit('error')
+    h.dispose()
+    expect(fa.ducks.length).toBe(1)
+    expect(fa.releases.get(fa.ducks[0]!.key)).toBe(1)
+  })
+
+  it('dispose releases once even when the handle never reports stopped', async () => {
+    const fa = fakeAudio()
+    const h = await scripted(fa)
+    void h.play()
+    h.dispose()
+    h.dispose()
+    expect(h.stops).toBe(2)
+    expect(fa.releases.get(fa.ducks[0]!.key)).toBe(1)
+  })
+
+  it('stopAllSpeech releases every duck exactly once, even if stop() does not emit', async () => {
+    const fa = fakeAudio()
+    const a = await silent(fa)
+    const b = await scripted(fa)
+    const idle = await silent(fa, 'never played')
+    void a.play()
+    void b.play()
+    expect(fa.ducks.length).toBe(2)
+    expect(new Set(fa.ducks.map((d) => d.key)).size).toBe(2) // overlapping speakers never release each other
+    stopAllSpeech()
+    expect(a.state).toBe('stopped')
+    expect(b.stops).toBe(1)
+    for (const d of fa.ducks) expect(fa.releases.get(d.key)).toBe(1)
+    a.dispose()
+    b.dispose()
+    idle.dispose()
+    b.emit('stopped')
+    for (const d of fa.ducks) expect(fa.releases.get(d.key)).toBe(1)
+    expect(fa.ducks.length).toBe(2) // the idle handle never ducked
+  })
+
+  it('a handle that ended can play again and ducks again', async () => {
+    const fa = fakeAudio()
+    const h = await scripted(fa)
+    void h.play()
+    h.emit('ended')
+    void h.play()
+    expect(fa.ducks.length).toBe(2)
+    stopAllSpeech()
+    expect(fa.active()).toBe(0)
+  })
+
+  it('a throwing audio engine never breaks speech', async () => {
+    const h = await createSpeech('Hello there', cfg({ engine: 'silent' }), {
+      audio: {
+        duck: () => {
+          throw new Error('no audio')
+        },
+      },
+    })
+    const done = h.play()
+    expect(h.state).toBe('playing')
+    vi.advanceTimersByTime((h.durationMs as number) + 5)
+    await done
+    expect(h.state).toBe('ended')
   })
 })
 
