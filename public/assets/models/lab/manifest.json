@@ -1,9 +1,9 @@
 {
-  "generator": "scripts/blender/lab/build_lab.py",
+  "generator": "scripts/blender/lab/build_lab.py + build_lab2.py",
   "blender": "5.2.1",
   "up": "Y",
   "unit": "metre",
-  "generated": "2026-11-18",
+  "generated": "2026-11-25",
   "assets": [
     {
       "file": "lab/env-operating-table-v01.glb",
@@ -254,6 +254,369 @@
         "lever_base"
       ],
       "preview": "docs/assets-preview/lab/prop-lever-v01.png"
+    },
+    {
+      "file": "lab/env-lab-entrance-v01.glb",
+      "url": "/assets/models/lab/env-lab-entrance-v01.glb",
+      "role": "Entrance screen: lancet door + portal, hinge nodes, DoorOpen clip",
+      "bytes": 476572,
+      "triangles": 15384,
+      "drawCalls": 23,
+      "boundsMin": [
+        -3.65,
+        -0.26,
+        -1.81
+      ],
+      "boundsMax": [
+        3.65,
+        5.6,
+        1.65
+      ],
+      "empties": {
+        "hinge_L": [
+          -1.115,
+          0.0,
+          -0.05
+        ],
+        "hinge_R": [
+          1.115,
+          0.0,
+          -0.05
+        ],
+        "keystone_eye": [
+          0.0,
+          4.2687,
+          0.62
+        ],
+        "lamp_arch": [
+          0.0,
+          4.6,
+          1.0
+        ],
+        "lamp_L": [
+          -2.15,
+          3.1,
+          0.64
+        ],
+        "lamp_R": [
+          2.15,
+          3.1,
+          0.64
+        ],
+        "portal_light": [
+          0.0,
+          1.9,
+          -1.2
+        ],
+        "sigil_eye": [
+          0.0,
+          1.78,
+          0.04
+        ],
+        "threshold": [
+          0.0,
+          0.12,
+          1.15
+        ],
+        "LabEntrance": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [
+        {
+          "name": "DoorOpen",
+          "durationSec": 2.4
+        }
+      ],
+      "meshNodes": [
+        "door_L",
+        "door_R",
+        "entrance_frame",
+        "portal_glow"
+      ],
+      "preview": "docs/assets-preview/lab/env-lab-entrance-v01.png"
+    },
+    {
+      "file": "lab/env-lab-backdrop-v01.glb",
+      "url": "/assets/models/lab/env-lab-backdrop-v01.glb",
+      "role": "Crypt/Possess backdrop kit: floor, walls, 3 alcoves, ceiling beams, mount empties",
+      "bytes": 599592,
+      "triangles": 19416,
+      "drawCalls": 8,
+      "boundsMin": [
+        -6.545,
+        -0.16,
+        -4.6
+      ],
+      "boundsMax": [
+        6.545,
+        5.65,
+        3.45
+      ],
+      "empties": {
+        "mount_candle_1": [
+          -2.4,
+          0.0,
+          -3.55
+        ],
+        "mount_candle_2": [
+          2.4,
+          0.0,
+          -3.55
+        ],
+        "mount_candle_3": [
+          -5.2,
+          0.0,
+          -2.4
+        ],
+        "mount_candle_4": [
+          5.2,
+          0.0,
+          -2.4
+        ],
+        "mount_lamp_1": [
+          -3.4,
+          5.3,
+          -1.0
+        ],
+        "mount_lamp_2": [
+          0.0,
+          5.3,
+          -1.0
+        ],
+        "mount_lamp_3": [
+          3.4,
+          5.3,
+          -1.0
+        ],
+        "mount_pedestal": [
+          0.0,
+          0.0,
+          -1.4
+        ],
+        "mount_shelf_L": [
+          -4.0,
+          0.0,
+          -4.2
+        ],
+        "mount_shelf_R": [
+          4.0,
+          0.0,
+          -4.2
+        ],
+        "sigil_center": [
+          0.0,
+          2.2,
+          -4.46
+        ],
+        "stage_center": [
+          0,
+          0,
+          0
+        ],
+        "LabBackdrop": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "lab_backdrop"
+      ],
+      "preview": "docs/assets-preview/lab/env-lab-backdrop-v01.png"
+    },
+    {
+      "file": "lab/prop-candle-cluster-v01.glb",
+      "url": "/assets/models/lab/prop-candle-cluster-v01.glb",
+      "role": "Instancable candle cluster (5 candles, flame empties)",
+      "bytes": 77864,
+      "triangles": 2244,
+      "drawCalls": 5,
+      "boundsMin": [
+        -0.3673,
+        0.0,
+        -0.3636
+      ],
+      "boundsMax": [
+        0.3673,
+        0.59,
+        0.3636
+      ],
+      "empties": {
+        "flame_1": [
+          0.0,
+          0.522,
+          0.0
+        ],
+        "flame_2": [
+          0.15,
+          0.382,
+          -0.07
+        ],
+        "flame_3": [
+          -0.14,
+          0.302,
+          -0.08
+        ],
+        "flame_4": [
+          0.05,
+          0.442,
+          0.16
+        ],
+        "flame_5": [
+          -0.12,
+          0.232,
+          0.12
+        ],
+        "CandleCluster": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "candles"
+      ],
+      "preview": "docs/assets-preview/lab/prop-candle-cluster-v01.png"
+    },
+    {
+      "file": "lab/prop-lamp-cluster-v01.glb",
+      "url": "/assets/models/lab/prop-lamp-cluster-v01.glb",
+      "role": "Instancable hanging lamp cluster (3 dome lamps, bulb empties)",
+      "bytes": 97492,
+      "triangles": 3704,
+      "drawCalls": 5,
+      "boundsMin": [
+        -0.4035,
+        -1.178,
+        -0.2698
+      ],
+      "boundsMax": [
+        0.4513,
+        0.1,
+        0.2721
+      ],
+      "empties": {
+        "bulb_1": [
+          0.0,
+          -1.12,
+          0.0
+        ],
+        "bulb_2": [
+          0.3,
+          -0.77,
+          -0.12
+        ],
+        "bulb_3": [
+          -0.27,
+          -0.57,
+          0.14
+        ],
+        "hang_point": [
+          0,
+          0,
+          0
+        ],
+        "LampCluster": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "lamps"
+      ],
+      "preview": "docs/assets-preview/lab/prop-lamp-cluster-v01.png"
+    },
+    {
+      "file": "lab/env-fusion-machinery-v01.glb",
+      "url": "/assets/models/lab/env-fusion-machinery-v01.glb",
+      "role": "Stitch: Tesla coils, rod array, cables, emitter empties aligned to the operating table",
+      "bytes": 470356,
+      "triangles": 15924,
+      "drawCalls": 24,
+      "boundsMin": [
+        -2.7228,
+        0.0,
+        -2.4228
+      ],
+      "boundsMax": [
+        2.7228,
+        5.35,
+        -0.7339
+      ],
+      "empties": {
+        "emitter_coil_A": [
+          -2.15,
+          4.14,
+          -1.85
+        ],
+        "emitter_coil_B": [
+          2.15,
+          4.14,
+          -1.85
+        ],
+        "emitter_rod_C": [
+          0.0,
+          3.5779,
+          -1.6297
+        ],
+        "emitter_rod_L": [
+          -0.7812,
+          3.597,
+          -1.6447
+        ],
+        "emitter_rod_R": [
+          0.7812,
+          3.597,
+          -1.6447
+        ],
+        "ref_bolt_A": [
+          -0.3893,
+          1.8497,
+          -0.1452
+        ],
+        "ref_bolt_B": [
+          0.3893,
+          1.8497,
+          -0.1452
+        ],
+        "ref_seam_focus": [
+          0.0,
+          1.5,
+          0.0
+        ],
+        "ref_slot_A": [
+          -0.68,
+          1.112,
+          0.0
+        ],
+        "ref_slot_B": [
+          0.68,
+          1.112,
+          0.0
+        ],
+        "FusionMachinery": [
+          0,
+          0,
+          0
+        ]
+      },
+      "animations": [],
+      "meshNodes": [
+        "cables_fusion",
+        "coil_A",
+        "coil_B",
+        "ring_A",
+        "ring_B",
+        "rod_array"
+      ],
+      "preview": "docs/assets-preview/lab/env-fusion-machinery-v01.png"
     }
   ]
 }

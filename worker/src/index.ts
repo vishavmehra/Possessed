@@ -8,7 +8,7 @@
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
  *
  * Every response says how it was produced: header `x-spirit-mode: live | cache | offline` and `meta.mode`.
- * See worker/README.md and docs/_handoff/SPIRIT.md.
+ * See worker/README.md (run, secrets, deploy) and docs/_handoff/SPIRIT.md.
  */
 import { CONTRACT_VERSION, HealthResponse, SPIRIT_TASKS, WhisperLogRequest } from '../../shared/schemas'
 import type { SpiritMeta, SpiritTask, Whisper } from '../../shared/schemas'
@@ -147,7 +147,7 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         config: cfg,
         providers: {
           ...(cfg.keys.gemini ? { gemini: createGemini(cfg.keys.gemini, fetchImpl, { thinkingLevel: cfg.geminiThinkingLevel }) } : {}),
-          ...(cfg.keys.anthropic ? { anthropic: createAnthropic(cfg.keys.anthropic, fetchImpl) } : {}),
+          ...(cfg.keys.anthropic ? { anthropic: createAnthropic(cfg.keys.anthropic, fetchImpl, { effort: cfg.anthropicEffort }) } : {}),
         },
         cache,
         now,

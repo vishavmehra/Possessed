@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   SUMMON_STAGES,
+  addTap,
   assessFrame,
   computeFaceAnchor,
   createMask,
@@ -11,7 +12,10 @@ import {
   QUALITY_HINTS,
   preloadSegmenter,
   releaseSegmenter,
+  resetTaps,
   runSummonPipeline,
+  toIdentifyRequest,
+  undoTap,
   useCamera,
   VisionError,
   type BinaryMask,
@@ -22,6 +26,8 @@ import {
   type SummonStage,
 } from '@/engine/vision'
 import { ctx2d, makeCanvas } from '@/engine/vision/browser'
+import { spirit, type SpiritResult } from '@/services/spirit'
+import type { ProductIdentity } from '@shared/schemas'
 import { iou, makeBottleScene } from '@/engine/vision/synthetic'
 
 /** Demo products from public/assets/demo (RGBA art). The lab composites them onto a backdrop and knows the truth. */
@@ -106,7 +112,7 @@ type Backend = 'auto' | 'mediapipe' | 'floodfill'
 const card = 'rounded-[20px] border-[3px] border-bone bg-crypt p-4 shadow-[6px_6px_0_0_#000]'
 const label = 'font-mono text-[11px] uppercase tracking-[0.2em] text-bone/60'
 const btn =
-  'rounded-full border-[3px] border-bone px-4 py-1.5 font-mono text-xs uppercase tracking-wider transition-transform active:translate-y-px disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ecto'
+  'rounded-full border-[3px] border-bone px-4 py-1.5 font-mono text-xs uppercase tracking-wider max-md:min-h-11 transition-transform active:translate-y-px disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ecto'
 const btnPrimary = `${btn} bg-ecto text-void shadow-[3px_3px_0_0_#000]`
 const btnGhost = `${btn} bg-void text-bone hover:bg-bone/10`
 const checker =
@@ -134,11 +140,14 @@ export default function VisionLabPage() {
   const [progress, setProgress] = useState<SummonProgress[]>([])
   const [urls, setUrls] = useState<{ cutout: string; mask: string } | null>(null)
   const [burstInfo, setBurstInfo] = useState<string | null>(null)
+  const [identity, setIdentity] = useState<{ busy: boolean; res?: SpiritResult<ProductIdentity>; error?: string }>({ busy: false })
   const [model, setModel] = useState<{ state: 'loading' | 'ready' | 'failed'; text: string }>({ state: 'loading', text: 'loading model...' })
+  const [modelTry, setModelTry] = useState(0)
 
   const baseRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const runId = useRef(0)
+  const bitmapRef = useRef<ImageBitmap | null>(null)
   const cam = useCamera()
 
   /* ── pipeline ── */
@@ -166,6 +175,9 @@ export default function VisionLabPage() {
 
   const loadSource = useCallback((img: LoadedImage, name: string, initial?: Prompt[], truth?: BinaryMask) => {
     runId.current++
+    bitmapRef.current?.close() // the previous capture is replaced, free its GPU/CPU copy
+    bitmapRef.current = img.bitmap
+    setIdentity({ busy: false })
     setSource({ ...img, name, truth })
     setPrompts(initial ?? [])
     setResult(null)
@@ -206,7 +218,13 @@ export default function VisionLabPage() {
     }
   }, [result])
 
-  useEffect(() => () => releaseSegmenter(), [])
+  useEffect(
+    () => () => {
+      releaseSegmenter()
+      bitmapRef.current?.close()
+    },
+    [],
+  )
 
   /* warm the model while the user picks a photo (what the Summon screen should do on mount) */
   useEffect(() => {
@@ -219,7 +237,7 @@ export default function VisionLabPage() {
     return () => {
       alive = false
     }
-  }, [backend])
+  }, [backend, modelTry])
 
   /* ── scenes: synthetic bottle or a demo product on a backdrop; both know their ground truth ── */
   const openScene = useCallback(
@@ -252,10 +270,35 @@ export default function VisionLabPage() {
   /* ── actions ── */
   const tap = (x: number, y: number) => {
     if (!source) return
-    const kind: Prompt['kind'] = tapMode === 'remove' || prompts.length === 0 ? (prompts.length === 0 ? 'add' : 'remove') : 'add'
-    const next = [...prompts, { x, y, kind }]
+    const next = addTap(prompts, x, y, tapMode)
     setPrompts(next)
     void run(source, next, backend)
+  }
+
+  const clearResult = () => {
+    runId.current++
+    setResult(null)
+    setBusy(false)
+    setIdentity({ busy: false })
+  }
+
+  const undo = () => {
+    if (!source) return
+    const next = undoTap(prompts)
+    setPrompts(next)
+    if (next.length) void run(source, next, backend)
+    else clearResult()
+  }
+
+  const identify = async () => {
+    if (!result) return
+    setIdentity({ busy: true })
+    try {
+      const res = await spirit.identify(toIdentifyRequest(result))
+      setIdentity({ busy: false, res })
+    } catch (e) {
+      setIdentity({ busy: false, error: (e as Error).message })
+    }
   }
 
   const onCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -329,7 +372,7 @@ export default function VisionLabPage() {
               </button>
               <select
                 aria-label="Demo product"
-                className="rounded-full border-[3px] border-bone bg-void px-3 py-1.5 font-mono text-xs uppercase tracking-wider"
+                className="rounded-full border-[3px] border-bone bg-void px-3 py-1.5 font-mono text-xs uppercase tracking-wider max-md:min-h-11"
                 value=""
                 onChange={(e) => e.target.value && void openScene(e.target.value, backend)}
               >
@@ -389,13 +432,14 @@ export default function VisionLabPage() {
                   <button className={btnGhost} onClick={() => tap(0.5, 0.5)} disabled={busy}>
                     Select centre
                   </button>
+                  <button className={btnGhost} onClick={undo} disabled={prompts.length === 0}>
+                    Undo
+                  </button>
                   <button
                     className={btnGhost}
                     onClick={() => {
-                      runId.current++
-                      setPrompts([])
-                      setResult(null)
-                      setBusy(false)
+                      setPrompts(resetTaps())
+                      clearResult()
                     }}
                   >
                     Reset
@@ -476,7 +520,20 @@ export default function VisionLabPage() {
                 <option value="floodfill">colour fallback only</option>
               </select>
             </div>
-            <p className={`mb-3 font-mono text-xs ${model.state === 'failed' ? 'text-blood' : model.state === 'ready' ? 'text-ecto' : 'text-bone/60 motion-safe:animate-pulse'}`}>model: {model.text}</p>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <p className={`font-mono text-xs ${model.state === 'failed' ? 'text-blood' : model.state === 'ready' && !model.text.startsWith('fallback') ? 'text-ecto' : model.state === 'ready' ? 'text-candy' : 'text-bone/60 motion-safe:animate-pulse'}`}>model: {model.text}</p>
+              {(model.state === 'failed' || model.text.startsWith('fallback')) && (
+                <button
+                  className={btnGhost}
+                  onClick={() => {
+                    releaseSegmenter(0)
+                    setModelTry((n) => n + 1)
+                  }}
+                >
+                  Retry model
+                </button>
+              )}
+            </div>
             <ol className="grid grid-cols-5 gap-2">
               {SUMMON_STAGES.map((s) => {
                 const st = stageState(s)
@@ -484,7 +541,7 @@ export default function VisionLabPage() {
                 return (
                   <li
                     key={s}
-                    className={`rounded-xl border-2 p-2 text-center font-mono text-[10px] uppercase tracking-wider ${st === 'done' ? 'border-ecto text-ecto' : st === 'active' ? 'border-violet text-violet motion-safe:animate-pulse' : 'border-bone/20 text-bone/40'}`}
+                    className={`rounded-xl border-2 p-1 text-center font-mono text-[9px] uppercase tracking-normal sm:p-2 sm:text-[10px] sm:tracking-wider ${st === 'done' ? 'border-ecto text-ecto' : st === 'active' ? 'border-violet text-violet motion-safe:animate-pulse' : 'border-bone/20 text-bone/40'}`}
                   >
                     {s}
                     <div className="mt-1 text-xs normal-case">{ms === undefined ? '-' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms.toFixed(0)} ms`}</div>
@@ -582,6 +639,27 @@ export default function VisionLabPage() {
                 <p className="mt-2 font-mono text-xs text-bone/70">
                   {result.identifyCrop.width}x{result.identifyCrop.height} jpeg · {(result.identifyCrop.bytes / 1024).toFixed(1)} KB · background removed
                 </p>
+                <button className={`${btnGhost} mt-3`} onClick={() => void identify()} disabled={identity.busy}>
+                  {identity.busy ? 'Asking the Spirit...' : 'Identify with the Spirit'}
+                </button>
+                {identity.error && (
+                  <p role="alert" className="mt-2 text-sm text-blood">
+                    {identity.error}
+                  </p>
+                )}
+                {identity.res && (
+                  <div className="mt-2 font-mono text-xs text-bone/80" aria-live="polite">
+                    <p>
+                      <span className={identity.res.mode === 'offline' ? 'text-candy' : 'text-ecto'}>
+                        {identity.res.mode === 'offline' ? 'OFFLINE SPIRIT (not AI)' : identity.res.mode}
+                      </span>
+                      {identity.res.fallbackReason ? ` · ${identity.res.fallbackReason}` : ''}
+                    </p>
+                    <p className="mt-1">
+                      {identity.res.data.productName ?? 'unnamed'} · {identity.res.data.category} · {identity.res.data.defaultPersonality}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

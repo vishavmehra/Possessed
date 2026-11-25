@@ -118,7 +118,7 @@ const SLEEPERS = [
 function Sleeper({ color, awake, line }: { color: string; awake: boolean; line: string }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <svg viewBox="0 0 80 90" className="w-24" role="img" aria-label={awake ? 'awake creature' : 'sleeping creature'}>
+      <svg viewBox="0 0 80 90" className="w-16 sm:w-24" role="img" aria-label={awake ? 'awake creature' : 'sleeping creature'}>
         <path d="M10,86 V38 C10,16 24,6 40,6 C56,6 70,16 70,38 V86 L58,78 L49,86 L40,78 L31,86 L22,78 Z" className={cn(color, 'stroke-ink')} strokeWidth={3} strokeLinejoin="round" />
         {awake ? (
           <g className="fill-void">
@@ -174,11 +174,11 @@ function GhostLightSection() {
         label="Demo crypt"
         staticReveal={forceStatic}
         onIlluminate={(_id, source) => setLog((l) => ({ ...l, [source]: l[source] + 1 }))}
-        className="min-h-80 rounded-panel border-[3px] border-bone bg-crypt"
+        className="min-h-72 rounded-panel border-[3px] border-bone bg-crypt"
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-10 p-6 pt-10 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-3 gap-x-2 gap-y-8 p-4 pt-8 sm:gap-x-4 sm:p-6 sm:pt-10 lg:grid-cols-5">
           {SLEEPERS.map((s) => (
-            <GhostLightItem key={s.id} id={s.id} label={s.label} className="mx-auto flex w-32 flex-col items-center gap-3 pb-12">
+            <GhostLightItem key={s.id} id={s.id} label={s.label} className="mx-auto flex w-24 flex-col items-center gap-2 pb-12 sm:w-32 sm:gap-3">
               {({ awake }) => (
                 <>
                   <Sleeper color={s.color} awake={awake} line={s.line} />

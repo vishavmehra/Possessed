@@ -9,6 +9,7 @@ import { useReducedMotion } from '@/state/session'
  * pointer, optional device tilt (`gyro`, never required). Reduced motion → static foil, no tilt.
  * States: `selected` (violet edge + slab), `locked` (dimmed + lock + reason), `rarity="cursed"` (blood foil +
  * scan-jitter). Renders a <button> when `onClick` is given (pass aria-pressed for toggles), else a <div>.
+ * A locked button stays focusable (aria-disabled) so the reason can be read; its onClick is not called.
  */
 export type HoloFoil = 'ectoplasm' | 'violet' | 'candy' | 'blood' | 'bone' | 'prism'
 export type HoloRarity = 'common' | 'rare' | 'mythic' | 'cursed'
@@ -114,8 +115,9 @@ export function HoloCard({
       {...rest}
       ref={ref as never}
       type={onClick ? 'button' : undefined}
-      onClick={onClick}
+      onClick={locked ? undefined : onClick}
       disabled={onClick ? disabled : undefined}
+      aria-disabled={(onClick && locked) || rest['aria-disabled'] || undefined}
       className={cn('holo block w-full text-left [touch-action:pan-y]', onClick && 'cursor-pointer disabled:cursor-not-allowed', className)}
       style={{ '--holo-accent': accent, ...style } as CSSProperties}
       data-foil={rarity === 'cursed' ? undefined : foil}
@@ -165,6 +167,11 @@ export function HoloCard({
           </span>
         )}
       </span>
+      {badge && (
+        <span aria-hidden className="pointer-events-none absolute -top-2 -right-2 z-[6]">
+          {badge}
+        </span>
+      )}
     </Tag>
   )
 }

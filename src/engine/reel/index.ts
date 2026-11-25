@@ -2,6 +2,7 @@
  * Reel engine public API (Unleash ritual). See docs/_handoff/REEL.md.
  *   script (ReelScript) + creatures -> buildReelPlan -> renderFrame (preview, shared) -> exportReel (MP4)
  * React preview:  import { ReelPreview } from '@/engine/reel/ReelPreview'
+ * Export controller (support probe + mix + cancel/retry state machine): import { useReelExport } from '@/engine/reel/useReelExport'
  * Real creatures: import { createReelSlots } from '@/engine/reel/slots'
  */
 export * from './types'
@@ -24,6 +25,7 @@ export { mixReelAudio, MIX_SAMPLE_RATE, type MixOptions, type ReelMix } from './
 export {
   checkExportSupport,
   exportReel,
+  validateExport,
   ReelExportError,
   type ExportErrorCode,
   type ExportOptions,

@@ -23,7 +23,7 @@ flowchart TD
   Router -. failure .-> Offline["offlineAsk (labelled)"]
   Guard --> Speak["voice + captions"]
   Guard --> Scrub["whispers/scrub.scrubForStorage"]
-  Scrub --> Store["Whisper store (local / worker D1)"]
+  Scrub --> Store["Whisper store (local Dexie / worker KV or memory)"]
   Store --> Insights["whispers/insights.summarizeWhispers"]
   Insights --> Dash["WhispersPage (+ CSV)"]
 ```
@@ -41,13 +41,14 @@ flowchart TD
 | Non-AR fallback | `src/engine/ar/fallback.ts` |
 | Q&A offline path | `shared/offline/ask.ts` |
 | Guardrails | `shared/guardrails/*` |
-| Whispers | `shared/whispers/{scrub,normalize,topics,lexicon,insights,csv,lang}.ts` |
+| Whispers | `shared/whispers/{scrub,normalize,topics,lexicon,insights,csv,lang}.ts`, `api.ts` (`createWhisperReader`, `whisperFacts`) |
+| Spirit client and demo data | `src/services/spirit.ts` (`ask`, `logWhisper`, `listWhispers`), `src/data/demoWhispers.ts` (labelled demo) |
 | Pages | `src/rituals/haunt/HauntPage.tsx`, `src/rituals/whispers/WhispersPage.tsx`, `src/rituals/lab/ar/ArLabPage.tsx` |
 | Contracts | `shared/schemas.ts`: `AskRequest`, `AskResponse`, `Whisper`, `BrandProfile`, `ProductFact` |
 
 ## Data models
 
-`Whisper { id, productId, question, answer?, language, topicId?, isDemo, createdAt }` has no identity fields. Insights are derived, never stored as truth. The D1 `ShopperQuestion` entity (docs/16) has no identity fields either.
+`Whisper { id, productId, question, answer?, language, topicId?, isDemo, createdAt }` has no identity fields. Insights are derived, never stored as truth. The `ShopperQuestion` entity in docs/16 (planned as D1) has no identity fields either; today the Worker keeps scrubbed whispers in KV or memory and `SPIRIT_DB` is reserved and unused.
 
 ## Error handling
 

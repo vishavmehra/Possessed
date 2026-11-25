@@ -18,6 +18,8 @@ import { CreatureStage } from '@/components/creatures/CreatureStage'
 import { CreatureThumb } from '@/components/creatures/CreatureThumb'
 import { Chip } from '@/components/ui/Chip'
 import { Panel } from '@/components/ui/Panel'
+import { SectionHeading } from '@/components/ui/SectionHeading'
+import { DemoTag } from '@/components/ui/Stamp'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { useSession } from '@/state/session'
 import { cn } from '@/lib/utils'
@@ -134,16 +136,14 @@ export default function CreatureLabPage() {
   const poke = (s: Slot) => setPokes((p) => (s === 0 ? [p[0] + 1, p[1]] : [p[0], p[1] + 1]))
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-4 px-3 pt-4 pb-16 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-micro tracking-label text-ash uppercase">Lab · creature rig</p>
-          <h1 className="font-display text-title leading-tight text-bone">Possession bench</h1>
-          <p className="max-w-[60ch] text-small text-ash">
-            Demo Crypt cutouts on the live rig. Move the cursor, poke them, make them talk. Everything below is rendered
-            in real time — nothing pre-rendered.
-          </p>
-        </div>
+    <div className="mx-auto max-w-375 space-y-4 px-3 pt-4 pb-16 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SectionHeading
+          level={1}
+          title="Possession bench"
+          annotation="Lab · creature rig"
+          description="Demo Crypt cutouts on the live rig. Move the cursor, poke them, make them talk. Everything here renders in real time; nothing is pre-rendered."
+        />
         <p className="font-mono text-label text-bone/80" aria-live="off">
           <span className={cn(stats.fps >= 50 ? 'text-ecto' : 'text-candy')}>{stats.fps} fps</span>
           {stats.pose && (
@@ -154,7 +154,7 @@ export default function CreatureLabPage() {
             </span>
           )}
         </p>
-      </header>
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         {([0, 1] as const).map((s) => {
@@ -162,7 +162,7 @@ export default function CreatureLabPage() {
           const creature = s === 0 ? ca : cb
           return (
             <Panel key={s} variant="inset" padding="none" className={cn('relative overflow-hidden', slot === s && 'ring-2 ring-violet/60')}>
-              <div className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_22%_at_50%_88%,rgb(139_92_246/0.22),transparent_70%),linear-gradient(to_top,rgb(255_255_255/0.035)_1px,transparent_1px)_0_0/100%_32px]" />
+              <div className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_22%_at_50%_88%,rgb(139_92_246/0.22),transparent_70%)]" />
               <CreatureStage
                 creature={creature}
                 product={pair.product}
@@ -171,22 +171,26 @@ export default function CreatureLabPage() {
                 speech={s === 0 ? speechA : held}
                 onPoke={() => setSlot(s)}
                 onPose={s === 0 ? onPoseA : undefined}
-                className="h-[44vh] min-h-[300px] w-full sm:h-[58vh] sm:max-h-[640px]"
+                className="h-[32dvh] min-h-56 w-full sm:h-[56dvh] sm:max-h-155"
                 pokeKey={pokes[s]}
               />
-              <div className="absolute inset-x-2 top-2 flex items-start justify-between gap-2">
+              {pair.product.isDemo && <DemoTag className="pointer-events-none absolute top-3 left-3" />}
+              <div className="relative flex flex-wrap items-center gap-2 border-t border-slab bg-crypt/80 px-3 py-2">
                 <button
                   type="button"
                   onClick={() => setSlot(s)}
-                  className="rounded-pill border border-slab bg-void/70 px-3 py-1 text-left font-mono text-micro text-bone backdrop-blur-sm"
+                  className="min-h-11 min-w-0 flex-1 basis-32 rounded-control text-left font-mono text-micro text-bone"
                   aria-pressed={slot === s}
+                  aria-label={`Select slot ${s === 0 ? 'A' : 'B'}: ${creature.name}`}
                 >
-                  {s === 0 ? 'A' : 'B'} · {creature.name}
-                  <span className="block text-ash">
-                    {getPersonality(creature.personalityCardId).name} · {creature.appearance.eyeStyle}/{creature.appearance.mouthStyle} · demo
+                  <span className="block truncate">
+                    <span className={slot === s ? 'text-violet' : 'text-ash'}>{s === 0 ? 'A' : 'B'}</span> · {creature.name}
+                  </span>
+                  <span className="block truncate text-ash">
+                    {getPersonality(creature.personalityCardId).name} · {creature.appearance.eyeStyle}/{creature.appearance.mouthStyle}
                   </span>
                 </button>
-                <StickerButton size="sm" variant="secondary" onClick={() => poke(s)}>
+                <StickerButton size="sm" variant="secondary" onClick={() => poke(s)} aria-label={`Poke ${creature.name}`}>
                   Poke
                 </StickerButton>
               </div>
@@ -251,7 +255,7 @@ export default function CreatureLabPage() {
           </div>
           <label className="grid grid-cols-[5rem_1fr_3rem] items-center gap-2 font-mono text-label">
             <span className="text-ash">open</span>
-            <input type="range" min={0} max={1} step={0.01} value={open} onChange={(e) => setOpen(Number(e.target.value))} className="h-9 w-full accent-[var(--color-ecto)]" />
+            <input type="range" min={0} max={1} step={0.01} value={open} onChange={(e) => setOpen(Number(e.target.value))} className="h-9 w-full accent-(--color-ecto)" />
             <span className="text-right text-bone">{open.toFixed(2)}</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">

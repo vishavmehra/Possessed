@@ -1,0 +1,142 @@
+/**
+ * Critter species are pure data. The walker (walker.ts) is generic over leg count, gait groups and
+ * proportions; behaviour (world.ts) reads the motion block; silk is optional. Frame conventions:
+ * body frame = body-length units, +x forward (towards the head), +y to the critter's right.
+ */
+
+export interface LegSpec {
+  /** hip joint, body frame */
+  hip: readonly [number, number]
+  /** resting foot position, body frame */
+  home: readonly [number, number]
+  /** femur length (units) */
+  upper: number
+  /** patella..tarsus length (units) */
+  lower: number
+  /** which side of the hip→foot chord the knee sits on (+1 clockwise in screen space) */
+  bend: 1 | -1
+  /** gait group: a group only lifts while every leg of the other group is planted */
+  group: 0 | 1
+  /** reared up in the threat display */
+  display?: boolean
+}
+
+export interface GaitSpec {
+  /** a planted foot this far (units) from its home asks to step */
+  stepThreshold: number
+  /** swing duration in seconds: [at full chase speed, when ambling] */
+  swingTime: readonly [number, number]
+  /** peak foot lift (units), knee and body height above the page (units, shadows only) */
+  stepHeight: number
+  kneeHeight: number
+  bodyHeight: number
+}
+
+export interface MotionSpec {
+  /** units per second */
+  chaseSpeed: number
+  wanderSpeed: number
+  fleeSpeed: number
+  /** units per second squared */
+  accel: number
+  /** radians per second */
+  turnRate: number
+  /** distance (units) she keeps from the pointer */
+  standoff: number
+  /** pointer speed (units/s) within `flinchRadius` (units) that startles her */
+  flinchSpeed: number
+  flinchRadius: number
+}
+
+export interface SilkSpec {
+  /** spinneret position on the body x axis (units, negative = behind) */
+  spinneret: number
+  /** travel (units) between dragline attachment discs */
+  pinEvery: readonly [number, number]
+  /** orb web radius (units) */
+  webRadius: readonly [number, number]
+  /** seconds to spin an orb web, and seconds of rest before she starts one */
+  spinTime: number
+  restBeforeSpin: number
+}
+
+export interface SpeciesConfig {
+  id: string
+  /** px per body unit at scale 1 */
+  unit: number
+  /** ellipses used by drawing and silk (centre x on the body axis, radii), units */
+  head: { x: number; rx: number; ry: number }
+  abdomen: { x: number; rx: number; ry: number }
+  legs: readonly LegSpec[]
+  gait: GaitSpec
+  motion: MotionSpec
+  silk?: SilkSpec
+}
+
+/**
+ * One right-side leg from a polar rest pose around `origin`, plus its mirrored left twin.
+ * `bentness` > 1 makes the leg longer than its rest chord so the knee stays raised and visible.
+ * `front` legs bulge out-and-back, rear legs out-and-forward (how arthropod knees read from above).
+ */
+export function legPair(
+  hip: readonly [number, number],
+  angleDeg: number,
+  radius: number,
+  opts: { bentness: number; upperFrac: number; group: 0 | 1; front: boolean; origin?: readonly [number, number]; display?: boolean },
+): [LegSpec, LegSpec] {
+  const [ox, oy] = opts.origin ?? [0, 0]
+  const a = (angleDeg * Math.PI) / 180
+  const home = [ox + Math.cos(a) * radius, oy + Math.sin(a) * radius] as const
+  const chord = Math.hypot(home[0] - hip[0], home[1] - hip[1])
+  const total = chord * opts.bentness
+  const right: LegSpec = {
+    hip,
+    home,
+    upper: total * opts.upperFrac,
+    lower: total * (1 - opts.upperFrac),
+    bend: opts.front ? 1 : -1,
+    group: opts.group,
+    display: opts.display,
+  }
+  const left: LegSpec = {
+    hip: [hip[0], -hip[1]],
+    home: [home[0], -home[1]],
+    upper: right.upper,
+    lower: right.lower,
+    bend: opts.front ? -1 : 1,
+    group: opts.group === 0 ? 1 : 0,
+    display: opts.display,
+  }
+  return [right, left]
+}
+
+const HEAD: readonly [number, number] = [0.2, 0]
+
+/**
+ * The Possessed house spider: an orb-weaver-ish build with long front legs. Gait = alternating
+ * tetrapod (L1 R2 L3 R4 | R1 L2 R3 L4), as real spiders walk.
+ */
+export const SPIDER: SpeciesConfig = {
+  id: 'spider',
+  unit: 56,
+  head: { x: 0.2, rx: 0.225, ry: 0.178 },
+  abdomen: { x: -0.36, rx: 0.37, ry: 0.285 },
+  legs: [
+    ...legPair([0.33, 0.085], 38, 1.32, { bentness: 1.32, upperFrac: 0.44, group: 1, front: true, origin: HEAD, display: true }),
+    ...legPair([0.25, 0.13], 76, 1.12, { bentness: 1.3, upperFrac: 0.45, group: 0, front: true, origin: HEAD }),
+    ...legPair([0.15, 0.145], 118, 1.04, { bentness: 1.3, upperFrac: 0.45, group: 1, front: false, origin: HEAD }),
+    ...legPair([0.06, 0.12], 152, 1.3, { bentness: 1.3, upperFrac: 0.44, group: 0, front: false, origin: HEAD }),
+  ],
+  gait: { stepThreshold: 0.3, swingTime: [0.085, 0.2], stepHeight: 0.22, kneeHeight: 0.42, bodyHeight: 0.2 },
+  motion: {
+    chaseSpeed: 5.2,
+    wanderSpeed: 1.7,
+    fleeSpeed: 11,
+    accel: 34,
+    turnRate: 7.5,
+    standoff: 1.35,
+    flinchSpeed: 22,
+    flinchRadius: 2.3,
+  },
+  silk: { spinneret: -0.74, pinEvery: [1.1, 2.6], webRadius: [1.5, 2.1], spinTime: 2.6, restBeforeSpin: 1.5 },
+}

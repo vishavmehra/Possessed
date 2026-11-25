@@ -4,10 +4,13 @@
  */
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { RoundedBox, useGLTF } from '@react-three/drei'
-import { CanvasTexture, SRGBColorSpace, type Group } from 'three'
+import { RoundedBox, useGLTF, useTexture } from '@react-three/drei'
+import { CanvasTexture, SRGBColorSpace, type Group, type Mesh } from 'three'
 import {
+  CutoutDissolve,
   EctoParticles,
+  GhostTrail,
+  SaltCircle,
   FX_COLORS,
   HoloFoilMaterial,
   Lightning,
@@ -24,7 +27,20 @@ import type { HoloPattern } from '@/engine/shaders/holoFoil'
 import { useReducedMotion } from '@/state/session'
 
 type V3 = [number, number, number]
-export type FxSceneId = 'ritual' | 'circle' | 'smoke' | 'particles' | 'lightning' | 'seam' | 'holo' | 'scan'
+export type FxSceneId =
+  | 'ritual'
+  | 'stitch'
+  | 'exorcise'
+  | 'circle'
+  | 'smoke'
+  | 'particles'
+  | 'lightning'
+  | 'seam'
+  | 'salt'
+  | 'dissolve'
+  | 'trail'
+  | 'holo'
+  | 'scan'
 
 export interface FxRefs {
   circle: RefObject<FxHandle | null>
@@ -32,7 +48,13 @@ export interface FxRefs {
   puff: RefObject<FxHandle | null>
   ecto: RefObject<EctoHandle | null>
   bolt: RefObject<FxHandle | null>
+  /** stitch ritual: charge arc + the two electrode strikes */
+  arc: RefObject<FxHandle | null>
+  boltL: RefObject<FxHandle | null>
+  boltR: RefObject<FxHandle | null>
   seam: RefObject<FxHandle | null>
+  salt: RefObject<FxHandle | null>
+  dissolve: RefObject<FxHandle | null>
   holo: RefObject<FxHandle | null>
   scan: RefObject<ScanHandle | null>
 }
@@ -48,11 +70,16 @@ export interface FxOptions {
 
 export const SCENE_CAMERA: Record<FxSceneId, { position: V3; target: V3; fov?: number }> = {
   ritual: { position: [0, 2.1, 6.6], target: [0, 1.05, 0] },
+  stitch: { position: [0, 2, 6.4], target: [0, 1.65, 0] },
+  exorcise: { position: [0, 2.3, 5.2], target: [0, 0.9, 0] },
   circle: { position: [0, 5.2, 3.6], target: [0, 0, 0.2] },
   smoke: { position: [0, 1.8, 6.2], target: [0, 1.1, 0] },
   particles: { position: [0, 1.8, 6], target: [0, 1.2, 0] },
   lightning: { position: [0, 1.9, 6.2], target: [0, 1.5, 0] },
   seam: { position: [0, 1.3, 3.4], target: [0, 1.25, 0] },
+  salt: { position: [0, 4.2, 3.2], target: [0, 0, 0.2] },
+  dissolve: { position: [0, 1.3, 3.8], target: [0, 1.05, 0] },
+  trail: { position: [0, 1.8, 5.4], target: [0, 1.4, 0] },
   holo: { position: [0, 1.5, 4.2], target: [0, 1.45, 0] },
   scan: { position: [0, 1.4, 5], target: [0, 1.25, 0] },
 }
@@ -78,13 +105,81 @@ function Specimen() {
   )
 }
 
-const SEAM_PATH: V3[] = [
-  [-1.15, 1.55, 0],
-  [-0.6, 1.2, 0],
-  [-0.05, 1.42, 0],
-  [0.5, 1.05, 0],
-  [1.1, 1.25, 0],
+/** sample seamPath in the FusionCutPlan format (normalised to the fused cutout, y down) — not a real fusion */
+const SAMPLE_SEAM_PATH = [
+  { x: 0.02, y: 0.3 },
+  { x: 0.24, y: 0.52 },
+  { x: 0.48, y: 0.38 },
+  { x: 0.72, y: 0.62 },
+  { x: 0.98, y: 0.48 },
 ]
+/** the stand-in "fused cutout" slab the seam is sewn onto */
+const SLAB: [number, number] = [2.4, 1.6]
+
+/** a Demo Crypt cutout (public/assets/demo), used to show the dissolve on a real alpha silhouette */
+const DEMO_CUTOUT = '/assets/demo/sauce-boss.png'
+useTexture.preload(DEMO_CUTOUT)
+
+function useDemoCutout() {
+  const tex = useTexture(DEMO_CUTOUT)
+  tex.colorSpace = SRGBColorSpace
+  return tex
+}
+
+function Slab({ y = 1.3 }: { y?: number }) {
+  return (
+    <mesh position={[0, y, -0.02]}>
+      <planeGeometry args={SLAB} />
+      <meshStandardMaterial color="#2b2638" roughness={0.85} metalness={0.05} />
+    </mesh>
+  )
+}
+
+function Electrode({ x }: { x: number }) {
+  return (
+    <>
+      <mesh position={[x, 1.4, 0]}>
+        <cylinderGeometry args={[0.05, 0.08, 2.8, 16]} />
+        <meshStandardMaterial color="#3a3446" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <mesh position={[x, 2.85, 0]}>
+        <sphereGeometry args={[0.11, 24, 16]} />
+        <meshStandardMaterial color={FX_COLORS.candy} emissive={FX_COLORS.candy} emissiveIntensity={2} />
+      </mesh>
+    </>
+  )
+}
+
+/** a wisp riding a lissajous loop; progress 0→1 = two laps (the trail follows it) */
+function Wisp({ progress = 0, intensity }: { progress?: number; intensity: number }) {
+  const wisp = useRef<Mesh>(null)
+  useFrame(() => {
+    const m = wisp.current
+    if (!m) return
+    const a = progress * Math.PI * 4
+    m.position.set(Math.sin(a) * 1.6, 1.4 + Math.sin(a * 2) * 0.55, Math.cos(a) * 0.6)
+  })
+  return (
+    <>
+      <mesh ref={wisp}>
+        <sphereGeometry args={[0.07, 20, 14]} />
+        <meshBasicMaterial color={FX_COLORS.ecto} toneMapped={false} />
+      </mesh>
+      <GhostTrail target={wisp} intensity={intensity} />
+    </>
+  )
+}
+
+function Exorcise({ refs, progress, intensity, seed }: { refs: FxRefs; progress?: number; intensity: number; seed: number }) {
+  const map = useDemoCutout()
+  return (
+    <>
+      <SaltCircle ref={refs.salt} radius={1.5} position={[0, 0.012, 0]} progress={progress} intensity={intensity} seed={seed} />
+      <CutoutDissolve ref={refs.dissolve} map={map} width={0.85} position={[0, 0.98, 0]} progress={progress} intensity={intensity} seed={seed} />
+      <EctoParticles ref={refs.ecto} mode="burst" attractor={[0, 1, 0]} area={[1.6, 1.4, 1.6]} count={700} size={0.05} seed={seed} intensity={intensity} />
+    </>
+  )
+}
 
 /** silhouette of the jar in the scan frame's uv space, standing in for a real segmentation mask */
 function useJarMask() {
@@ -108,6 +203,11 @@ function useJarMask() {
   }, [])
   useEffect(() => () => tex.dispose(), [tex])
   return tex
+}
+
+function DissolveOnly({ refs, progress, intensity, seed }: { refs: FxRefs; progress?: number; intensity: number; seed: number }) {
+  const map = useDemoCutout()
+  return <CutoutDissolve ref={refs.dissolve} map={map} width={0.95} position={[0, 1.15, 0]} progress={progress} intensity={intensity} seed={seed} />
 }
 
 function TiltingCard({ refs, progress, intensity, seed, pattern, cursed }: { refs: FxRefs; progress?: number; intensity: number; seed: number; pattern: HoloPattern; cursed: boolean }) {
@@ -157,6 +257,35 @@ export function FxScene({
           <EctoParticles ref={refs.ecto} mode="burst" attractor={[0, 1.45, 0]} area={[2.4, 1.6, 2.4]} count={900} size={0.06} seed={seed} intensity={intensity} />
           <EctoParticles mode="drift" emitter="floor" area={[2, 1.2, 2]} position={[0, 1.2, 0]} count={260} size={0.04} speed={0.8} progress={0.6} intensity={0.6 * intensity} seed={seed + 1} />
           <Lightning ref={refs.bolt} from={[-2.2, 4.4, -1.1]} to={[0, 1.99, 0]} seed={seed + 11} intensity={intensity} />
+        </>
+      )
+    case 'stitch':
+      return (
+        <>
+          <Electrode x={-1.9} />
+          <Electrode x={1.9} />
+          <Slab y={1.4} />
+          <group position={[0, 1.4, 0]}>
+            <StitchSeam ref={refs.seam} seamPath={SAMPLE_SEAM_PATH} frame={SLAB} intensity={intensity} seed={seed} />
+          </group>
+          <Lightning ref={refs.arc} mode="arc" from={[-1.9, 2.85, 0]} to={[1.9, 2.85, 0]} seed={seed + 2} intensity={0.7 * intensity} width={0.035} />
+          <Lightning ref={refs.boltL} from={[-1.9, 2.85, 0]} to={[-0.7, 1.5, 0.05]} seed={seed + 5} intensity={intensity} />
+          <Lightning ref={refs.boltR} from={[1.9, 2.85, 0]} to={[0.6, 1.3, 0.05]} seed={seed + 9} intensity={intensity} />
+          <Smoke ref={refs.puff} variant="puff" radius={1.8} height={1.6} size={1.3} position={[0, 0.5, 0.3]} seed={seed + 7} intensity={intensity} />
+          <EctoParticles ref={refs.ecto} mode="burst" attractor={[0, 1.4, 0.1]} area={[2.2, 1.4, 1.2]} count={700} size={0.05} seed={seed} intensity={intensity} />
+        </>
+      )
+    case 'exorcise':
+      return <Exorcise refs={refs} intensity={intensity} seed={seed} />
+    case 'salt':
+      return <SaltCircle ref={refs.salt} radius={2} position={[0, 0.012, 0]} progress={progress} intensity={intensity} seed={seed} />
+    case 'dissolve':
+      return <DissolveOnly refs={refs} progress={progress} intensity={intensity} seed={seed} />
+    case 'trail':
+      return (
+        <>
+          <Specimen />
+          <Wisp progress={progress} intensity={intensity} />
         </>
       )
     case 'circle':
@@ -220,7 +349,9 @@ export function FxScene({
             <planeGeometry args={[3.2, 1.6]} />
             <meshStandardMaterial color="#2b2638" roughness={0.85} metalness={0.05} />
           </mesh>
-          <StitchSeam ref={refs.seam} path={SEAM_PATH} progress={progress} intensity={intensity} seed={seed} />
+          <group position={[0, 1.3, 0]}>
+            <StitchSeam ref={refs.seam} seamPath={SAMPLE_SEAM_PATH} frame={[3.2, 1.6]} progress={progress} intensity={intensity} seed={seed} />
+          </group>
         </>
       )
     case 'holo':

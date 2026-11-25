@@ -62,7 +62,7 @@ export interface ExportOptions {
   signal?: AbortSignal
   /** a prepared mix; `null` = export without audio; undefined = mix now */
   audio?: AudioBuffer | null
-  /** music bed rendered elsewhere (used only when `audio` is undefined and the mix happens here) */
+  /** music bed for the mix done here (only when `audio` is undefined): AudioBuffer = use it, null = built-in bed, omitted = audio-engine bed for the format */
   musicBed?: AudioBuffer | null
   /** force the WebM fallback container */
   preferWebm?: boolean
@@ -158,7 +158,8 @@ const yieldToEventLoop = () => new Promise<void>((r) => setTimeout(r, 0))
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
-const validate = async (blob: Blob, expectedFrames: number, fps: number, expectAudio: boolean): Promise<ExportValidation> => {
+/** Reads a finished file back (Mediabunny demux) and compares it with what the plan promised. Never throws; unreadable = not ok. */
+export const validateExport = async (blob: Blob, expectedFrames: number, fps: number, expectAudio: boolean): Promise<ExportValidation> => {
   const issues: string[] = []
   const expectedDurationMs = (expectedFrames / fps) * 1000
   let measuredFrames = 0
@@ -291,7 +292,7 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
     const blob = new Blob([buffer], { type: mimeType })
 
     report('validating', frames, 0.96)
-    const validation = await validate(blob, frames, fps, audioSource !== null)
+    const validation = await validateExport(blob, frames, fps, audioSource !== null)
     if (!validation.ok) {
       throw new ReelExportError('invalid_output', `The exported file failed validation: ${validation.issues.join(' ')}`)
     }

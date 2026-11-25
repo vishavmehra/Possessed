@@ -4,7 +4,7 @@
 
 Stitch fuses two creatures into a new product and character: a generated fusion concept (name, pitch, three features, buyer, price band, tagline, collaboration reason, fused personality), a validated cut plan that composes both parents' images along a seam, animated stitching, and a new independent creature. Authority: `CLAUDE.md` 3.3, `docs/06_FEATURE_SPECIFICATIONS.md` section 6 (F17-F22), `docs/07_AI_AND_VOICE_ARCHITECTURE.md` section 14, `docs/04_3D_AND_MOTION_BIBLE.md`.
 
-**Implementation baseline (honest status, 2026-11-18):** `src/engine/fusion/{cutPlan,geometry,seams,compose,analysis}.ts` with tests, `shared/offline/fuse.ts` (deterministic offline fusion and `buildCutPlan`), and `src/engine/particles/seam.ts` exist from the Claude Code overnight build. `src/rituals/stitch/StitchPage.tsx` (operating-table scene, lever, lightning) may still be a placeholder. Nothing has been executed through a Kiro spec run. OPEN-004 (fusion implementation strategy) is unresolved in `docs/14`.
+**Implementation baseline (honest status, re-audited 2026-11-25 against the tree by Claude Code):** the data half of Stitch is built and tested: `src/engine/fusion/{cutPlan,geometry,seams,compose,analysis,outline,table,persist,runFusion,util}.ts` (`runFusion` is the orchestrator the screen calls, `persistFusion` writes blobs, product, creature and fusion with rollback, `table.ts` places parents and the fused plane on the operating-table GLB), `shared/offline/fuse.ts`, `shared/personalityBlend.ts` (fused personality), `src/engine/particles/{seam,bolt}.ts`, `src/components/fx3d/{StitchSeam,Lightning}.tsx`, the typed client `spirit.fuse`, and the sandbox `/lab/fusion`. API and results are in `docs/_handoff/FUSION.md` (8 test files in `src/engine/fusion`, 93 tests passed in the author's run; `compose.ts` has no node test and a golden frame does not exist). `src/rituals/stitch/StitchPage.tsx` (operating-table scene, lever, lightning) is still a 6-line placeholder. Nothing has been executed through a Kiro spec run. OPEN-004 (fusion implementation strategy) is unresolved in `docs/14`; the implementation is a 2D cutout composite along a validated seam, not a mesh fusion.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ Stitch fuses two creatures into a new product and character: a generated fusion 
 3. IF the same creature is placed in both slots THEN THE SYSTEM SHALL block fusion unless a documented self-fusion mode exists.
 4. WHEN both slots are valid THE SYSTEM SHALL enable the lever and show both parents unchanged until fusion succeeds.
 
-**Verification:** component behaviour reviewed in browser; selection-validity logic unit tested (to create).
+**Verification:** component behaviour reviewed in browser; selection-validity logic is `checkFusionPair` in `src/engine/fusion/runFusion.ts` (unit tested in `runFusion.test.ts`).
 
 ### Requirement 2: Fusion concept generation
 

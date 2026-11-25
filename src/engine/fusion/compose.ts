@@ -10,6 +10,7 @@ import type { FaceAnchor, FusionCutPlan, NormPoint } from '@shared/schemas'
 import { planToRegions, resolveCutPlan, type FusionLayout, type PlanSource, type Size } from './cutPlan'
 import { averageOpaqueColor, computeFaceAnchor, dominantColors } from './analysis'
 import { chaikin, cumulative, pointAtLength, resample, type Pt } from './geometry'
+import { traceOutline } from './outline'
 import { stitchMarks, threadPath, type StitchMark } from './seams'
 import { clamp01 } from './util'
 
@@ -27,15 +28,19 @@ export class FusionError extends Error {
 export interface ComposeOptions {
   /** skip the AI plan and render the collage fallback (lab toggle / "retry as collage") */
   forceCollage?: boolean
-  /** draw the finished stitches into the cutout (default true). Stitch screens that animate the sewing pass false. */
-  bakeStitches?: boolean
+  /**
+   * draw the finished stitches into the cutout (default true). Stitch screens that animate the sewing pass false.
+   * 'separate' = `canvas` stays clean (animate over it) while `cutoutBlob` carries the baked stitches (what gets persisted).
+   */
+  bakeStitches?: boolean | 'separate'
   /** names feed the deterministic default plan so the same pair always falls back the same way */
   names?: { a?: string; b?: string }
 }
 
 export interface ComposeResult {
-  /** the final cropped cutout (alpha) — draw it directly or upload as a texture */
+  /** the final cropped cutout (alpha) — draw it directly or upload as a texture. Without baked stitches when bakeStitches is 'separate' or false. */
   canvas: FusionCanvas
+  /** PNG of the cutout; with bakeStitches true / 'separate' (stitched style) it carries the finished stitches */
   cutoutBlob: Blob
   maskBlob: Blob
   size: Size
@@ -43,6 +48,8 @@ export interface ComposeResult {
   faceAnchor: FaceAnchor
   /** the seam where the two parts actually meet, normalised to the cutout (<= 64 points) */
   seamPath: NormPoint[]
+  /** silhouette of the fused creature (closed, simple, clockwise on screen), normalised to the cutout; traced on a <= 192 px copy */
+  polygon: NormPoint[]
   /** stitch marks along that seam, in cutout pixels — feed to seams.threadPath / paintStitches */
   stitches: StitchMark[]
   /** the two regions normalised to the cutout (clamped), for overlays */
@@ -289,7 +296,7 @@ export async function composeFusion(imgA: FusionSource, imgB: FusionSource, plan
     layout.size,
   )
   if (collage) paintTape(ctx, guide, layout.size)
-  else if (opts.bakeStitches !== false) {
+  else if (opts.bakeStitches !== false && opts.bakeStitches !== 'separate') {
     ctx.save()
     ctx.globalCompositeOperation = 'source-atop'
     paintStitches(ctx, marksFull, 1, { size: layout.size })
@@ -306,11 +313,23 @@ export async function composeFusion(imgA: FusionSource, imgB: FusionSource, plan
   const normRaw = (p: Pt): Pt => ({ x: (p.x - minX) / bw, y: (p.y - minY) / bh })
   const stitches = marksFull.map((m) => ({ ...m, x: m.x - minX, y: m.y - minY, nx: (m.x - minX) / bw, ny: (m.y - minY) / bh }))
 
+  // 4b. 'separate': keep `out` clean for animation, bake the finished stitches into a copy that becomes the persisted PNG
+  let persisted: FusionCanvas = out
+  if (opts.bakeStitches === 'separate' && !collage) {
+    persisted = makeCanvas(bw, bh)
+    const pctx = ctx2d(persisted)
+    pctx.drawImage(out as CanvasImageSource, 0, 0)
+    pctx.globalCompositeOperation = 'source-atop'
+    paintStitches(pctx, stitches, 1, { size: layout.size })
+  }
+
   // 5. face anchor (on one part, inside the mask) + palette from a small copy
   const small = thumb(out, bw, bh, 96)
   const parts = (layout.aIsBefore ? [layout.regionA, layout.regionB] : [layout.regionB, layout.regionA]).map((poly) => poly.map(normRaw))
   const { part: _part, ...faceAnchor } = computeFaceAnchor({ alpha: alphaOf(small.data), w: small.w, h: small.h, parts })
   const colors = dominantColors(small.data, 4)
+  const big = thumb(out, bw, bh, 192)
+  const polygon: NormPoint[] = traceOutline(alphaOf(big.data), big.w, big.h).map((p) => ({ x: clamp01(p.x), y: clamp01(p.y) })) // already normalised to the (aspect-preserving) thumbnail = the cutout
 
   // 6. mask = silhouette in white
   const maskCanvas = makeCanvas(bw, bh)
@@ -320,7 +339,7 @@ export async function composeFusion(imgA: FusionSource, imgB: FusionSource, plan
   mctx.fillStyle = '#fff'
   mctx.fillRect(0, 0, bw, bh)
 
-  const [cutoutBlob, maskBlob] = await Promise.all([toPng(out), toPng(maskCanvas)])
+  const [cutoutBlob, maskBlob] = await Promise.all([toPng(persisted), toPng(maskCanvas)])
   return {
     canvas: out,
     cutoutBlob,
@@ -328,6 +347,7 @@ export async function composeFusion(imgA: FusionSource, imgB: FusionSource, plan
     size: { w: bw, h: bh },
     faceAnchor,
     seamPath: resample(seamPx, 48).map(norm),
+    polygon,
     stitches,
     regions: { a: layout.regionA.map(norm), b: layout.regionB.map(norm) },
     colors,

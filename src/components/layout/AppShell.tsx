@@ -4,6 +4,8 @@ import { MotionConfig } from 'motion/react'
 import '@/styles/fonts'
 import { useMidnight, useReducedMotion } from '@/state/session'
 import { useCrypt } from '@/state/crypt'
+import { possessionEvents } from '@/state/possession'
+import { playMeterThreshold, SoundUnlock } from '@/engine/audio'
 import { PossessionMeter } from '@/components/possession/PossessionMeter'
 import { PossessionEffects } from '@/components/possession/PossessionEffects'
 import { RitualLoader } from '@/components/ui/RitualLoader'
@@ -51,11 +53,15 @@ export function AppShell() {
     document.title = titleFor(pathname)
   }, [pathname])
 
+  // Each Possession Meter threshold (fires once per session) gets its sting; the engine no-ops while muted/locked.
+  useEffect(() => possessionEvents.on('threshold', (t) => void playMeterThreshold(t)), [])
+
   const showChip = Boolean(specimen.creature) && (Boolean(specimen.routeCreatureId) || pathname.startsWith('/unleash'))
 
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
       <TooltipProvider>
+        <SoundUnlock />
         <SkipLink target={mainRef} />
         <div aria-hidden className="atmos -z-1" />
 

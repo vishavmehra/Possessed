@@ -144,7 +144,7 @@ function shape(s: ShapeSpec): MaskGrid {
       const v = (y + 0.5) / s.h
       const ex = (u - s.cx) / s.rx
       const ey = (v - s.cy) / s.ry
-      let k = false
+      let k: boolean
       if (s.kind === 'ellipse') k = ex * ex + ey * ey <= 1
       else if (s.kind === 'rect') k = Math.abs(ex) <= 1 && Math.abs(ey) <= 1
       else if (s.kind === 'bottle') k = (Math.abs(ex) <= 1 && ey >= -0.2 && ey <= 1) || (Math.abs(ex) <= 0.3 && ey >= -1 && ey < -0.2)

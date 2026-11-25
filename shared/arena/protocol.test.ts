@@ -5,7 +5,7 @@ import {
   ARENA_TALLY_INTERVAL_MS,
   ClientMsg,
   CreateRoomRequest,
-  RoomView,
+  type RoomView,
   ROOM_CODE_ALPHABET,
   ServerMsg,
   encodeMsg,

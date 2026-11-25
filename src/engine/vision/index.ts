@@ -18,3 +18,6 @@ export type { SummonResult, SummonProgress, PipelineOptions, PipelineDeps } from
 export { processMask } from './process'
 export type { ProcessInput, ProcessResult, ProcessOptions } from './process'
 export { useCamera } from './useCamera'
+export * from './prompts'
+export { toIdentifyRequest } from './identify'
+export type { IdentifyExtras } from './identify'

@@ -71,7 +71,7 @@ function RailStation({ ritual, current, to }: { ritual: RitualNav; current: bool
             )}
             <Sigil name={ritual.sigil} size={24} className={cn('relative', current && 'text-void')} />
           </span>
-          <span className="flex items-baseline gap-1 font-mono text-micro uppercase leading-none">
+          <span className="relative flex items-baseline gap-1 bg-crypt px-1 py-0.5 font-mono text-micro uppercase leading-none">
             <span className={cn('text-[0.625rem]', current ? 'text-ecto' : 'text-dust')} aria-hidden>
               {ritual.numeral}
             </span>

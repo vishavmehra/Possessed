@@ -39,17 +39,17 @@ sequenceDiagram
 | Engine | `shared/arena/engine.ts` (`RoomEngine`, `EngineTransport`, `PeerRole`) |
 | Durable Object | `worker/src/arena/ArenaRoom.ts`, `cf.ts` (structural types) |
 | HTTP entry | `worker/src/arena/router.ts` (`handleArena`), `index.ts` |
-| Pages | `src/rituals/arena/ArenaPage.tsx`, `ArenaVotePage.tsx` |
-| Local host (planned) | `src/engine/arena/localHost.ts` (does not exist yet) |
-| Mood mapping (planned) | pure function over `RoundView` -> per-creature `Emotion` (location to be decided) |
+| Pages and parts | `src/rituals/arena/{ArenaPage,ArenaVotePage,ArenaStage,ArenaTicket,VoteBar,ContestantPicker}.tsx`, hooks `useArenaHost`, `useArenaVoter`, `arenaApi.ts`, `arenaState.ts` |
+| Local host and links | `src/engine/arena/localHost.ts` (`LocalRoomHost`), `links.ts` (WebSocket and BroadcastChannel links), `deviceId.ts` |
+| Mood mapping | `src/engine/arena/mood.ts` (`moodsFor`, `reactionLine`; pure read of the round) |
 
 ## Data and wire format
 
 `RoomState` is plain JSON persisted by the Durable Object. Messages: client `hello.host | hello.voter | vote | round.start | round.end | ping`; server `welcome | tally | round | ack | error | pong`. Error codes: `bad_message, too_large, unauthorized, not_host, bad_state, too_many_rounds, rate_limited, room_gone`. Sides are `A`/`B` = `contestants[0]`/`[1]`.
 
-## Deployment requirements (not yet done)
+## Deployment requirements (applied in code, not yet deployed)
 
-`worker/wrangler.toml` needs `[[durable_objects.bindings]] name = "ARENA_ROOM" class_name = "ArenaRoom"` and `[[migrations]] tag = "arena-v1" new_sqlite_classes = ["ArenaRoom"]` (documented in `ArenaRoom.ts`); `worker/src/index.ts` must route `/arena*` to `handleArena`; the Worker must export `ArenaRoom`. Verify current Cloudflare Durable Object free-plan limits first.
+`worker/wrangler.toml` now declares `[[durable_objects.bindings]] name = "ARENA_ROOM" class_name = "ArenaRoom"` and `[[migrations]] tag = "arena-v1" new_sqlite_classes = ["ArenaRoom"]`; `worker/src/index.ts` routes `/arena*` and exports `ArenaRoom`. Not done: a deploy, a `wrangler dev` smoke test of the WebSocket upgrade, `ws: true` on the Vite `/api` proxy (dev only), and verifying current Cloudflare Durable Object free-plan limits.
 
 ## Failure handling
 
@@ -64,5 +64,5 @@ sequenceDiagram
 ## Testing strategy
 
 - Property (fast-check, node, no transport): model-based: any interleaving of host/voter messages keeps tally = accepted votes, at most one open round, no device id in any server message, `seq` strictly increasing, throttle never exceeds 5 Hz, token bucket never negative, room codes always match the alphabet and length rule.
-- Worker: `router.ts` and `ArenaRoom.ts` with fake `DurableObjectState`/WebSocket pair from `cf.ts` types (to create).
+- Worker: `router.ts` and `ArenaRoom.ts` with fake `DurableObjectState`/WebSocket pair from `cf.ts` types (exists in `worker/src/arena/arena.test.ts`).
 - Not tested without infrastructure: real DO hibernation, real WebSockets, real phones. Record any manual run honestly; do not claim multiplayer works without two real devices.

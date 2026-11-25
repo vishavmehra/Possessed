@@ -39,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'lab/ar', lazy: page(() => import('@/rituals/lab/ar/ArLabPage')) },
       { path: 'lab/interactions', lazy: page(() => import('@/rituals/lab/interactions/InteractionsLabPage')) },
       { path: 'lab/sfx', lazy: page(() => import('@/rituals/lab/sfx/SfxLabPage')) },
+      { path: 'lab/critters', lazy: page(() => import('@/rituals/lab/critters/CrittersLabPage')) },
       { path: '*', lazy: page(() => import('@/rituals/lost/LostPage')) },
     ],
   },

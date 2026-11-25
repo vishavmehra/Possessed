@@ -37,6 +37,10 @@ sequenceDiagram
 | Segmentation | `src/engine/vision/segment.ts` | `createSegmenter('auto' | 'mediapipe' | 'floodfill')` |
 | Mask utilities | `src/engine/vision/{mask,floodfill,polygon}.ts` | refine, outline, polygon |
 | Pipeline | `src/engine/vision/process.ts` | `processMask` (refine -> extract -> anchor), `IDENTIFY_DEFAULT_PX` |
+| Orchestration API | `src/engine/vision/pipeline.ts`, `index.ts` | `runSummonPipeline`, `preloadSegmenter`, `releaseSegmenter`, `SUMMON_STAGES`, `VisionError`; documented in `docs/_handoff/VISION.md` |
+| Refinement model | `src/engine/vision/prompts.ts` | `addTap`, `undoTap`, `resetTaps`, `MAX_PROMPTS` |
+| Camera hook, upload sniffing | `src/engine/vision/useCamera.ts`, `imageMeta.ts` | permission state machine; magic-byte sniffing, never trusts the extension |
+| Identify request and client | `src/engine/vision/identify.ts`, `src/services/spirit.ts` | `toIdentifyRequest`, `spirit.identify` (result carries `mode: live / cache / offline`) |
 | Face anchor | `src/engine/vision/anchor.ts` | `computeFaceAnchor`, `anchorInsideMask` |
 | Colours | `src/engine/vision/{color,colors}.ts` | dominant colours as hex |
 | Worker | `src/workers/vision.worker.ts` | `VisionWorkerRequest/Response`, transfers buffers |

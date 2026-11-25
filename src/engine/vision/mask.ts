@@ -34,6 +34,20 @@ export function maskBBox(m: BinaryMask): Box | null {
   return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
 }
 
+/**
+ * What a 'remove' tap should subtract. The interactive model returns "the object under the tap", so a remove tap on
+ * the product itself would return the whole product and erase the selection. When that mask covers most of the
+ * current selection we scoop out only the local colour patch instead (`patch`, computed lazily); otherwise the model
+ * mask (a neighbouring object, the table, a shadow) is exactly what the user wants gone.
+ */
+export function removalMask(selection: BinaryMask, modelMask: BinaryMask, patch: () => BinaryMask, coverage = 0.7): BinaryMask {
+  const area = maskArea(selection)
+  if (area === 0) return modelMask
+  let inter = 0
+  for (let i = 0; i < selection.data.length; i++) if (selection.data[i] && modelMask.data[i]) inter++
+  return inter / area >= coverage ? patch() : modelMask
+}
+
 export function isInside(m: BinaryMask, x: number, y: number): boolean {
   const xi = Math.floor(x)
   const yi = Math.floor(y)

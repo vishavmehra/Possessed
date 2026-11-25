@@ -2,6 +2,20 @@
 
 All checkboxes are intentionally unchecked. The reel engine exists from the overnight Claude Code build; tasks cover verification, missing tests, integration and the page. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first.
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 3, 4 | Tests exist (`timing`, `renderer`, `audioPlan`); extend per the sub-tasks |
+| 5 | Engine side done (`offlineScript`, `spirit.script`); page wiring and the brand approval gate UI are gaps |
+| 6 | `export.test.ts` exists (extend for each `ExportErrorCode`); it validates the file by reading it back with Mediabunny |
+| 6.1 | Open: no recorded real-browser MP4 export yet |
+| 7, 8, 9 | Gap: `UnleashPage.tsx` is a placeholder; `/lab/reel`, `ReelPreview` and `useReelExport` exist as building blocks |
+| 10 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit
   - Map acceptance criteria to `src/engine/reel/*`, `shared/offline/script.ts`, `src/rituals/unleash/UnleashPage.tsx`; list gaps; confirm which two formats are complete
   - _Requirements: 1-6_
@@ -20,13 +34,13 @@ All checkboxes are intentionally unchecked. The reel engine exists from the over
 
 - [ ] 5. Script generation and guardrails
   - Extend `shared/offline/offline.test.ts`: `offlineScript` parses as `ReelScript` for every format x hook x language, total within 15..30 s, every text field passes `checkText(..., { mode: 'marketing' })`
-  - Wire `/script` (after the spirit-router spec), one bounded repair, labelled offline fallback, brand approval gate (`requiresHumanApproval(brand, 'reel')`)
+  - Wire `spirit.script` (`src/services/spirit.ts`, exists), one bounded repair, labelled offline fallback, brand approval gate (`requiresHumanApproval(brand, 'reel')`)
   - Files: `src/rituals/unleash/UnleashPage.tsx`, `shared/offline/script.ts`, `shared/guardrails/index.ts`
   - _Requirements: 1.3, 1.4, 2.1, 2.2, 2.3, 2.4_
 
 - [ ] 6. Export validation
   - Review `src/engine/reel/export.ts`: unsupported detection before start, cancel releases resources, success only after validation; add tests with injected encoder/muxer fakes for each `ExportErrorCode`
-  - Files: `src/engine/reel/export.ts`, `src/engine/reel/export.test.ts` (create)
+  - Files: `src/engine/reel/export.ts`, `src/engine/reel/export.test.ts` (exists; extend)
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
 - [ ] 6.1 Real export check (manual, recorded honestly)
@@ -47,4 +61,4 @@ All checkboxes are intentionally unchecked. The reel engine exists from the over
   - _Requirements: 3.3, 6.1_
 
 - [ ] 10. Run the checks
-  - `npx vitest run src/engine/reel shared/offline`, then `npm run typecheck`, `npm run lint`; report exact results (note the scratch `tmp_print.test.ts` is not part of this spec)
+  - `npx vitest run src/engine/reel shared/offline`, then `npm run typecheck`, `npm run lint`; report exact results

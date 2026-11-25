@@ -26,10 +26,10 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { ImageRef } from '@shared/schemas'
-import { CameraError, classifyCameraError, openCamera, stopStream } from './camera'
+import { CameraError, classifyCameraError, openCamera, sizeVideoForTracker, stopStream } from './camera'
 import { ArEngineLoadError, loadMindAr, type MindArController } from './mindar'
 import { copyPose, createPose, poseFromMatrix, poseToMatrix, smoothPoseToward, DEFAULT_SMOOTHING, type SmoothOptions } from './pose'
-import { computePassthroughLayout, computePlacement, resolvePlacement } from './placement'
+import { computePassthroughLayout, computePlacement, fitScale, resolvePlacement, type FitOptions } from './placement'
 import { TargetCompileError, loadTargetBuffer } from './target'
 import {
   DEFAULT_TRACK_CONFIG,
@@ -67,6 +67,11 @@ export interface ArSessionOptions {
   creature?: ArCreatureFactory
   cutout?: ImageRef
   placement?: Partial<ArPlacement>
+  /**
+   * Size the creature to fit the label instead of using placement.scale (a tall narrow bottle on a 3:4 label no
+   * longer towers over it). true = defaults (width <= 0.9 target widths, height <= 1.15 label heights).
+   */
+  fit?: boolean | FitOptions
   facing?: 'environment' | 'user'
   /** capture size hint (default 1280x720); tracking cost grows with pixels */
   videoSize?: { width: number; height: number }
@@ -233,7 +238,10 @@ export function createArSession(options: ArSessionOptions): ArSession {
   function applyPlacement() {
     if (!creature) return
     if (mode === 'track') {
-      const t = computePlacement(placement, creature.aspect)
+      const scaled = options.fit
+        ? { ...placement, scale: fitScale(creature.aspect, targetSize.w / targetSize.h, typeof options.fit === 'object' ? options.fit : undefined) }
+        : placement
+      const t = computePlacement(scaled, creature.aspect)
       holder.position.set(...t.position)
       holder.rotation.set(t.rotationX, 0, 0)
       holder.scale.setScalar(t.scale)
@@ -481,6 +489,7 @@ export function createArSession(options: ArSessionOptions): ArSession {
       await v.play().catch((cause) => fail({ kind: 'unknown', message: 'The camera video could not start. Try again.', canRetry: true, cause }))
       guard()
       if (!v.videoWidth) fail({ kind: 'unknown', message: 'The camera produced no picture.', canRetry: true })
+      sizeVideoForTracker(v) // REQUIRED: without it MindAR reads blank frames and never locks (see camera.ts)
 
       const track = s.getVideoTracks()[0]
       const onEnded = () =>
@@ -532,6 +541,7 @@ export function createArSession(options: ArSessionOptions): ArSession {
       resizeObserver = new ResizeObserver(() => applyViewport())
       resizeObserver.observe(container)
       const onVideoResize = () => {
+        if (video) sizeVideoForTracker(video)
         // orientation change: the video size changed, so the tracker (sized to the old video) must be rebuilt
         if (mode === 'track' && controller && video && (video.videoWidth !== controller.inputWidth || video.videoHeight !== controller.inputHeight)) {
           try {

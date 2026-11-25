@@ -2,6 +2,23 @@
 
 All checkboxes are intentionally unchecked. AR, Whispers and offline Q&A code exists from the overnight Claude Code build; tasks cover verification, gaps, integration and pages. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first.
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 3 | `tracking.test.ts`, `pose.test.ts`, `qr.test.ts` exist; extend per the sub-tasks |
+| 2.1 | Gap: no `session.test.ts` |
+| 4 | Engine side done (`spirit.ask`, `offlineAsk`, guardrails); page wiring is a gap |
+| 5 | `scrub.test.ts` and the Worker `/whispers` tests exist; Dexie write path and page wiring are gaps |
+| 6 | Analytics side done (`createWhisperReader`, `csv.ts`, tests incl. `demo.test.ts`); `WhispersPage.tsx` is a placeholder |
+| 7, 10 | Gap: `HauntPage.tsx` is a placeholder; `/lab/ar` exists as a sandbox |
+| 8 | Open: no real printed-label AR run recorded by anyone |
+| 9 | Stretch, not started |
+| 11 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit
   - Map acceptance criteria to `src/engine/ar/*`, `shared/whispers/*`, `shared/offline/ask.ts`, `src/rituals/haunt/HauntPage.tsx`, `src/rituals/whispers/WhispersPage.tsx`; list gaps
   - _Requirements: 1-5_
@@ -12,7 +29,7 @@ All checkboxes are intentionally unchecked. AR, Whispers and offline Q&A code ex
 
 - [ ] 2.1 Session lifecycle
   - Test `stop()` idempotent and safe while `start()` awaits permission (inject fake camera/controller); release of camera and listeners
-  - Files: `src/engine/ar/session.ts`, `src/engine/ar/session.test.ts` (create)
+  - Files: `src/engine/ar/session.ts`, `src/engine/ar/session.test.ts` (create; absent on 2026-11-25)
   - _Requirements: 1.5, 1.6_
 
 - [ ] 3. QR generation
@@ -20,13 +37,13 @@ All checkboxes are intentionally unchecked. AR, Whispers and offline Q&A code ex
   - _Requirements: 2.1_
 
 - [ ] 4. Grounded Q&A
-  - Wire the question UI: `sanitizeUserInput` -> `/ask` (after the spirit-router spec) -> `AskResponse` parse -> `checkText` -> voice/captions; labelled `offlineAsk` fallback; text fallback when speech recognition is unavailable
+  - Wire the question UI: `sanitizeUserInput` -> `spirit.ask` (`src/services/spirit.ts`, exists) -> `AskResponse` parse -> `checkText` -> voice/captions; labelled `offlineAsk` fallback; text fallback when speech recognition is unavailable
   - Files: `src/rituals/haunt/HauntPage.tsx`, `shared/offline/ask.ts`, `shared/guardrails/index.ts`
   - Tests: extend `shared/offline/offline.test.ts` (no facts -> unknown answer; never contains a claim term; prompt-injection question does not change persona)
   - _Requirements: 3_
 
 - [ ] 5. Whisper collection
-  - Store scrubbed questions per product (local Dexie first, Worker D1 when the spirit-router spec lands); no identity fields; `isDemo` seeds labelled
+  - Store scrubbed questions per product (local Dexie first, the Worker `POST /whispers` through `spirit.logWhisper`, KV or memory); no identity fields; `isDemo` seeds labelled
   - Files: `src/services/db.ts` (`whispers` table), `shared/whispers/scrub.ts`
   - Tests: extend `shared/whispers/scrub.test.ts` with fast-check for PII patterns; counts equal stored records
   - _Requirements: 4.1, 4.3_

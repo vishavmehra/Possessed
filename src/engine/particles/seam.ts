@@ -80,3 +80,16 @@ export function layoutStitches(path: readonly Vec3[], spacing: number, normal: V
   }
   return { count, centers, tangents, sides, t, spacing: step, length }
 }
+
+/**
+ * Fusion seamPath (NormPoint[] normalised to the fused cutout, origin top-left, y DOWN — shared/schemas.ts) →
+ * local-space points on a plane of size `frame` = [width, height] centred on the origin (y UP, z = `z`).
+ * Non-finite points are dropped and coordinates clamped to 0..1, so a bad plan can never explode the mesh.
+ */
+export function seamPathToLocal(seamPath: readonly { x: number; y: number }[], frame: readonly [number, number], z = 0): [number, number, number][] {
+  const [w, h] = frame
+  const c = (v: number) => Math.min(1, Math.max(0, v))
+  return seamPath
+    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+    .map((p) => [(c(p.x) - 0.5) * w, (0.5 - c(p.y)) * h, z])
+}

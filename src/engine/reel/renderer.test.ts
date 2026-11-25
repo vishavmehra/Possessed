@@ -78,6 +78,25 @@ describe('renderFrame smoke: every format × hook style × (scene, transition, e
   }
 })
 
+describe('caption words never fuse', () => {
+  it('neighbouring words on a line keep a gap wider than their 0.22em outline', () => {
+    for (const f of SAMPLE_FORMATS) {
+      const plan = makeTestPlan(f.id, 'shock')
+      const { ctx } = makeFakeCtx()
+      for (const s of plan.timeline.scenes) {
+        for (const g of s.groups) {
+          const lay = layoutCaptionGroup(ctx, g)
+          lay.words.forEach((w, i) => {
+            const next = lay.words[i + 1]
+            if (!next || next.y !== w.y) return // different line
+            expect(next.x - next.w / 2 - (w.x + w.w / 2)).toBeGreaterThan(lay.fontSize * 0.22)
+          })
+        }
+      }
+    }
+  })
+})
+
 describe('captions never clip', () => {
   it('every caption page fits the safe width at the chosen font size', () => {
     for (const f of SAMPLE_FORMATS) {

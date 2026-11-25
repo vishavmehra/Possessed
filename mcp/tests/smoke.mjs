@@ -36,9 +36,8 @@ const { tools } = await client.listTools()
 const names = tools.map((t) => t.name).sort()
 console.log(`tools (${names.length}): ${names.join(', ')}`)
 
-await check('lists exactly the implemented tools; render_creature is absent', () => {
-  assert.deepEqual(names, ['check_claims', 'creature_config', 'get_golden_frame', 'inspect_scene', 'list_creatures', 'list_whispers', 'run_fusion', 'viseme_timeline', 'whisper_insights', 'write_script'])
-  assert.ok(!names.includes('render_creature'), 'render_creature is not implemented and must not be advertised')
+await check('lists exactly the implemented tools', () => {
+  assert.deepEqual(names, ['check_claims', 'creature_config', 'get_golden_frame', 'inspect_scene', 'list_creatures', 'list_whispers', 'render_creature', 'run_fusion', 'viseme_timeline', 'whisper_insights', 'write_script'])
   for (const t of tools) assert.ok(t.inputSchema && t.description, `${t.name} has a schema and description`)
 })
 let crypt
@@ -135,11 +134,28 @@ if (devUp) {
   await check('inspect_scene: returns a real PNG of /lab/creature + console log', async () => {
     const r = await call('inspect_scene', { route: '/lab/creature', waitMs: 1500 })
     assert.ok(!r.isError, JSON.stringify(r.content).slice(0, 300))
+    assert.ok(!r.data.note?.includes('Vite build/import error overlay'), `BLOCKED: the dev server shows a Vite error overlay (another area is broken): ${r.data.browserLog.join(' | ').slice(0, 300)}`)
     const img = r.content.find((c) => c.type === 'image')
     assert.equal(Buffer.from(img.data, 'base64').subarray(1, 4).toString(), 'PNG')
     assert.ok(r.data.bytes > 5000, 'screenshot is not empty')
     assert.ok(Array.isArray(r.data.browserLog))
     console.log(`       -> ${r.data.bytes} bytes, ${r.data.consoleErrors} console error(s), file ${r.data.file}`)
+  })
+  await check('render_creature: element PNG of the live rig + page readout; unknown creature is a tool error', async () => {
+    assert.ok(crypt.count > 0, 'Demo Crypt is empty; nothing to render')
+    const c = crypt.creatures[0]
+    const r = await call('render_creature', { creature: c.id, emotion: 'surprise', viseme: 'round', settleMs: 1500 })
+    assert.ok(!r.isError, JSON.stringify(r.content).slice(0, 300))
+    const img = r.content.find((x) => x.type === 'image')
+    assert.equal(Buffer.from(img.data, 'base64').subarray(1, 4).toString(), 'PNG')
+    assert.equal(r.data.creature.id, c.id)
+    assert.ok(r.data.bytes > 5000 && r.data.stage.width > 100 && r.data.stage.height > 100, JSON.stringify(r.data.stage))
+    assert.ok(['webgl-canvas', 'static-fallback'].includes(r.data.renderer))
+    console.log(`       -> ${c.name}: ${r.data.renderer}, stage ${r.data.stage.width}x${r.data.stage.height}, ${r.data.fps ?? '?'} fps, ${r.data.consoleErrors} console error(s), file ${r.data.file}`)
+    console.log(`       readout: ${r.data.readout}`)
+    const bad = await call('render_creature', { creature: 'no-such-creature' })
+    assert.equal(bad.isError, true)
+    assert.ok(bad.content[0].text.includes('Known:'))
   })
   await check('inspect_scene rejects a non-local / traversal route', async () => {
     for (const route of ['http://evil.example/', '/../etc/passwd', 'lab/creature']) {

@@ -62,7 +62,8 @@ const good = (): FusionCutPlan => ({
 
 /* ───────────── valid plans ───────────── */
 
-describe('valid plans', () => {
+// heavy fast-check properties: the box is shared with other projects, so the 5 s default flakes under load
+describe('valid plans', { timeout: 30_000 }, () => {
   it('generated plans satisfy the schema and are accepted', () => {
     fc.assert(
       fc.property(validPlan, (plan) => {

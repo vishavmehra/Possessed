@@ -36,6 +36,22 @@ export type Rarity = 'common' | 'rare' | 'mythic'
 export type CardFoil = 'ectoplasm' | 'violet' | 'candy' | 'blood' | 'bone' | 'prism'
 export type CardPattern = 'stripes' | 'dots' | 'waves' | 'sigils' | 'checker' | 'stars'
 
+/**
+ * F12: how the Cursed variant moves differently (docs/06 §5.5 "Cursed variants should modify ... Animation").
+ * `*Mul` values multiply the preset's idle animation (0.5..2; blinkIntervalMul > 1 = blinks LESS, i.e. stares);
+ * `jitterAdd` (0..0.5) is extra tremble for the rig's `jitter`, `glitchHz` (0..3) is visual glitch bursts per second.
+ * Apply with applyCursedAnimation().
+ */
+export interface CursedAnimationShift {
+  blinkIntervalMul: number
+  breathRateMul: number
+  idleSwayMul: number
+  squashResponseMul: number
+  gazeSpeedMul: number
+  jitterAdd: number
+  glitchHz: number
+}
+
 export interface PersonalityPreset {
   id: PersonalityId
   name: string
@@ -111,6 +127,8 @@ export interface PersonalityPreset {
     appearance: { accent: string; addAccessories: string[] }
     /** one-line dialogue style for previews/UI (the full rule set is `behavior`) */
     dialogueStyle: string
+    /** how the idle animation changes when Cursed (see applyCursedAnimation) */
+    animationShift: CursedAnimationShift
   }
   /** F43 Exorcism: the creature's in-character plea while the salt circle closes (≤ 200 chars each) */
   exorcismPlea: Record<Language, string>
@@ -129,7 +147,7 @@ export function statsFromSliders(s: Sliders): Record<string, number> {
 /** Accessory ids a creature can wear (docs/06 §5.3); Cursed variants add some of them. */
 export const ACCESSORY_IDS = ['crown', 'monocle', 'sunglasses', 'horns'] as const
 
-type CursedExtras = Pick<PersonalityPreset['cursed'], 'eyeGlow' | 'appearance' | 'dialogueStyle'>
+type CursedExtras = Pick<PersonalityPreset['cursed'], 'eyeGlow' | 'appearance' | 'dialogueStyle' | 'animationShift'>
 interface Extras {
   voiceDirection: string
   cursed: CursedExtras
@@ -148,6 +166,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#FF2E63', intensity: 0.9, pulseHz: 0.6 },
       appearance: { accent: '#FF2E63', addAccessories: ['crown'] },
       dialogueStyle: 'Gothic opera: wails, gasps and ominous stage whispers; every pause echoes.',
+      animationShift: { blinkIntervalMul: 1.3, breathRateMul: 0.8, idleSwayMul: 1.3, squashResponseMul: 1.2, gazeSpeedMul: 0.8, jitterAdd: 0.05, glitchHz: 0.4 },
     },
     plea: {
       en: 'You would DELETE me? In this lighting?! I demand one last aria, an understudy, and a dramatic gasp from the audience.',
@@ -161,6 +180,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#C4123F', intensity: 0.5, pulseHz: 0.2 },
       appearance: { accent: '#C4123F', addAccessories: [] },
       dialogueStyle: 'Slow murmurs from far away; long, creaky pauses and sleepy grumbles.',
+      animationShift: { blinkIntervalMul: 1.6, breathRateMul: 0.7, idleSwayMul: 0.6, squashResponseMul: 0.7, gazeSpeedMul: 0.6, jitterAdd: 0.04, glitchHz: 0.15 },
     },
     plea: {
       en: 'Banishing me, is it? Fine, fine. But let an old fellow finish his nap first... and tell the shelf I said goodbye.',
@@ -174,6 +194,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#FF7A1A', intensity: 1, pulseHz: 1.6 },
       appearance: { accent: '#FF2E63', addAccessories: ['horns'] },
       dialogueStyle: 'Shouted echoes that crack and distort; hype that never sleeps.',
+      animationShift: { blinkIntervalMul: 0.6, breathRateMul: 1.4, idleSwayMul: 1.3, squashResponseMul: 1.3, gazeSpeedMul: 1.2, jitterAdd: 0.3, glitchHz: 1.8 },
     },
     plea: {
       en: "WAIT WAIT WAIT! I still have SO MANY exclamation marks left! Don't salt me, I'm not even warmed up!",
@@ -187,6 +208,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#F4EFE6', intensity: 0.7, pulseHz: 0.4 },
       appearance: { accent: '#C4123F', addAccessories: ['monocle'] },
       dialogueStyle: 'Cold, dry verdicts, like a ghost reviewing the afterlife.',
+      animationShift: { blinkIntervalMul: 1.8, breathRateMul: 0.8, idleSwayMul: 0.6, squashResponseMul: 0.7, gazeSpeedMul: 0.7, jitterAdd: 0, glitchHz: 0.3 },
     },
     plea: {
       en: "Delete me if you must. But when nobody roasts your choices anymore, don't say I never warned you.",
@@ -200,6 +222,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#B6FF3B', intensity: 0.8, pulseHz: 1 },
       appearance: { accent: '#C4123F', addAccessories: ['sunglasses'] },
       dialogueStyle: 'Hollow, echoing motivation; the reps never end.',
+      animationShift: { blinkIntervalMul: 1.2, breathRateMul: 1.3, idleSwayMul: 0.9, squashResponseMul: 1.1, gazeSpeedMul: 0.9, jitterAdd: 0.12, glitchHz: 0.7 },
     },
     plea: {
       en: "Bro, no! We were just getting started! Think of all the reps we haven't done together! One more set, please!",
@@ -213,6 +236,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#8B5CF6', intensity: 0.7, pulseHz: 0.3 },
       appearance: { accent: '#8F0F2E', addAccessories: ['crown'] },
       dialogueStyle: 'Icy, regal and bored; centuries of polite contempt.',
+      animationShift: { blinkIntervalMul: 1.5, breathRateMul: 0.7, idleSwayMul: 0.6, squashResponseMul: 0.6, gazeSpeedMul: 0.6, jitterAdd: 0, glitchHz: 0.2 },
     },
     plea: {
       en: 'How terribly uncivilised. One does not simply dismiss me with a sprinkle of salt. At the very least, ask me to leave properly.',
@@ -226,6 +250,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#FF7A1A', intensity: 0.9, pulseHz: 0.8 },
       appearance: { accent: '#FF2E63', addAccessories: ['sunglasses'] },
       dialogueStyle: 'Thunderous declarations and mournful slow-motion monologues.',
+      animationShift: { blinkIntervalMul: 1.4, breathRateMul: 0.9, idleSwayMul: 1.3, squashResponseMul: 1.2, gazeSpeedMul: 1, jitterAdd: 0.05, glitchHz: 0.6 },
     },
     plea: {
       en: "No! A hero's final scene is never written like this! Hold the credits, my friend. The interval has only just begun!",
@@ -239,6 +264,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#B6FF3B', intensity: 0.7, pulseHz: 1.2 },
       appearance: { accent: '#C4123F', addAccessories: ['monocle'] },
       dialogueStyle: 'Whispers from inside the walls; theories get weirder with every echo.',
+      animationShift: { blinkIntervalMul: 0.7, breathRateMul: 1.1, idleSwayMul: 1, squashResponseMul: 0.9, gazeSpeedMul: 1.4, jitterAdd: 0.35, glitchHz: 1.2 },
     },
     plea: {
       en: "They TOLD you to do this, didn't they? Think about who is happy when I vanish. Salt? Very convenient. Very convenient indeed.",
@@ -252,6 +278,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#FF2E63', intensity: 0.6, pulseHz: 0.15 },
       appearance: { accent: '#FF2E63', addAccessories: ['horns'] },
       dialogueStyle: 'Slow riddles that echo as if spoken from the bottom of a well.',
+      animationShift: { blinkIntervalMul: 1.7, breathRateMul: 0.6, idleSwayMul: 1.2, squashResponseMul: 0.6, gazeSpeedMul: 0.5, jitterAdd: 0.02, glitchHz: 0.25 },
     },
     plea: {
       en: 'Salt may close the circle, yet the seed remembers the soil. Do as you must. I will wait in the quiet, and I will not be far.',
@@ -265,6 +292,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#8B5CF6', intensity: 0.8, pulseHz: 0.9 },
       appearance: { accent: '#8B5CF6', addAccessories: [] },
       dialogueStyle: 'Shaky whispers and rattling apologies; sweetly spooky.',
+      animationShift: { blinkIntervalMul: 0.8, breathRateMul: 1.2, idleSwayMul: 1.1, squashResponseMul: 0.8, gazeSpeedMul: 0.8, jitterAdd: 0.3, glitchHz: 0.9 },
     },
     plea: {
       en: "Um... please don't? I'm sorry for whatever I did. I promise to glow less. A little. Sorry.",
@@ -278,6 +306,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#FF7A1A', intensity: 0.6, pulseHz: 0.5 },
       appearance: { accent: '#C4123F', addAccessories: [] },
       dialogueStyle: 'Waterlogged grumbles echoing up from the deep.',
+      animationShift: { blinkIntervalMul: 1.2, breathRateMul: 0.85, idleSwayMul: 1.2, squashResponseMul: 1, gazeSpeedMul: 0.8, jitterAdd: 0.1, glitchHz: 0.5 },
     },
     plea: {
       en: "Arrr, ye'd cast me out with a pinch o' salt? I've weathered worse shelves than this! Let go o' me not, ye scoundrel!",
@@ -291,6 +320,7 @@ const EXTRAS: Record<PersonalityId, Extras> = {
       eyeGlow: { color: '#F4EFE6', intensity: 0.6, pulseHz: 1.4 },
       appearance: { accent: '#C4123F', addAccessories: [] },
       dialogueStyle: 'Frantic whispered apologies and spectral paperwork.',
+      animationShift: { blinkIntervalMul: 0.55, breathRateMul: 1.5, idleSwayMul: 1.2, squashResponseMul: 1, gazeSpeedMul: 1.3, jitterAdd: 0.45, glitchHz: 1.4 },
     },
     plea: {
       en: 'Oh no, oh no! Was it the typo? I can fix it! I have a backup! Please, just one more chance!',
@@ -1667,6 +1697,36 @@ export function applyCursedAppearance(p: PersonalityPreset, appearance: Creature
   }
 }
 
+/** Text for a locked Cursed card, e.g. "Unlocks after 10 creatures (3 / 10)". */
+export function cursedLockedReason(createdCreatureCount: number): string {
+  const { have, need } = cursedUnlockProgress(createdCreatureCount)
+  return `Unlocks after ${need} creatures (${have} / ${need})`
+}
+
+/**
+ * Apply the card's Cursed animation shift to an idle animation (default: the preset's own): intervals/rates/sway/squash/gaze
+ * are multiplied and clamped to the rig's ranges, eyes/mouth become the Cursed ones. `jitterAdd` / `glitchHz` stay on
+ * `p.cursed.animationShift` for the rig/FX to read. Pure; numbers are always finite and ordered (blink min < max).
+ */
+export function applyCursedAnimation(
+  p: PersonalityPreset,
+  animation: PersonalityPreset['animation'] = p.animation,
+): PersonalityPreset['animation'] {
+  const s = p.cursed.animationShift
+  const lo = clamp(animation.blinkIntervalMs[0] * s.blinkIntervalMul, 400, 20000)
+  const hi = Math.max(lo + 1, clamp(animation.blinkIntervalMs[1] * s.blinkIntervalMul, 400, 30000))
+  return {
+    blinkIntervalMs: [lo, hi],
+    breathRateHz: clamp(animation.breathRateHz * s.breathRateMul, 0.05, 1.5),
+    breathAmp: animation.breathAmp,
+    idleSway: clamp(animation.idleSway * s.idleSwayMul, 0, 1),
+    squashResponse: clamp(animation.squashResponse * s.squashResponseMul, 0, 2),
+    gazeSpeed: clamp(animation.gazeSpeed * s.gazeSpeedMul, 0, 1),
+    eyeStyle: p.cursed.eyeStyle,
+    mouthStyle: p.cursed.mouthStyle,
+  }
+}
+
 /** Apply the card's Cursed voice processing: rate/pitch multiplied (clamped to the schema range) + reverb wet 0..1 for the audio graph. */
 export function applyCursedVoice(p: PersonalityPreset, voice: VoiceConfig): { voiceConfig: VoiceConfig; reverb: number } {
   const { pitchMul, rateMul, reverb } = p.cursed.voiceShift
@@ -1689,14 +1749,28 @@ export function describeVoice(p: PersonalityPreset, rate = p.voice.rate, pitch =
   return `${pace} · ${tone} · ${g === 'female' ? 'Female' : g === 'male' ? 'Male' : 'Neutral'}`
 }
 
+/** Human summary of the idle animation, e.g. "Slow breath · Still · Stiff". Pass the effective animation (default: the preset's). */
+export function describeIdle(p: PersonalityPreset, a: PersonalityPreset['animation'] = p.animation): string {
+  const breath = a.breathRateHz < 0.22 ? 'Slow breath' : a.breathRateHz > 0.4 ? 'Quick breath' : 'Steady breath'
+  const sway = a.idleSway < 0.25 ? 'Still' : a.idleSway > 0.6 ? 'Big sway' : 'Gentle sway'
+  const squash = a.squashResponse < 0.6 ? 'Stiff' : a.squashResponse > 1.15 ? 'Springy' : 'Elastic'
+  return `${breath} · ${sway} · ${squash}`
+}
+
 /** Everything a HoloCard shows, flat and language-resolved. */
 export interface HoloCardView {
   id: PersonalityId
+  /** deck position 1..12 (the "No. 01" on the card) */
+  number: number
   name: string
   tagline: string
   description: string
   /** Cursed view is always 'mythic' */
   rarity: Rarity
+  /** ready for `<HoloCard rarity>`: the Cursed view is 'cursed' (blood foil), others equal `rarity` */
+  holoRarity: Rarity | 'cursed'
+  /** ready for `<HoloCard accent>` (= palette[0]) */
+  accent: string
   archetypeGlyph: string
   stats: Array<{ key: StatKey; label: string; value: number }>
   eyeStyle: EyeStyle
@@ -1707,6 +1781,12 @@ export interface HoloCardView {
   voiceSummary: string
   /** e.g. "Low energy, warm, relaxed." */
   voiceDirection: string
+  /** how it talks (card back): the writing style, or the Cursed dialogue style on a Cursed view */
+  writingStyle: string
+  /** e.g. "Slow breath · Still · Stiff" (the Cursed view uses the Cursed animation) */
+  idleSummary: string
+  /** screen-reader label for the whole card */
+  ariaLabel: string
   palette: [string, string, string]
   foil: CardFoil
   pattern: CardPattern
@@ -1719,40 +1799,40 @@ export interface HoloCardView {
 export function getCardView(id: PersonalityId, language: Language = 'en', cursed = false): HoloCardView {
   const p = getPersonality(id)
   const c = p.cursed
-  const base = {
+  const number = PERSONALITY_IDS.indexOf(id) + 1
+  const stats = (Object.keys(STAT_LABELS) as StatKey[]).map((key) => ({ key, label: STAT_LABELS[key], value: p.stats[key] }))
+  const view = {
     id: p.id,
+    number,
     description: p.description,
     archetypeGlyph: p.archetypeGlyph,
-    stats: (Object.keys(STAT_LABELS) as StatKey[]).map((key) => ({ key, label: STAT_LABELS[key], value: p.stats[key] })),
+    stats,
     voiceDirection: p.voice.direction,
-    foil: p.card.foil,
     pattern: p.card.pattern,
   }
-  if (!cursed) {
-    return {
-      ...base,
-      name: p.name,
-      tagline: p.tagline,
-      rarity: p.rarity,
-      eyeStyle: p.animation.eyeStyle,
-      mouthStyle: p.animation.mouthStyle,
-      catchphrase: p.catchphrases[language][0],
-      voiceSummary: describeVoice(p),
-      palette: p.card.palette,
-      cursed: false,
-    }
-  }
+  const name = cursed ? c.name : p.name
+  const tagline = cursed ? c.tagline : p.tagline
+  const rarity: Rarity = cursed ? 'mythic' : p.rarity
+  const holoRarity: HoloCardView['holoRarity'] = cursed ? 'cursed' : p.rarity
+  const palette = cursed ? c.palette : p.card.palette
+  const idle = cursed ? applyCursedAnimation(p) : p.animation
   return {
-    ...base,
-    name: c.name,
-    tagline: c.tagline,
-    rarity: 'mythic',
-    eyeStyle: c.eyeStyle,
-    mouthStyle: c.mouthStyle,
-    catchphrase: c.catchphrase[language],
-    voiceSummary: describeVoice(p, p.voice.rate * c.voiceShift.rateMul, p.voice.pitch * c.voiceShift.pitchMul),
-    palette: c.palette,
-    cursed: true,
-    eyeGlow: c.eyeGlow,
+    ...view,
+    name,
+    tagline,
+    rarity,
+    holoRarity,
+    accent: palette[0],
+    foil: cursed ? 'blood' : p.card.foil,
+    eyeStyle: idle.eyeStyle,
+    mouthStyle: idle.mouthStyle,
+    catchphrase: cursed ? c.catchphrase[language] : p.catchphrases[language][0],
+    voiceSummary: cursed ? describeVoice(p, p.voice.rate * c.voiceShift.rateMul, p.voice.pitch * c.voiceShift.pitchMul) : describeVoice(p),
+    writingStyle: cursed ? c.dialogueStyle : p.writingStyle,
+    idleSummary: describeIdle(p, idle),
+    ariaLabel: `${name}, ${holoRarity} personality. ${tagline} ${stats.map((x) => `${x.label} ${x.value}`).join(', ')}.`,
+    palette,
+    cursed,
+    ...(cursed ? { eyeGlow: c.eyeGlow } : {}),
   }
 }

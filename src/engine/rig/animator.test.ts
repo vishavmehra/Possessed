@@ -26,7 +26,9 @@ const stepArb = fc.record({
   speak: fc.option(fc.record({ viseme: fc.constantFrom(...VISEME_IDS), open: fc.double({ min: 0, max: 1, noNaN: true }) }), { nil: null }),
 })
 
-const runSeq = (seed: number, personality: (typeof PERSONALITY_IDS)[number], steps: fc.RecordValue<typeof stepArb>[], reduced = false): RigPose[] => {
+type Step = typeof stepArb extends fc.Arbitrary<infer T> ? T : never
+
+const runSeq = (seed: number, personality: (typeof PERSONALITY_IDS)[number], steps: Step[], reduced = false): RigPose[] => {
   const a = createAnimator({ seed, motion: motionFor(personality), reducedMotion: reduced })
   let t = 0
   return steps.map((s, i) => {

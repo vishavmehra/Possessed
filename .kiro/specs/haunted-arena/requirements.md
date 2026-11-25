@@ -4,7 +4,7 @@
 
 The Haunted Arena is a multiplayer roast battle: two creatures, a room code and QR, phones that vote, live tally updates on the host screen, creature mood reacting to the vote, and a winner announcement. Authority: `CLAUDE.md` 4.5, `docs/06_FEATURE_SPECIFICATIONS.md` section 10.1 (F40), `docs/18_TESTING_AND_QA_STRATEGY.md` 11.2.
 
-**Implementation baseline (honest status, 2026-11-18):** from the overnight Claude Code build: `shared/arena/` (`tally.ts` vote accounting, `room.ts` pure room state machine, `protocol.ts` Zod wire protocol and constants, `throttle.ts` 5 Hz tally throttle and per-peer token bucket, `engine.ts` transport-agnostic `RoomEngine`, with tests for each), `worker/src/arena/` (`ArenaRoom.ts` Durable Object, `cf.ts` structural Cloudflare types, `router.ts` HTTP/WebSocket entry, `index.ts`). `src/rituals/arena/ArenaPage.tsx` and `ArenaVotePage.tsx` were tiny stubs and the in-browser local host `src/engine/arena/localHost.ts` referenced by `engine.ts` did not exist when this spec was written. `worker/wrangler.toml` had no Durable Object binding/migration and `worker/src/index.ts` did not yet route `/arena`; verify before relying on cloud mode. The creature mood-by-vote-share mapping is NOT implemented anywhere. Nothing has been run against a real Cloudflare Durable Object, over real WebSockets, or with real phones, and nothing has been executed through a Kiro spec run.
+**Implementation baseline (honest status, re-audited 2026-11-25 against the tree by Claude Code):** built: `shared/arena/` (`tally.ts` vote accounting, `room.ts` pure room state machine, `protocol.ts` Zod wire protocol and constants, `throttle.ts` 5 Hz tally throttle and per-peer token bucket, `engine.ts` transport-agnostic `RoomEngine`), `worker/src/arena/` (`ArenaRoom.ts` SQLite-backed Durable Object, `cf.ts` structural types, `router.ts`, `index.ts`), the Worker wiring (`ARENA_ROOM` binding and `arena-v1` migration in `worker/wrangler.toml`, `/arena*` routed from `worker/src/index.ts`), the in-browser host and links (`src/engine/arena/{localHost,links,deviceId,mood}.ts`), and the pages and parts in `src/rituals/arena/` (`ArenaPage`, `ArenaVotePage`, `ArenaStage`, `ArenaTicket`, `VoteBar`, `ContestantPicker`, `useArenaHost`, `useArenaVoter`, `arenaApi`, `arenaState`). Tests present: `shared/arena/{engine,protocol,room,tally}.test.ts`, `worker/src/arena/arena.test.ts` (Durable Object through fake sockets, alarms, hibernation, router), `src/engine/arena/mood.test.ts`, `src/rituals/arena/arena.test.ts`, plus the `/arena wiring` suite in `worker/src/index.test.ts`; absent: `shared/arena/throttle.test.ts` (the 5 Hz throttle has a suite inside `engine.test.ts`) and `src/engine/arena/localHost.test.ts`. Handoff: `docs/_handoff/ARENA.md`. The real WebSocket upgrade (`WebSocketPair`) has NEVER run: the Durable Object is tested only through fake runtimes, and nothing has been tried against `wrangler dev`, a deployed Worker or real phones. `vite.config.ts` still lacks `ws: true` on the `/api` proxy, so cloud mode through the dev server needs that one line. Nothing has been executed through a Kiro spec run.
 
 Priority: Tier 1 upgrade (P1). Do not start before the core rituals are stable (`docs/14` scope rule).
 
@@ -24,7 +24,7 @@ Priority: Tier 1 upgrade (P1). Do not start before the core rituals are stable (
 4. IF the cloud arena is unavailable (non-201 from `/arena/new`, WebSocket failure) THEN THE SYSTEM SHALL fall back to the in-browser local host (BroadcastChannel) and label it as local mode.
 5. THE SYSTEM SHALL cap sockets per room (`MAX_SOCKETS_PER_ROOM`) and expire idle rooms after `ARENA_ROOM_TTL_MS`.
 
-**Verification:** `shared/arena/protocol.test.ts` (room code properties), `room.test.ts`, worker tests for `router.ts` (to create).
+**Verification:** `shared/arena/protocol.test.ts` (room code properties), `room.test.ts`, `engine.test.ts`, `worker/src/arena/arena.test.ts` (router and Durable Object with fakes).
 
 ### Requirement 2: Rounds
 
@@ -72,7 +72,7 @@ Priority: Tier 1 upgrade (P1). Do not start before the core rituals are stable (
 
 #### Acceptance Criteria
 
-1. WHILE a round is open THE SYSTEM SHALL map the live vote share to each creature's mood (e.g. smug when leading, panicked when trailing, furious when badly behind) using the `Emotion` set; this mapping is NOT yet implemented and SHALL be a pure function with property tests (mood never changes the tally).
+1. WHILE a round is open THE SYSTEM SHALL map the live vote share to each creature's mood (e.g. smug when leading, panicked when trailing, furious when badly behind) using the `Emotion` set; the mapping is the pure function `moodsFor` in `src/engine/arena/mood.ts` (thresholds `CLOSE_BAND`, `LEAD`, `ROUT`; tests in `mood.test.ts`) and SHALL never change the tally.
 2. WHEN a round or the match ends THE SYSTEM SHALL announce the winner (or tie) with a visible and screen-reader-accessible result; `useReducedMotion()` SHALL replace celebratory motion with static emphasis.
 3. WHEN an arena round starts THE SYSTEM SHALL bump the Possession Meter (`bumpPossession('arena')`).
 4. Roast content SHALL pass the same guardrails and playful filters as the Seance (no real people, no threats, no group-targeted hate, no unsupported claims).

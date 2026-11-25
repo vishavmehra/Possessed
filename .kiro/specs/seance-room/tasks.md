@@ -2,6 +2,19 @@
 
 All checkboxes are intentionally unchecked. The Seance engine and its tests exist from the overnight Claude Code build; tasks cover verification, missing properties, the page and voice playback. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first.
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 4, 5, 6 | `turns`, `runner`, `moderation`, `intents` tests exist (fast-check properties for no-3-in-a-row, 2N fairness, determinism, cancellation); extend per the sub-tasks |
+| 3 | Gap: no `session.test.ts` |
+| 7 | Client exists (`spirit.speak`); page wiring is a gap |
+| 8, 8.1, 9 | Gap: `SeancePage.tsx` is a placeholder; `CreatureStage`, `speakAs` and the SEANCE handoff recipe exist |
+| 10 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit
   - Read `src/engine/seance/*.ts` and the four test files; map every acceptance criterion to code or a gap
   - _Requirements: 1-6_
@@ -11,7 +24,7 @@ All checkboxes are intentionally unchecked. The Seance engine and its tests exis
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6_
 
 - [ ] 3. Seating and session reducers
-  - Add `src/engine/seance/session.test.ts` (create): 5th creature rejected with `full`, duplicate rejected, remove/reorder bump `epoch` and keep transcript, `canConverse` needs two unmuted, `toSeanceCreature` does not mutate its inputs (deep-freeze)
+  - Add `src/engine/seance/session.test.ts` (create; absent on 2026-11-25): 5th creature rejected with `full`, duplicate rejected, remove/reorder bump `epoch` and keep transcript, `canConverse` needs two unmuted, `toSeanceCreature` does not mutate its inputs (deep-freeze)
   - _Requirements: 1.1-1.5_
 
 - [ ] 4. Runner behaviour
@@ -28,7 +41,7 @@ All checkboxes are intentionally unchecked. The Seance engine and its tests exis
 
 - [ ] 7. Spirit client wiring
   - Provide `deps.speak` through the typed client in `src/services/` (see spirit-router task 10); surface `mode` so offline lines are labelled
-  - Files: `src/rituals/seance/SeancePage.tsx`, `src/services/spirit.ts` (when present)
+  - Files: `src/rituals/seance/SeancePage.tsx`, `src/services/spirit.ts` (exists)
   - _Requirements: 3.3, 4.3_
 
 - [ ] 8. Seance page UI

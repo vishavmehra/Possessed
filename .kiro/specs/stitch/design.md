@@ -35,9 +35,15 @@ sequenceDiagram
 | Seam stitches | `src/engine/fusion/seams.ts` (`stitchMarks`, `stitchProgress`, `threadPath`) |
 | Composition | `src/engine/fusion/compose.ts` (`composeFusion`, `paintStitches`, `FusionError`) |
 | Image analysis | `src/engine/fusion/analysis.ts` (face anchor, dominant colours) |
+| Orchestrator | `src/engine/fusion/runFusion.ts` (`runFusion`, `checkFusionPair`, `FusionRunError`, progress events concept, cutPlan, validate, combine, creature) |
+| Persistence | `src/engine/fusion/persist.ts` (`persistFusion`, rolls back on failure) |
+| Table placement | `src/engine/fusion/table.ts` (`TABLE_NODES`, `parentPlacement`, `fusedPlacement`) |
+| Silhouette | `src/engine/fusion/outline.ts` (`traceOutline`, `convexHull`) |
+| Personality blend | `shared/personalityBlend.ts` (`blendCreatureConfig`) |
 | Offline fallback | `shared/offline/fuse.ts` (`offlineFuse`, `buildCutPlan`, `fuseSeed`) |
 | Seam/lightning particles | `src/engine/particles/{seam,bolt}.ts` |
-| Page + table scene | `src/rituals/stitch/StitchPage.tsx`, `src/rituals/lab/fusion/` (lab sandbox) |
+| Seam and lightning visuals | `src/components/fx3d/{StitchSeam,Lightning}.tsx` |
+| Page + table scene | `src/rituals/stitch/StitchPage.tsx` (placeholder), `src/rituals/lab/fusion/` (lab sandbox, working) |
 | Contracts | `shared/schemas.ts`: `FusionConcept`, `FusionCutPlan`, `FuseRequest`, `FuseResponse`, `Fusion` |
 
 ## Data model
@@ -58,4 +64,4 @@ sequenceDiagram
 
 - Property: every plan from `buildCutPlan` validates; random malformed plans never throw (they return errors); polygon closed/finite/>=3 distinct vertices; `stitchProgress` monotonic and in [0,1]; same seed -> same plan; parent creature objects deep-equal before and after.
 - Unit: `offlineFuse` output parses as `FuseResponse` with exactly three features; guardrails reject unsupported claims in concept fields.
-- Visual: operating-table scene and animation cannot be unit-tested; verify in browser at desktop/mobile/reduced-motion and record what was observed. Golden frames for the fusion creature are planned only (no `golden:diff` script yet).
+- Visual: operating-table scene and animation cannot be unit-tested; verify in browser at desktop/mobile/reduced-motion and record what was observed. Golden frames: `scripts/golden-frames.mjs` exists but its route list has no Stitch or fusion frame yet.

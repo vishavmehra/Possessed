@@ -430,11 +430,10 @@ export function createAnimator(opts: AnimatorOptions): Animator {
     const sp = inputs.speech ?? null
     speechW = lerp(speechW, sp ? 1 : 0, approach(dt, SPEECH_FADE_MS / 2.5))
     let open = 0
-    let viseme: VisemeId = 'rest'
     if (sp) {
       const s = sp.sample
       open = clamp01(Number.isFinite(s.mouthOpen) ? s.mouthOpen : 0)
-      viseme = s.viseme
+      lastViseme = s.viseme
       if (sp.timeline && sp.timeline.length > 0) {
         shapeSm = visemeShapeAt(sp.timeline, sp.elapsedMs).shape
       } else {
@@ -444,7 +443,6 @@ export function createAnimator(opts: AnimatorOptions): Animator {
         lastWord = s.wordIndex
         nodT = t
       }
-      lastViseme = viseme
     } else {
       shapeSm = lerpShape(shapeSm, VISEME_SHAPES.rest, approach(dt, VISEME_EASE_MS))
       lastViseme = 'rest'

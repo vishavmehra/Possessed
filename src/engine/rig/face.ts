@@ -654,7 +654,13 @@ export function layoutFace(anchor: FaceAnchor, aspect: number, grid?: MaskGrid |
   // most interior cell
   let best = -1
   let bi = 0
-  for (let i = 0; i < grid.dist.length; i++) if ((grid.dist[i] as number) > best) ((best = grid.dist[i] as number), (bi = i))
+  for (let i = 0; i < grid.dist.length; i++) {
+    const d = grid.dist[i] as number
+    if (d > best) {
+      best = d
+      bi = i
+    }
+  }
   const bx = (((bi % grid.w) + 0.5) / grid.w - 0.5) * grid.aspect
   const by = 1 - (Math.floor(bi / grid.w) + 0.5) / grid.h
 

@@ -95,7 +95,10 @@ async function browserDeps(): Promise<PipelineDeps> {
 // Shared segmenter so Summon creates the model once per session.
 let shared: { pref: SegmenterPreference; promise: Promise<{ segmenter: Segmenter; fallbackReason?: string }> } | null = null
 
+let releaseTimer: ReturnType<typeof setTimeout> | undefined
+
 export function acquireSegmenter(pref: SegmenterPreference = 'auto') {
+  clearTimeout(releaseTimer) // a pending release is cancelled: the screen came back (StrictMode remount, quick navigation)
   if (!shared || shared.pref !== pref) {
     shared?.promise.then((s) => s.segmenter.dispose()).catch(() => undefined)
     const promise = createSegmenter(pref)
@@ -116,9 +119,21 @@ export async function preloadSegmenter(pref: SegmenterPreference = 'auto'): Prom
   return { backend: segmenter.backend, fallbackReason }
 }
 
-export function releaseSegmenter(): void {
-  shared?.promise.then((s) => s.segmenter.dispose()).catch(() => undefined)
-  shared = null
+/**
+ * Frees the model (WebGL context + 6 MB). Deferred by `graceMs` and cancelled by any acquire/preload in the meantime,
+ * so React StrictMode's mount -> unmount -> mount and fast route changes do not download the 20 MB twice.
+ * `releaseSegmenter(0)` disposes immediately (use it before a deliberate retry).
+ */
+export function releaseSegmenter(graceMs = 1500): void {
+  clearTimeout(releaseTimer)
+  const target = shared
+  const dispose = () => {
+    if (shared !== target) return
+    target?.promise.then((s) => s.segmenter.dispose()).catch(() => undefined)
+    shared = null
+  }
+  if (graceMs <= 0) dispose()
+  else releaseTimer = setTimeout(dispose, graceMs)
 }
 
 const asPixels = (img: PixelImage | { pixels: PixelImage }): PixelImage => ('pixels' in img ? img.pixels : img)

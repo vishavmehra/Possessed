@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CameraError, cameraSupportProblem, classifyCameraError } from './camera'
+import { CameraError, cameraSupportProblem, classifyCameraError, sizeVideoForTracker } from './camera'
 
 const dom = (name: string, message = '') => Object.assign(new Error(message), { name })
 
@@ -42,5 +42,13 @@ describe('cameraSupportProblem', () => {
   })
   it('reports an unsupported browser on a secure page', () => {
     expect(cameraSupportProblem({ isSecureContext: true, hasGetUserMedia: false })?.kind).toBe('unsupported')
+  })
+})
+
+describe('sizeVideoForTracker', () => {
+  it('writes the video size into the width/height ATTRIBUTES MindAR reads (regression: blank frames, never locks)', () => {
+    const attrs: Record<string, string> = {}
+    sizeVideoForTracker({ videoWidth: 1280, videoHeight: 720, setAttribute: (k: string, v: string) => void (attrs[k] = v) })
+    expect(attrs).toEqual({ width: '1280', height: '720' })
   })
 })

@@ -37,7 +37,11 @@ flowchart LR
 | Kokoro HD voice | `src/engine/voice/kokoro.ts`, `kokoroClient.ts`, `src/workers/kokoro.worker.ts`, `audioAlign.ts`, `hdVoice.ts` | opt-in, WebGPU -> WASM, audio-aligned per sentence |
 | Midnight | `src/engine/voice/midnight.ts` | pitch-down + reverb chain |
 | Contracts | `src/engine/contracts.ts` | `VoiceEngine`, `SpeechHandle`, `VisemeTimeline`, `CreaturePose` |
-| Page | `src/rituals/possess/PossessPage.tsx` | cards, sliders, chat, states |
+| Creature rendering | `src/engine/creature/*`, `src/components/creatures/CreatureStage.tsx` | WebGL creature from the rig pose; documented in `docs/_handoff/CREATURE.md` |
+| Personality blend | `shared/personalityBlend.ts` | fused-creature personality (used by Stitch) |
+| Speech input | `src/engine/voice/listen.ts`, `support.ts` | Web Speech recognition with a text fallback |
+| Cards | `src/cards/{HoloCard,PersonalityCard}.tsx` | tilt, foil, selected state |
+| Page | `src/rituals/possess/PossessPage.tsx` | cards, sliders, chat, states (placeholder today) |
 
 ## Data models
 

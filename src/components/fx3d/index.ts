@@ -1,4 +1,5 @@
-/** Possessed FX kit — see docs/_handoff/FX.md for usage. One renderer: three / React Three Fiber. */
+/** Possessed FX kit — see docs/_handoff/FX.md for usage. One renderer: three / React Three Fiber.
+ * GSAP ritual timelines live in '@/components/fx3d/sequences'. */
 export { LabStage, LabAtmosphere, QualityGovernor, type LabStageProps } from './LabStage'
 export { PostFX, type PostFXHandle, type PostFXProps } from './PostFX'
 export { RitualCircle, type RitualCircleProps } from './RitualCircle'
@@ -8,6 +9,9 @@ export { Lightning, type LightningProps } from './Lightning'
 export { StitchSeam, type StitchSeamProps } from './StitchSeam'
 export { HoloFoilMaterial, type HoloFoilMaterialProps } from './HoloFoilMaterial'
 export { ScanSweep, type ScanSweepProps, type ScanHandle } from './ScanSweep'
+export { SaltCircle, SALT_POURED, type SaltCircleProps } from './SaltCircle'
+export { CutoutDissolve, type CutoutDissolveProps } from './CutoutDissolve'
+export { GhostTrail, type GhostTrailProps, type GhostTrailHandle } from './GhostTrail'
 export { useQualityTier, useQuality, QUALITY, detectTier, FpsGovernor, type QualityTier, type QualitySettings } from './quality'
 export { usePageVisibility, useInView } from './visibility'
 export { uniformHandle, type FxHandle } from './handle'

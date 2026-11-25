@@ -45,7 +45,10 @@ const base = opt('--base', process.env.SHOT_BASE ?? 'http://127.0.0.1:5173')
 const goldenDir = resolve('tests/golden')
 const outDir = resolve('scratch/golden')
 const routes = only ? ROUTES.filter((r) => only.includes(r.name)) : ROUTES
-if (!routes.length) (console.error(`golden: no route matches --only ${only}`), process.exit(2))
+if (!routes.length) {
+  console.error(`golden: no route matches --only ${only}`)
+  process.exit(2)
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
@@ -67,7 +70,10 @@ for (;;) {
     try {
       if (Date.now() - statSync(lock).mtimeMs > 120_000) rmSync(lock, { recursive: true, force: true }) // stale
     } catch {}
-    if (Date.now() - t0 > 240_000) (console.error('golden: timed out waiting for .shot.lock'), process.exit(2))
+    if (Date.now() - t0 > 240_000) {
+      console.error('golden: timed out waiting for .shot.lock')
+      process.exit(2)
+    }
     await sleep(1500)
   }
 }
@@ -90,7 +96,7 @@ async function capture(browser, { route }) {
       await page.clock.pauseAt(NOON + 1000)
     }
     await page.goto(base + route + (route.includes('?') ? '&' : '?') + 'golden=1', { waitUntil: 'networkidle', timeout: 90_000 }).catch((e) => logs.push(`goto: ${e.message.slice(0, 160)}`))
-    await page.evaluate(() => document.fonts?.ready).catch(() => {})
+    await page.evaluate(() => globalThis.document?.fonts?.ready).catch(() => {})
     if (realTime) await page.waitForTimeout(wait)
     else
       for (let i = 0; i < 10; i++) {
@@ -131,7 +137,11 @@ try {
           // one retry: a single animated frame can land on a bad tick
           const retry = await capture(browser, r)
           const d2 = diffImages(expected, decodePng(retry.png), { tolerance })
-          if (d2.ratio < d.ratio) (d = d2), (png = retry.png), writeFileSync(join(outDir, `${r.name}.actual.png`), png)
+          if (d2.ratio < d.ratio) {
+            d = d2
+            png = retry.png
+            writeFileSync(join(outDir, `${r.name}.actual.png`), png)
+          }
         }
         res.ratio = d.ratio
         res.limit = maxDiffFor(r)

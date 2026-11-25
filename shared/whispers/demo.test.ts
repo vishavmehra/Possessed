@@ -30,6 +30,18 @@ describe('demo whispers dataset', () => {
     for (const id of productIds) expect(DEMO_WHISPERS.filter((x) => x.productId === id).length, id).toBeGreaterThanOrEqual(8)
   })
 
+  it('names the demo products in the question text (every product is asked about by name at least once)', () => {
+    const NAME: Record<string, RegExp> = {
+      'sauce-boss': /sauce boss/i, 'zap-can': /zap can/i, 'grandpa-mug': /grandpa/i, 'gravehopper-sneaker': /gravehopper/i,
+      'maison-spectre': /spectre/i, 'dhamaka-cooker': /dhamaka/i, 'telebrick-phone': /telebrick/i, 'moonwell-pot': /moonwell/i,
+      'gloomies-snack': /gloomies/i, 'dimly-lamp': /dimly/i, 'captain-grudge': /captain grudge/i, 'stuckup-memo': /stuck-up/i,
+    }
+    expect(Object.keys(NAME).map((k) => `demo_${k}`).sort()).toEqual([...productIds].sort())
+    for (const [slug, re] of Object.entries(NAME)) {
+      expect(DEMO_WHISPERS.some((x) => x.productId === `demo_${slug}` && re.test(x.question)), slug).toBe(true)
+    }
+  })
+
   it('spans en / hi / hinglish and is already anonymous', () => {
     expect(new Set(DEMO_WHISPERS.map((x) => x.language))).toEqual(new Set(['en', 'hi', 'hinglish']))
     for (const x of DEMO_WHISPERS) expect(scrubPII(x.question).redacted, x.question).toBe(false)

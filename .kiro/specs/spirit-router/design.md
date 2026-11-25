@@ -43,12 +43,13 @@ sequenceDiagram
 | Config, env, budgets | `worker/src/config.ts`, `env.ts`, `wrangler.toml`, `.dev.vars.example` |
 | Tasks and prompt versions | `worker/src/tasks.ts`, `prompts/{common,identify,speak,fuse,script}.ts` |
 | Pipeline | `worker/src/pipeline.ts` |
-| Providers | `worker/src/providers/{types,gemini,anthropic}.ts` |
+| Providers | `worker/src/providers/{types,gemini,anthropic}.ts`; `nebius.ts` (adapter only, not wired; see the `nebius-provider` spec) |
+| Browser client | `src/services/spirit.ts` (`spirit.identify/speak/fuse/script/ask`, `logWhisper`, `listWhispers`, `health`; labels `mode`, never throws except invalid input or abort) |
 | Cache | `worker/src/cache.ts` (`MemoryLru`, `KvCache`), `shared/cacheKey.ts` |
 | Rate limit | `worker/src/ratelimit.ts` (`consume`, `RateLimiter`, `hashIp`) |
 | Coercion | `worker/src/coerce.ts` |
 | Whispers | `worker/src/whispers.ts`, `shared/whispers/*` |
-| Arena (Durable Object adapter) | `worker/src/arena/cf.ts` (see `haunted-arena` spec) |
+| Arena (Durable Object) | `worker/src/arena/{ArenaRoom,router,index,cf}.ts` (see `haunted-arena` spec) |
 | Logging | `worker/src/log.ts` |
 | Contracts | `shared/schemas.ts` (request/response, `SpiritErrorCode`, `SpiritMeta`, `SPIRIT_TASKS`) |
 

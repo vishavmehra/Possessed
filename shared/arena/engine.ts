@@ -40,6 +40,12 @@ export class RoomEngine {
   private seq = 0
   private lastAlarm = Number.NaN
   private buckets = new Map<string, Bucket>()
+  /**
+   * peer -> the device id that connection first claimed (hello.voter, or its first vote after a Durable Object
+   * wake-up, when this map starts empty). One connection can therefore only ever speak for ONE phone; without this a
+   * single socket could stuff the ballot by putting a fresh device id in every vote frame.
+   */
+  private devices = new Map<string, string>()
 
   constructor(
     initial: RoomState,
@@ -93,17 +99,31 @@ export class RoomEngine {
         this.arm()
         return
 
-      case 'hello.voter':
+      case 'hello.voter': {
+        const claimed = this.devices.get(peerId)
+        if (claimed !== undefined && claimed !== msg.deviceId) {
+          this.error(peerId, 'bad_state', 'This connection already belongs to another phone.')
+          return
+        }
+        this.devices.set(peerId, msg.deviceId)
         this.settle()
         this.t.setRole(peerId, 'voter')
         this.t.send(peerId, { t: 'welcome', role: 'voter', room: this.view(), yourSide: sideOf(this.st, msg.deviceId) })
         this.pushTally('dirty') // the audience count changed for everyone
         this.arm()
         return
+      }
 
-      case 'vote':
+      case 'vote': {
         if (role !== 'voter') return this.error(peerId, 'unauthorized', 'Say hello as a voter first.')
-        return this.run(peerId, { type: 'vote', deviceId: msg.deviceId, side: msg.side })
+        const device = this.devices.get(peerId) ?? msg.deviceId
+        if (device !== msg.deviceId) {
+          this.t.send(peerId, { t: 'ack', ok: false, reason: 'invalid_device', side: sideOf(this.st, device) })
+          return
+        }
+        this.devices.set(peerId, device)
+        return this.run(peerId, { type: 'vote', deviceId: device, side: msg.side })
+      }
 
       case 'round.start':
         if (role !== 'host') return this.error(peerId, 'not_host', 'Only the host can do that.')
@@ -118,6 +138,7 @@ export class RoomEngine {
   /** A peer disconnected. Never touches any vote; only the audience count changes. */
   leave(peerId: string, role: PeerRole): void {
     this.buckets.delete(peerId)
+    this.devices.delete(peerId)
     if (role === 'voter') this.pushTally('dirty')
   }
 
@@ -178,7 +199,12 @@ export class RoomEngine {
       this.flushScheduled = true
       this.t.schedule(Math.max(0, plan.flushAt - now), () => {
         this.flushScheduled = false
-        this.pushTally('flush')
+        try {
+          this.pushTally('flush')
+        } catch {
+          // This timer outlives the caller. If the transport was torn down meanwhile (a closed BroadcastChannel, a dead
+          // socket pool) there is nobody left to tell; an uncaught throw here would only surface as a console error.
+        }
       })
     }
   }

@@ -52,9 +52,9 @@ const wde = (dl: number, da: number, db: number) => Math.sqrt(dl * dl * L_WEIGHT
 
 function toPlanes(img: PixelImage): Planes {
   const n = img.width * img.height
-  let L = new Float32Array(n)
-  let a = new Float32Array(n)
-  let b = new Float32Array(n)
+  let L: Float32Array = new Float32Array(n)
+  let a: Float32Array = new Float32Array(n)
+  let b: Float32Array = new Float32Array(n)
   const tmp = [0, 0, 0]
   for (let i = 0, p = 0; i < n; i++, p += 4) {
     rgbToLab(img.data[p], img.data[p + 1], img.data[p + 2], tmp)
@@ -194,10 +194,12 @@ function backgroundForeground(pl: Planes, bgTol: number, allowed: Uint8Array | n
     const p = stack[--sp]
     const px = p % w
     const py = (p - px) / w
-    if (px > 0 && bgLike[p - 1] && !outside[p - 1]) (outside[p - 1] = 1), (stack[sp++] = p - 1)
-    if (px < w - 1 && bgLike[p + 1] && !outside[p + 1]) (outside[p + 1] = 1), (stack[sp++] = p + 1)
-    if (py > 0 && bgLike[p - w] && !outside[p - w]) (outside[p - w] = 1), (stack[sp++] = p - w)
-    if (py < h - 1 && bgLike[p + w] && !outside[p + w]) (outside[p + w] = 1), (stack[sp++] = p + w)
+    for (const q of [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1, py > 0 ? p - w : -1, py < h - 1 ? p + w : -1]) {
+      if (q >= 0 && bgLike[q] && !outside[q]) {
+        outside[q] = 1
+        stack[sp++] = q
+      }
+    }
   }
   const fg = createMask(w, h)
   for (let i = 0; i < fg.data.length; i++) if (!outside[i] && (!allowed || allowed[i])) fg.data[i] = 255

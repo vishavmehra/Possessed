@@ -93,9 +93,9 @@ export function diffImages(a, b, { tolerance = 16 } = {}) {
     const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2]), Math.abs(a.data[i + 3] - b.data[i + 3]))
     if (d > tolerance) {
       count++
-      diff[i] = 0xff, diff[i + 1] = 0x2e, diff[i + 2] = 0x63, diff[i + 3] = 255
+      diff.set([0xff, 0x2e, 0x63, 255], i)
     } else {
-      diff[i] = a.data[i] * 0.3, diff[i + 1] = a.data[i + 1] * 0.3, diff[i + 2] = a.data[i + 2] * 0.3, diff[i + 3] = 255
+      diff.set([a.data[i] * 0.3, a.data[i + 1] * 0.3, a.data[i + 2] * 0.3, 255], i)
     }
   }
   return { sizeMismatch: false, diffPixels: count, ratio: count / n, width: a.width, height: a.height, diff }

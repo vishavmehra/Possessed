@@ -3,7 +3,7 @@
   "hooks": [
     {
       "name": "pre-tool-guard-write",
-      "description": "Secret protection. Before any built-in file-write tool runs, block (exit code 2) writes to protected secret files (worker/secrets*, .dev.vars, .env and .env.*, *.pem, *.key; the .example variants are allowed) and writes whose content looks like a provider key or private key under src/, shared/ or worker/ (or when the target path cannot be determined). Script tested by hand 2026-11-18 with 18 synthetic payloads. UNVERIFIED: the exact stdin field names Kiro sends for write tools are not documented in detail, so the script walks every string in tool_input; check the first real hook run and adjust. Shell redirections are covered only by the separate shell hook below. The hook itself has NOT been executed by Kiro.",
+      "description": "Secret protection. Before any built-in file-write tool runs (matcher `write` is a documented built-in category), block with exit code 2 and the reason on stderr writes to protected secret files (worker/secrets*, .dev.vars, .env and .env.*, *.pem, *.key; the .example variants are allowed) and writes whose content looks like a provider key or private key under src/, shared/ or worker/ (or when the target path cannot be determined). Script tested by hand with synthetic payloads and by .kiro/scripts/hooks.selftest.mjs. UNVERIFIED: the official docs do not give the stdin layout for write tools and do not distinguish exit 2 from other non-zero codes; a third-party capture (awslabs/aidlc-workflows, Kiro IDE 1.1.14) shows `path` and `text` fields and that exit 2 with the reason on stderr blocks the call. The script therefore walks every string in the whole payload. Check the first real hook run and adjust. Shell redirections are covered only by the separate shell hook below. The hook itself has NOT been executed by Kiro.",
       "trigger": "PreToolUse",
       "matcher": "write",
       "action": {
@@ -14,7 +14,7 @@
     },
     {
       "name": "pre-tool-guard-shell",
-      "description": "Same guard for shell commands: blocks a command whose text contains a provider-key pattern. It does not understand redirections to protected files. Not executed by Kiro yet.",
+      "description": "Same guard for shell commands (matcher `shell`, documented built-in category): blocks a command whose text contains a provider-key pattern. It does not understand redirections to protected files. Not executed by Kiro yet.",
       "trigger": "PreToolUse",
       "matcher": "shell",
       "action": {
@@ -25,12 +25,12 @@
     },
     {
       "name": "secret-scan-on-save",
-      "description": "Defence in depth: after the agent saves a file under src/, shared/ or worker/, scan the saved file for key patterns (exit 1 reports the finding to the agent; PostFileSave cannot block). Independent of the PreToolUse payload shape. Not executed by Kiro yet.",
+      "description": "Defence in depth: after the agent saves a file under src/, shared/ or worker/, scan the saved file for key patterns (exit 1 reports the finding to the agent; PostFileSave cannot block). The saved path is read from the STDIN JSON (kiro.dev says PostFileSave sends it but does not name the key; see .kiro/scripts/hook-input.mjs), not from a `{{filePath}}` placeholder, which is not documented. The repository-wide scanner is scripts/secret-scan.mjs. Not executed by Kiro yet.",
       "trigger": "PostFileSave",
       "matcher": "(^|[\\\\/])(src|shared|worker)[\\\\/]",
       "action": {
         "type": "command",
-        "command": "node .kiro/scripts/secret-guard.mjs file \"{{filePath}}\""
+        "command": "node .kiro/scripts/secret-guard.mjs file"
       },
       "timeout": 30
     }

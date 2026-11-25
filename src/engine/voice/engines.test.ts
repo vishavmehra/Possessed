@@ -15,6 +15,7 @@ import { SilentEngine } from './silent'
 import { createSpeech, planEngines, type EnginePlanInput } from './speak'
 import { validateTimeline } from './visemes'
 import { guessGender, normaliseGender, pickVoice, scoreVoice, type VoiceLike } from './voices'
+import type { VoiceHandle } from './handle'
 import { WebSpeechEngine, type SynthLike, type UtteranceLike } from './webspeech'
 
 const cfg = (over: Partial<VoiceConfig> = {}): VoiceConfig => ({ engine: 'webspeech', rate: 1, pitch: 1, language: 'en', ...over })
@@ -409,7 +410,7 @@ describe('WebSpeechEngine', () => {
     expect(h.sampleNow()).toMatchObject({ viseme: 'rest', mouthOpen: 0 })
     advance(10_000)
     synth.last?.onboundary?.({ name: 'word', charIndex: 4 })
-    expect(h.boundaryCount).toBe(0)
+    expect((h as VoiceHandle & { boundaryCount: number }).boundaryCount).toBe(0)
     h.resume()
     expect(synth.resumed).toBe(1)
     expect(h.state).toBe('playing')

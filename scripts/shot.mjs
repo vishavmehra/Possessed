@@ -43,7 +43,7 @@ for (;;) {
 
 let browser
 try {
-  browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
+  browser = await chromium.launch({ args: ['--use-angle=d3d11', '--mute-audio', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
   const ctx = await browser.newContext({
     ...(flag('--mobile')
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }

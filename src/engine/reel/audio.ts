@@ -7,6 +7,7 @@
  * Only the Kokoro engine yields AudioBuffers (CLAUDE.md §3.2 / docs/07).
  */
 import { mulberry32 } from './math'
+import { renderReelMusicBed } from './musicBed'
 import { midiToHz, planAudio, type AudioSchedule, type MusicEvent, type SfxEvent } from './audioPlan'
 import type { ReelPlan } from './types'
 
@@ -19,7 +20,10 @@ export interface MixOptions {
   musicVolume?: number
   sfxVolume?: number
   includeMusic?: boolean
-  /** externally rendered music bed (e.g. from the audio engine). Replaces the built-in procedural bed; looped / trimmed to the reel. */
+  /**
+   * AudioBuffer = use this bed (looped / trimmed to the reel). `null` = the built-in procedural bed (audioPlan.ts), never the
+   * audio engine. `undefined` (default) = render a bed with the audio engine (musicBed.ts) and fall back to the built-in bed.
+   */
   musicBed?: AudioBuffer | null
   includeSfx?: boolean
 }
@@ -30,6 +34,8 @@ export interface ReelMix {
   sampleRate: number
   /** true when at least one dialogue clip is in the mix */
   hasDialogue: boolean
+  /** UI-ready label of the music that was mixed in, e.g. 'hype bed (audio engine)' */
+  musicSource: string
 }
 
 type Ctx = BaseAudioContext
@@ -276,6 +282,24 @@ export const mixReelAudio = async (plan: ReelPlan, opts: MixOptions = {}): Promi
   const sampleRate = opts.sampleRate ?? MIX_SAMPLE_RATE
   const schedule = planAudio(plan)
   const totalSec = sec(schedule.totalMs)
+
+  // music: explicit bed > audio-engine bed > built-in procedural bed (an external bed is already normalised, so it runs hotter)
+  let bed: AudioBuffer | null = null
+  let musicSource = 'no music'
+  if (opts.includeMusic !== false) {
+    if (opts.musicBed) {
+      bed = opts.musicBed
+      musicSource = 'supplied bed'
+    } else if (opts.musicBed === undefined) {
+      const r = await renderReelMusicBed(plan)
+      if (r) {
+        bed = r.buffer
+        musicSource = `${r.mood} bed (audio engine)`
+      }
+    }
+    if (!bed) musicSource = 'built-in procedural bed'
+  }
+
   const ctx = new OfflineAudioContext(2, Math.ceil(totalSec * sampleRate), sampleRate)
   const noise = makeNoise(ctx, 2, plan.seed ^ 0xa5a5)
 
@@ -290,7 +314,9 @@ export const mixReelAudio = async (plan: ReelPlan, opts: MixOptions = {}): Promi
   // music bus with ducking automation + fade in / out
   const musicBus = ctx.createGain()
   musicBus.connect(master)
-  const musicVol = (opts.musicVolume ?? 0.3) * 1
+  // the audio engine's bed is peak-normalised to -12 dBFS (it is meant to sit under speech), so give it +8 dB on the bus: measured in
+  // the exported MP4 this puts the reel at the same loudness as the built-in bed (mean about -21 dB) with peaks below -3 dB
+  const musicVol = opts.musicVolume ?? (bed ? 2.4 : 0.3)
   const duckVol = musicVol * 0.38
   const bus = musicBus.gain
   bus.setValueAtTime(0.0001, 0)
@@ -306,13 +332,13 @@ export const mixReelAudio = async (plan: ReelPlan, opts: MixOptions = {}): Promi
   bus.setValueAtTime(musicVol, Math.max(0.6, totalSec - 1.1))
   bus.linearRampToValueAtTime(0.0001, totalSec)
   if (opts.includeMusic !== false) {
-    if (opts.musicBed) {
-      const bed = ctx.createBufferSource()
-      bed.buffer = opts.musicBed
-      bed.loop = true
-      bed.connect(musicBus)
-      bed.start(0)
-      bed.stop(totalSec)
+    if (bed) {
+      const src = ctx.createBufferSource()
+      src.buffer = bed
+      src.loop = true
+      src.connect(musicBus)
+      src.start(0)
+      src.stop(totalSec)
     } else for (const e of schedule.music) playMusic(ctx, musicBus, noise, e)
   }
 
@@ -346,5 +372,5 @@ export const mixReelAudio = async (plan: ReelPlan, opts: MixOptions = {}): Promi
   }
 
   const buffer = await ctx.startRendering()
-  return { buffer, schedule, sampleRate, hasDialogue }
+  return { buffer, schedule, sampleRate, hasDialogue, musicSource }
 }

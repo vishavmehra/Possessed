@@ -169,8 +169,15 @@ const SPECS = {
 
 /* ───────────────────────── client ───────────────────────── */
 
+/**
+ * Where the Worker lives. Dev: '/api' (Vite proxies it to `wrangler dev` on :8787). Production on a host that cannot
+ * route /api to the Worker (Vercel, Render static, Pages without a route): build with VITE_SPIRIT_URL set to the deployed
+ * Worker origin (a public URL, never a key) and add the site origin to the Worker's ALLOWED_ORIGINS.
+ */
+const DEFAULT_BASE: string = (import.meta.env?.VITE_SPIRIT_URL as string | undefined)?.trim() || '/api'
+
 export interface SpiritClientOptions {
-  /** default '/api' (Vite proxies it to the Worker on :8787; Pages routes it in production) */
+  /** default: VITE_SPIRIT_URL when the build sets it, else '/api' */
   baseUrl?: string
   fetchImpl?: typeof fetch
   now?: () => number
@@ -184,7 +191,7 @@ const MEMO_TTL_MS = 10 * 60_000
 const MEMO_MAX = 60
 
 export function createSpiritClient(opts: SpiritClientOptions = {}) {
-  const base = (opts.baseUrl ?? '/api').replace(/\/+$/, '')
+  const base = (opts.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '')
   const doFetch: typeof fetch = opts.fetchImpl ?? ((i, init) => fetch(i, init))
   const now = opts.now ?? Date.now
   const breakerMs = opts.breakerMs ?? 20_000

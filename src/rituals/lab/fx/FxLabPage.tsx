@@ -1,58 +1,75 @@
 /**
  * /lab/fx — visual QA sandbox for the FX kit (src/components/fx3d). Every effect with progress / intensity /
- * seed controls, quality-tier + reduced-motion switches, and the GSAP ritual sequence:
- * circle ignites → smoke → lift-off puff + ectoplasm burst → lightning strike + possession glitch.
+ * seed controls, quality-tier, reduced-motion and Midnight Mode switches, and the three GSAP ritual sequences
+ * from '@/components/fx3d/sequences' (Summon, Stitch, Exorcise) exactly as screens will use them.
  */
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { Play, RotateCcw } from 'lucide-react'
 import { LabStage, useQuality, type PostFXHandle, type QualityTier } from '@/components/fx3d'
 import { effectiveTier } from '@/components/fx3d/quality'
+import { createExorcismSequence, createStitchSequence, createSummonSequence } from '@/components/fx3d/sequences'
 import { Panel } from '@/components/ui/Panel'
 import { Chip } from '@/components/ui/Chip'
 import { StickerButton } from '@/components/ui/StickerButton'
-import { useReducedMotion, useSession } from '@/state/session'
+import { useMidnight, useReducedMotion, useSession } from '@/state/session'
 import { FxScene, SCENE_CAMERA, type FxOptions, type FxRefs, type FxSceneId } from './FxScenes'
 
 const SCENES: { id: FxSceneId; label: string; note: string; seconds: number }[] = [
-  { id: 'ritual', label: 'Ritual', note: 'GSAP master timeline — circle ignites, smoke rises, lift-off burst, lightning strike + possession glitch.', seconds: 0 },
+  { id: 'ritual', label: 'Summon', note: 'createSummonSequence — circle ignites, smoke rises, lift-off puff + burst, lightning strike + possession glitch.', seconds: 0 },
+  { id: 'stitch', label: 'Stitch', note: 'createStitchSequence — charge arc, two strikes (a glitch on each return stroke), the seam sews itself along a sample seamPath, reveal.', seconds: 0 },
+  { id: 'exorcise', label: 'Exorcise', note: 'createExorcismSequence — salt poured, plea hold, seal flares + glitch, the cutout vaporises. Scrub back = resurrection. Cutout: Demo Crypt asset.', seconds: 0 },
   { id: 'circle', label: 'Circle', note: 'SDF sigil. Progress draws each layer with a pen tip, runes ignite in turn, the last 20 % ignites the seal.', seconds: 3.4 },
   { id: 'smoke', label: 'Smoke', note: 'Noise-textured billboards. Ambient: progress = density. Puff: progress plays the lift-off burst.', seconds: 2.4 },
   { id: 'particles', label: 'Ectoplasm', note: 'GPU motes, curl-noise swirl. Drift = density, attract = soul enters, burst = explosion, scan = beam-lit dust.', seconds: 2.2 },
   { id: 'lightning', label: 'Lightning', note: 'Seeded midpoint-displacement bolt. Strike: leader → return stroke → ≤ 2 restrikes (≤ 3 flashes). Arc: steady crackle.', seconds: 1.6 },
-  { id: 'seam', label: 'Stitch seam', note: 'Thread sews itself shut: stitches pull through, cinch and cool; the wound closes behind the needle.', seconds: 4 },
+  { id: 'seam', label: 'Seam', note: 'Fed a FusionCutPlan-style seamPath (sample) + frame. Stitches pull through, cinch and cool; the wound closes behind the needle.', seconds: 4 },
+  { id: 'salt', label: 'Salt circle', note: 'Salt is poured clockwise (0 → 0.85), crosses laid at the cardinal points, then the seal flares in Blood Pop (0.85 → 1).', seconds: 2.2 },
+  { id: 'dissolve', label: 'Dissolve', note: 'Noise front burns the cutout bottom-first; motes are born on the edge and rise. Scrub back to resurrect. Cutout: Demo Crypt asset.', seconds: 2.4 },
+  { id: 'trail', label: 'Trail', note: 'GhostTrail follows any Object3D. Progress moves the wisp along its loop; stop scrubbing and the trail catches up and fades.', seconds: 4 },
   { id: 'holo', label: 'Holo foil', note: 'Brand-ramp iridescence driven by view angle (move the pointer). Progress sweeps a glint.', seconds: 1.3 },
   { id: 'scan', label: 'Scan', note: 'Graph-paper frame + beam. Progress materialises it, lock = recognition. Mask here is a hand-drawn demo silhouette.', seconds: 1.8 },
 ]
 
 const TIERS: (QualityTier | null)[] = [null, 'high', 'mid', 'low']
 
-function buildRitual(refs: FxRefs, post: PostFXHandle | null, calm: boolean) {
-  const { circle, smoke, puff, ecto, bolt } = {
-    circle: refs.circle.current,
-    smoke: refs.smoke.current,
-    puff: refs.puff.current,
-    ecto: refs.ecto.current,
-    bolt: refs.bolt.current,
+/** QA deep link: /lab/fx?scene=exorcise&p=0.6 opens a scene at a progress / timeline position (golden frames) */
+function readDeepLink(): { scene: FxSceneId; p: number } {
+  const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search)
+  const scene = SCENES.find((s) => s.id === q?.get('scene'))?.id ?? 'ritual'
+  const p = Number(q?.get('p') ?? 0)
+  return { scene, p: Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0 }
+}
+
+const SEQUENCE_SCENES: FxSceneId[] = ['ritual', 'stitch', 'exorcise']
+
+/** the screens' own sequence builders, fed this lab's handles; null until the scene's handles are mounted */
+function buildSequence(scene: FxSceneId, refs: FxRefs, post: PostFXHandle | null, calm: boolean) {
+  if (scene === 'ritual') {
+    if (!refs.circle.current || !refs.bolt.current) return null
+    return createSummonSequence(
+      { circle: refs.circle.current, smoke: refs.smoke.current, puff: refs.puff.current, ecto: refs.ecto.current, bolt: refs.bolt.current, post },
+      { calm },
+    )
   }
-  if (!circle || !smoke || !puff || !ecto || !bolt) return null
-  const k = calm ? 0.6 : 1
-  const tl = gsap.timeline({ paused: true })
-  tl.set([circle, smoke, puff, ecto, bolt], { progress: 0 }, 0)
-  tl.to(circle, { progress: 0.8, duration: 2.6 * k, ease: 'power1.inOut' }, 0)
-  tl.to(smoke, { progress: 1, duration: 1.8 * k, ease: 'sine.out' }, 0.9 * k)
-  tl.to(circle, { progress: 1, duration: 0.8 * k, ease: 'power2.in' }, 2.7 * k)
-  tl.to(puff, { progress: 1, duration: 2.4 * k, ease: 'none' }, 3.2 * k)
-  tl.to(ecto, { progress: 1, duration: 2 * k, ease: 'none' }, 3.2 * k)
-  // return stroke lands at LEADER_END (16 %) of the strike → the glitch pulse is centred on it
-  tl.to(bolt, { progress: 1, duration: 1.6 * k, ease: 'none' }, 3.3 * k)
-  if (post) tl.fromTo(post, { glitch: 0 }, { glitch: 1, duration: 0.32, ease: 'none' }, 3.3 * k + 0.16 * 1.6 * k - 0.12)
-  return tl
+  if (scene === 'stitch') {
+    if (!refs.seam.current) return null
+    return createStitchSequence(
+      { arc: refs.arc.current, bolts: [refs.boltL.current, refs.boltR.current], seam: refs.seam.current, puff: refs.puff.current, ecto: refs.ecto.current, post },
+      { calm },
+    )
+  }
+  if (scene === 'exorcise') {
+    if (!refs.salt.current || !refs.dissolve.current) return null
+    return createExorcismSequence({ salt: refs.salt.current, dissolve: refs.dissolve.current, ecto: refs.ecto.current, post }, { calm })
+  }
+  return null
 }
 
 export default function FxLabPage() {
-  const [scene, setScene] = useState<FxSceneId>('ritual')
-  const [progress, setProgress] = useState(0)
+  const [deepLink] = useState(readDeepLink)
+  const [scene, setScene] = useState<FxSceneId>(deepLink.scene)
+  const [progress, setProgress] = useState(deepLink.p)
   const [intensity, setIntensity] = useState(1)
   const [seed, setSeed] = useState(1)
   const [playing, setPlaying] = useState(false)
@@ -65,6 +82,9 @@ export default function FxLabPage() {
   const tier = useQuality(effectiveTier)
   const fps = useQuality((s) => s.fps)
   const gpu = useQuality((s) => s.renderer)
+  const midnight = useMidnight()
+  const setMidnight = useSession((s) => s.setMidnight)
+  const isSequence = SEQUENCE_SCENES.includes(scene)
 
   const refs: FxRefs = {
     circle: useRef(null),
@@ -72,7 +92,12 @@ export default function FxLabPage() {
     puff: useRef(null),
     ecto: useRef(null),
     bolt: useRef(null),
+    arc: useRef(null),
+    boltL: useRef(null),
+    boltR: useRef(null),
     seam: useRef(null),
+    salt: useRef(null),
+    dissolve: useRef(null),
     holo: useRef(null),
     scan: useRef(null),
   }
@@ -92,14 +117,32 @@ export default function FxLabPage() {
     anim.current = null
     setPlaying(false)
   }
+  // reset when the scene/seed/motion changes — but not on mount (keeps a deep-linked progress; StrictMode-safe)
+  const resetKey = useRef(`${scene}|${seed}|${calm}`)
   useEffect(() => {
     master.current?.kill()
     master.current = null
     anim.current?.kill()
     anim.current = null
     setPlaying(false)
+    const key = `${scene}|${seed}|${calm}`
+    if (key === resetKey.current) return
+    resetKey.current = key
     setProgress(0)
   }, [scene, seed, calm])
+  // deep link into a sequence: wait for its handles to mount (textures may suspend), then seek once
+  useEffect(() => {
+    if (!SEQUENCE_SCENES.includes(deepLink.scene) || deepLink.p === 0) return
+    let raf = 0
+    const tryScrub = () => {
+      const tl = (master.current ??= buildSequence(deepLink.scene, refs, post.current, calm))
+      if (tl) tl.progress(deepLink.p)
+      else raf = requestAnimationFrame(tryScrub)
+    }
+    raf = requestAnimationFrame(tryScrub)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on mount
+  }, [])
   useEffect(
     () => () => {
       anim.current?.kill()
@@ -113,22 +156,24 @@ export default function FxLabPage() {
     if (id === 'particles') return refs.ecto.current
     if (id === 'lightning') return refs.bolt.current
     if (id === 'seam') return refs.seam.current
+    if (id === 'salt') return refs.salt.current
+    if (id === 'dissolve') return refs.dissolve.current
     if (id === 'holo') return refs.holo.current
     if (id === 'scan') return refs.scan.current
     return null
   }
 
-  const ritual = () => (master.current ??= buildRitual(refs, post.current, calm))
+  const ritual = () => (master.current ??= buildSequence(scene, refs, post.current, calm))
 
   const scrub = (v: number) => {
     stop()
     setProgress(v)
-    if (scene === 'ritual') ritual()?.progress(v)
+    if (isSequence) ritual()?.progress(v)
   }
 
   const play = () => {
     stop()
-    if (scene === 'ritual') {
+    if (isSequence) {
       const tl = ritual()
       if (!tl) return
       tl.eventCallback('onUpdate', () => showProgress(tl.progress()))
@@ -137,6 +182,18 @@ export default function FxLabPage() {
         setProgress(1)
       })
       anim.current = tl.restart()
+    } else if (scene === 'trail') {
+      const proxy = { p: 0 }
+      anim.current = gsap.to(proxy, {
+        p: 1,
+        duration: meta.seconds * (calm ? 0.6 : 1),
+        ease: 'sine.inOut',
+        onUpdate: () => {
+          setProgress(proxy.p)
+          showProgress(proxy.p)
+        },
+        onComplete: () => setPlaying(false),
+      })
     } else {
       const h = handleFor(scene)
       if (!h) return
@@ -163,7 +220,7 @@ export default function FxLabPage() {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-void">
       <LabStage className="absolute inset-0" camera={SCENE_CAMERA[scene]} postfxRef={post} label={`FX laboratory — ${meta.label}`}>
-        <FxScene id={scene} refs={refs} progress={scene === 'ritual' ? undefined : progress} intensity={intensity} seed={seed} options={options} />
+        <FxScene id={scene} refs={refs} progress={isSequence ? undefined : progress} intensity={intensity} seed={seed} options={options} />
       </LabStage>
 
       <aside className="absolute inset-x-3 bottom-3 max-h-[48dvh] overflow-y-auto md:inset-x-auto md:bottom-auto md:left-5 md:top-6 md:max-h-[calc(100dvh-3rem)] md:w-[22rem]">
@@ -204,7 +261,7 @@ export default function FxLabPage() {
           <div className="space-y-3">
             <label className="block">
               <span className="flex items-baseline justify-between font-mono text-micro uppercase tracking-label text-dust">
-                {scene === 'ritual' ? 'Timeline' : 'Progress'}
+                {isSequence ? 'Timeline' : 'Progress'}
                 <output ref={readout} className="text-bone">
                   {progress.toFixed(2)}
                 </output>
@@ -226,7 +283,7 @@ export default function FxLabPage() {
 
           <div className="flex items-center gap-2">
             <StickerButton icon={<Play aria-hidden strokeWidth={1.75} />} onClick={play} loading={playing} loadingLabel="Playing…">
-              {scene === 'ritual' ? 'Play sequence' : 'Play'}
+              {isSequence ? 'Play sequence' : 'Play'}
             </StickerButton>
             <StickerButton variant="ghost" size="sm" icon={<RotateCcw aria-hidden strokeWidth={1.75} />} onClick={() => scrub(0)}>
               Reset
@@ -250,6 +307,15 @@ export default function FxLabPage() {
               ))}
             </div>
             {gpu && <p className="mt-2 truncate font-mono text-micro text-dust" title={gpu}>GPU {gpu}</p>}
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-2 font-mono text-micro uppercase tracking-label text-dust">Midnight Mode {midnight ? '· on' : '· off'}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              <Chip size="sm" pressed={midnight} onClick={() => setMidnight(!midnight)}>
+                {midnight ? 'Turn off' : 'Turn on'}
+              </Chip>
+            </div>
           </fieldset>
 
           <fieldset>

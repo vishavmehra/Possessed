@@ -65,24 +65,35 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
   const [primary, secondary, deep] = cursed ? [p.cursed.palette[0], p.cursed.palette[2], p.cursed.palette[1]] : p.card.palette
   const rarity: HoloRarity = cursed ? 'cursed' : p.rarity
   const stats = STAT_KEYS.map(([k, short]) => ({ k, short, v: Math.round(p.stats[k] ?? 0) }))
-  const label = `${name}, ${RARITY_LABEL[rarity]} personality. ${tagline} ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.`
+  const lockText = locked ? (lockedReason ?? `Unlocks after ${CURSED_UNLOCK_COUNT} creatures`) : undefined
+  const label = `${name}, ${RARITY_LABEL[rarity]} personality. ${tagline} ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.${lockText ? ` Locked: ${lockText}.` : ''}`
 
   return (
     <HoloCard
-      onClick={onSelect && !locked ? () => {
-        if (sound) play(selected ? 'cardFlip' : 'holoShimmer', { intensity: 0.6 })
-        onSelect(p.id)
-      } : undefined}
+      onClick={
+        onSelect
+          ? () => {
+              if (sound) play(selected ? 'cardFlip' : 'holoShimmer', { intensity: 0.6 })
+              onSelect(p.id)
+            }
+          : undefined
+      }
       aria-pressed={onSelect ? Boolean(selected) : undefined}
       aria-label={label}
-      aria-disabled={locked || undefined}
       accent={primary}
       foil={p.card.foil}
       rarity={rarity}
       selected={selected}
       locked={locked}
-      lockedReason={locked ? (lockedReason ?? `Unlocks after ${CURSED_UNLOCK_COUNT} creatures`) : undefined}
+      lockedReason={lockText}
       gyro={gyro}
+      badge={
+        selected ? (
+          <span className="grid size-8 rotate-6 place-items-center rounded-sticker border-2 border-ink bg-violet text-void shadow-[2px_2px_0_0_var(--color-bone)]">
+            <Check className="size-4" strokeWidth={3} />
+          </span>
+        ) : undefined
+      }
       className={cn('max-w-72', className)}
     >
       <span className="flex aspect-[5/7] flex-col" aria-hidden>
@@ -90,18 +101,18 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
           className="relative mx-2.5 mt-2.5 grid flex-[1.2] place-items-center overflow-hidden rounded-[13px] border-2 border-ink"
           style={{ background: `${patternCss(p.card.pattern, primary, secondary)}, ${deep}` }}
         >
-          <span className="absolute top-2 left-2.5 font-mono text-micro font-bold text-bone/85">No. {String(index ?? 0).padStart(2, '0')}</span>
+          <span className="absolute top-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-micro leading-none font-bold text-bone">No. {String(index ?? 0).padStart(2, '0')}</span>
           <span className="paper absolute top-2 right-2 rounded-[3px] border border-ink px-1.5 py-0.5 font-mono text-[0.625rem] font-bold uppercase leading-none tracking-[0.12em] text-void">
             {RARITY_LABEL[rarity]}
           </span>
           <span className="text-bone" style={{ filter: `drop-shadow(3px 3px 0 ${primary})` } as CSSProperties}>
             <ArchetypeGlyph name={p.archetypeGlyph} size={72} strokeWidth={1.5} />
           </span>
-          <span className="absolute bottom-2 left-2.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-bone/75">
+          <span className="absolute bottom-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-[0.625rem] leading-none uppercase tracking-[0.1em] text-bone/90">
             {p.animation.eyeStyle} eyes · {p.animation.mouthStyle}
           </span>
           {cursed && (
-            <span className="absolute right-2 bottom-2">
+            <span className="absolute right-2 bottom-8">
               <Stamp tone="blood" rotate={-8}>
                 Cursed
               </Stamp>
@@ -128,12 +139,6 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
           ))}
         </span>
       </span>
-
-      {selected && (
-        <span aria-hidden className="absolute -top-2 -right-2 z-[6] grid size-8 rotate-6 place-items-center rounded-sticker border-2 border-ink bg-violet text-void shadow-[2px_2px_0_0_var(--color-bone)]">
-          <Check className="size-4" strokeWidth={3} />
-        </span>
-      )}
     </HoloCard>
   )
 }

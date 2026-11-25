@@ -3,12 +3,12 @@
   "hooks": [
     {
       "name": "golden-frames-diff",
-      "description": "DISABLED / PLANNED. docs/19 section 6.1: after rig or shader files change, render the six reference frames and compare against approved golden frames. The `golden:diff` npm script does NOT exist yet (package.json has dev, build, preview, typecheck, test, test:watch, lint) and src/engine/shaders/ does not exist; no golden frame baselines exist. The command must only diff and report; it must never update or approve baselines. Enable only after the script exists and has been run once by hand. Not executed by Kiro.",
+      "description": "DISABLED by default. docs/19 section 6.1: after rig or shader files change, render the reference frames and compare against approved golden frames. The command is `node scripts/golden-frames.mjs` (no npm script `golden:diff` exists, package.json is not ours). It needs the shared Vite dev server on 127.0.0.1:5173, takes the .shot.lock itself, writes scratch/golden/*, and exits 0 all match, 1 mismatch or missing baseline, 2 dev server unreachable. Baselines live in tests/golden and the script route list is entrance, crypt, lab-creature, lab-fx, lab-fusion (`node scripts/golden-frames.mjs --list`) and only lab-creature has a committed baseline PNG today. It is GPU and driver specific. The hook must only diff and report: NEVER add --update (that approves baselines and is a human decision). src/engine/shaders/ now exists, so the matcher is live; enable only when the dev server is running, by setting enabled to true. Not executed by Kiro.",
       "trigger": "PostFileSave",
-      "matcher": "(^|[\\\\/])src[\\\\/]engine[\\\\/](rig|shaders)[\\\\/].*\\.(ts|glsl)$",
+      "matcher": "(^|[\\\\/])src[\\\\/]engine[\\\\/](rig|shaders|creature)[\\\\/].*\\.(ts|glsl)$",
       "action": {
         "type": "command",
-        "command": "npm run golden:diff"
+        "command": "node scripts/golden-frames.mjs"
       },
       "timeout": 300,
       "enabled": false

@@ -98,6 +98,18 @@ const NO_FACT_ACK: Record<Language, string> = {
   hi: 'मालिक ने बस इतना ही बताया है, और मैं कुछ गढ़ूँगा नहीं।',
 }
 
+/**
+ * Séance prompts (src/engine/seance/intents.ts) start with "SEANCE TABLE:" and QUOTE another creature. Their quoted
+ * words must not trigger the shopper-chat intent/emotion regexes (a quoted "thanks" is not a thank-you to us), and the
+ * reply addresses the creature the prompt names ("Address X directly." / "X, a Y said:"; names without . or " only).
+ */
+const SEANCE_PREFIX = /^SEANCE TABLE:/
+const SEANCE_TARGET = /[."]\s+(?:Address ([^."]{1,40}) directly\.|([^."]{1,40}), a [^."]{1,30} said: ")/
+const seanceTarget = (message: string): string | undefined => {
+  const m = SEANCE_TARGET.exec(message)
+  return (m?.[1] ?? m?.[2])?.trim() || undefined
+}
+
 function detectIntent(message: string): Intent | undefined {
   for (const [intent, re] of INTENTS) if (re.test(message)) return intent
   return undefined
@@ -123,10 +135,12 @@ export function offlineSpeak(req: SpeakRequest): SpeakResponse {
 
   // verified facts are the only ones a {fact} line may state
   const verifiedFacts = identity.productFacts.filter((f) => f.verified)
-  const fact = verifiedFacts.length ? rng.pick(verifiedFacts) : undefined
+  const seance = SEANCE_PREFIX.test(message)
+  // at a séance the creature talks to other products, not to a shopper: it does not recite its own product facts
+  const fact = !seance && verifiedFacts.length ? rng.pick(verifiedFacts) : undefined
   const lineVars = { name: creature.name, product, fact: fact ? `${fact.key}: ${fact.value}` : undefined }
 
-  const intent = detectIntent(message)
+  const intent = seance ? undefined : detectIntent(message)
   const parts: string[] = []
   if (intent === 'use') {
     const use = stripEnd(identity.likelyUse.replace(/\(offline guess[^)]*\)/i, '')).replace(/^probably\s+/i, '')
@@ -149,8 +163,9 @@ export function offlineSpeak(req: SpeakRequest): SpeakResponse {
       line = pickSampleLine(persona, lang, wantFact ? lineVars : { ...lineVars, fact: undefined }, seedNum + k)
       if (!said.some((s) => s.includes(line))) break
     }
-    parts.push(line)
-    if (!fact && message.includes('?')) parts.push(NO_FACT_ACK[lang])
+    const target = seance ? seanceTarget(message) : undefined
+    parts.push(target ? `${target}, ${line}` : line)
+    if (!fact && !seance && message.includes('?')) parts.push(NO_FACT_ACK[lang])
     // more signature lines when drama is high
     if (catchOk && rng.chance(Math.min(0.6, 0.1 + creature.sliders.drama / 250))) parts.push(catchphrase)
   }
@@ -158,7 +173,7 @@ export function offlineSpeak(req: SpeakRequest): SpeakResponse {
   const text = fit(parts.filter(Boolean).join(' ').replace(/\{(?:name|product|fact)\}/g, '').replace(/\s+/g, ' '), 600)
   return SpeakResponseSchema.parse({
     text: text || '...',
-    emotion: detectEmotion(message, DEFAULT_EMOTION[creature.personality]),
+    emotion: seance ? DEFAULT_EMOTION[creature.personality] : detectEmotion(message, DEFAULT_EMOTION[creature.personality]),
     language: lang,
   })
 }

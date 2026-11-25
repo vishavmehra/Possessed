@@ -1,7 +1,7 @@
 # Copy to worker/.dev.vars (git-ignored) for `npx wrangler dev`. NEVER commit real keys.
 # With no keys the router still works: every route answers from the labelled offline spirit (x-spirit-mode: offline).
 
-# --- provider keys (secrets) ---
+# --- provider keys (secrets): ONE of them is enough. Anthropic alone routes every task (incl. /identify with an image) to Claude ---
 GEMINI_API_KEY=
 ANTHROPIC_API_KEY=
 
@@ -11,6 +11,7 @@ ANTHROPIC_API_KEY=
 # ANTHROPIC_MODEL_SONNET=claude-sonnet-5-5
 # ANTHROPIC_MODEL_HAIKU=claude-haiku-5-5
 # GEMINI_THINKING_LEVEL=low
+# ANTHROPIC_EFFORT=low           # low (default) | medium | high: how much Claude thinks. Higher = slower. Models must support output_config.effort
 
 # --- routing override per task: provider:tier[,provider:tier...]  tiers: gemini flash|lite, anthropic sonnet|haiku ---
 # SPIRIT_ROUTE_FUSE=anthropic:sonnet,gemini:flash

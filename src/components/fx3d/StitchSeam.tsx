@@ -32,7 +32,7 @@ import {
 } from 'three'
 import { useReducedMotion } from '@/state/session'
 import { FX_COLORS, GLSL_OUTPUT } from '@/engine/shaders/glsl'
-import { layoutStitches } from '@/engine/particles/seam'
+import { layoutStitches, seamPathToLocal } from '@/engine/particles/seam'
 import { mulberry32 } from '@/engine/particles/rng'
 import { CALM_TIME, uniformHandle, useUniformProp, type FxHandle } from './handle'
 
@@ -40,7 +40,11 @@ type V3 = [number, number, number]
 
 export interface StitchSeamProps {
   /** seam path in local space, ≥ 2 points (smoothed with centripetal Catmull-Rom unless smooth=false) */
-  path: V3[]
+  path?: V3[]
+  /** alternative to `path`: the fusion cut plan's seamPath (normalised to the fused cutout, y down) … */
+  seamPath?: readonly { x: number; y: number }[]
+  /** … laid onto a cutout plane of this world size [width, height], centred on the origin (default [2, 2]) */
+  frame?: [number, number]
   /** surface normal the stitches lie in (default +Z, i.e. facing the camera) */
   normal?: V3
   /** distance between stitches (default 0.12) */
@@ -153,8 +157,12 @@ const X = new Vector3()
 const Y = new Vector3()
 const UP = new Vector3(0, 1, 0)
 
+const NO_PATH: V3[] = []
+
 export function StitchSeam({
-  path,
+  path: localPath,
+  seamPath,
+  frame = [2, 2],
   normal = [0, 0, 1],
   spacing = 0.12,
   stitchLength = 0.17,
@@ -172,6 +180,10 @@ export function StitchSeam({
 }: StitchSeamProps) {
   const calm = useReducedMotion()
   const [nx, ny, nz] = normal
+  const [fw, fh] = frame
+  const seamKey = seamPath?.map((p) => `${p.x},${p.y}`).join(';')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- seamKey stands in for the seamPath array identity
+  const path = useMemo(() => localPath ?? (seamPath ? seamPathToLocal(seamPath, [fw, fh]) : NO_PATH), [localPath, seamKey, fw, fh])
   const pathKey = path.map((p) => p.join(',')).join(';')
 
   const uniforms = useMemo(

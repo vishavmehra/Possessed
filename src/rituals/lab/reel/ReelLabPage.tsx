@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, Film, Square } from 'lucide-react'
 import { HOOK_STYLES, type HookStyle, type ReelFormat } from '@shared/schemas'
 import { Chip } from '@/components/ui/Chip'
@@ -6,28 +6,13 @@ import { Meter } from '@/components/ui/Meter'
 import { Panel } from '@/components/ui/Panel'
 import { Stamp } from '@/components/ui/Stamp'
 import { StickerButton } from '@/components/ui/StickerButton'
-import { mixReelAudio, type ReelMix } from '@/engine/reel/audio'
-import {
-  checkExportSupport,
-  exportReel,
-  ReelExportError,
-  type ExportProgress,
-  type ExportResult,
-  type ExportSupport,
-} from '@/engine/reel/export'
 import { ensureReelFonts } from '@/engine/reel/fonts'
 import { buildReelPlan } from '@/engine/reel/plan'
 import { ReelPreview } from '@/engine/reel/ReelPreview'
+import { useReelExport } from '@/engine/reel/useReelExport'
 import { frameCount } from '@/engine/reel/timing'
 import { buildSampleSlots, type SampleSlots } from './sampleProducts'
 import { makeSampleScript, SAMPLE_FORMATS } from './sampleScripts'
-
-type MixState = { status: 'idle' | 'mixing' } | { status: 'ready'; mix: ReelMix } | { status: 'error'; message: string }
-type ExportState =
-  | { status: 'idle' }
-  | { status: 'running'; progress: ExportProgress | null }
-  | { status: 'done'; result: ExportResult; url: string }
-  | { status: 'error'; code: string; message: string }
 
 const STAGE_LABEL: Record<string, string> = {
   checking: 'Checking encoder',
@@ -46,10 +31,6 @@ export default function ReelLabPage() {
   const [hook, setHook] = useState<HookStyle>('question')
   const [preferReal, setPreferReal] = useState(true)
   const [slots, setSlots] = useState<SampleSlots | null>(null)
-  const [mixState, setMixState] = useState<MixState>({ status: 'idle' })
-  const [support, setSupport] = useState<ExportSupport | null>(null)
-  const [exp, setExp] = useState<ExportState>({ status: 'idle' })
-  const abortRef = useRef<AbortController | null>(null)
 
   const creatureCount = SAMPLE_FORMATS.find((f) => f.id === format)?.creatures ?? 1
 
@@ -71,10 +52,6 @@ export default function ReelLabPage() {
     }
   }, [creatureCount, preferReal])
 
-  useEffect(() => {
-    void checkExportSupport().then(setSupport)
-  }, [])
-
   const plan = useMemo(
     () =>
       slots
@@ -85,49 +62,14 @@ export default function ReelLabPage() {
     [slots, format, hook],
   )
 
-  // soundtrack for the preview + export (music, SFX; dialogue only if a voice engine supplied AudioBuffers)
-  useEffect(() => {
-    if (!plan) return
-    let alive = true
-    setMixState({ status: 'mixing' })
-    mixReelAudio(plan)
-      .then((mix) => alive && setMixState({ status: 'ready', mix }))
-      .catch((e) => alive && setMixState({ status: 'error', message: e instanceof Error ? e.message : String(e) }))
-    return () => {
-      alive = false
-    }
-  }, [plan])
-
-  // a finished export belongs to the plan it was made from
-  useEffect(() => {
-    setExp((prev) => {
-      if (prev.status === 'done') URL.revokeObjectURL(prev.url)
-      return { status: 'idle' }
-    })
-  }, [plan])
-  useEffect(() => () => abortRef.current?.abort(), [])
-
-  const startExport = async () => {
-    if (!plan) return
-    const ac = new AbortController()
-    abortRef.current = ac
-    setExp({ status: 'running', progress: null })
-    try {
-      const result = await exportReel(plan, {
-        signal: ac.signal,
-        audio: mixState.status === 'ready' ? mixState.mix.buffer : undefined,
-        onProgress: (progress) => setExp({ status: 'running', progress }),
-      })
-      setExp({ status: 'done', result, url: URL.createObjectURL(result.blob) })
-    } catch (e) {
-      if (e instanceof ReelExportError) setExp({ status: 'error', code: e.code, message: e.message })
-      else setExp({ status: 'error', code: 'encode_failed', message: e instanceof Error ? e.message : String(e) })
-    }
-  }
+  // capability probe, soundtrack mix and the export state machine (cancel / retry) live in one hook
+  const rx = useReelExport(plan)
+  const { support, mix, state: exp } = rx
 
   const tl = plan?.timeline
   const running = exp.status === 'running'
   const progress = exp.status === 'running' ? exp.progress : null
+  const mixBuffer = mix.status === 'ready' ? mix.buffer : null
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-8 md:px-8">
@@ -144,7 +86,7 @@ export default function ReelLabPage() {
         {/* ───────── stage ───────── */}
         <div className="lg:sticky lg:top-6 lg:self-start">
           {plan ? (
-            <ReelPreview plan={plan} audio={mixState.status === 'ready' ? mixState.mix.buffer : null} maxWidth={420} resolution={540} />
+            <ReelPreview plan={plan} audio={mixBuffer} maxWidth={420} resolution={540} />
           ) : (
             <div className="grid aspect-[9/16] max-w-[420px] place-items-center rounded-[20px] border-[3px] border-bone/40 bg-void text-ash" role="status">
               <p className="font-mono text-label uppercase">Waking the creatures…</p>
@@ -261,27 +203,27 @@ export default function ReelLabPage() {
             <Panel variant="plain" aria-label="Audio" annotation="Audio">
               <p className="mt-2 text-small text-bone">{plan.audio.note}</p>
               <p className="mt-2 font-mono text-label uppercase text-ash" role="status">
-                {mixState.status === 'mixing' && 'Mixing music bed and effects…'}
-                {mixState.status === 'ready' && `Soundtrack ready · ${sec(mixState.mix.buffer.duration * 1000)} · ${mixState.mix.sampleRate / 1000} kHz stereo · original procedural music`}
-                {mixState.status === 'error' && `Soundtrack unavailable: ${mixState.message}`}
+                {mix.status === 'mixing' && 'Mixing music bed and effects…'}
+                {mix.status === 'ready' && `Soundtrack ready · ${sec(mix.buffer.duration * 1000)} · ${mix.buffer.sampleRate / 1000} kHz stereo · music: ${mix.musicSource} (original, procedural)`}
+                {mix.status === 'error' && `Soundtrack unavailable: ${mix.message}`}
               </p>
             </Panel>
           )}
 
           <Panel variant="sticker" accent="violet" aria-label="Export" annotation="MP4 export">
-            <div className="mt-2 flex flex-wrap items-center gap-3">
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
               <StickerButton
                 icon={<Film aria-hidden size={18} strokeWidth={2} />}
-                onClick={startExport}
+                onClick={rx.start}
                 loading={running}
                 loadingLabel="Exporting…"
-                disabled={!plan || !support?.supported || mixState.status === 'mixing'}
-                disabledReason={!support ? 'Checking encoder support' : !support.supported ? support.note : !plan ? 'Waiting for creatures' : 'Soundtrack is still mixing'}
+                disabled={!rx.canStart && !running}
+                disabledReason={rx.blockedReason ?? undefined}
               >
-                Export reel
+                {exp.status === 'error' ? 'Retry export' : exp.status === 'done' ? 'Export again' : 'Export reel'}
               </StickerButton>
               {running && (
-                <StickerButton variant="secondary" icon={<Square aria-hidden size={16} strokeWidth={2} />} onClick={() => abortRef.current?.abort()}>
+                <StickerButton variant="secondary" icon={<Square aria-hidden size={16} strokeWidth={2} />} onClick={rx.cancel}>
                   Cancel
                 </StickerButton>
               )}

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { runSummonPipeline, type PipelineDeps, type SummonProgress } from './pipeline'
+import { describe, expect, it, vi } from 'vitest'
+import { acquireSegmenter, releaseSegmenter, runSummonPipeline, type PipelineDeps, type SummonProgress } from './pipeline'
 import { anchorInsideMask } from './anchor'
 import { createFloodFillSegmenter, createSegmenter, type Segmenter } from './segment'
 import { makeBottleScene } from './synthetic'
@@ -142,5 +142,24 @@ describe('runSummonPipeline (colour backend, node)', { timeout: 60_000 }, () => 
     // node has no browser WebGL/wasm environment for MediaPipe: auto must degrade, not throw
     expect(auto.segmenter.backend).toBe('floodfill')
     expect(auto.fallbackReason).toBeTruthy()
+  })
+})
+
+describe('shared segmenter lifecycle', () => {
+  it('release is deferred and cancelled by a re-acquire (StrictMode remount must not reload the model)', () => {
+    vi.useFakeTimers()
+    try {
+      const first = acquireSegmenter('floodfill')
+      releaseSegmenter()
+      expect(acquireSegmenter('floodfill')).toBe(first)
+      vi.advanceTimersByTime(10_000) // the cancelled timer never fires
+      expect(acquireSegmenter('floodfill')).toBe(first)
+      releaseSegmenter(0) // immediate: the next acquire builds a new one
+      const second = acquireSegmenter('floodfill')
+      expect(second).not.toBe(first)
+      releaseSegmenter(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

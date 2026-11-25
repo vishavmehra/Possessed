@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { memo, useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { StickerButton } from '@/components/ui/StickerButton'
@@ -49,7 +49,7 @@ const BODY = 'M0,-17 C9,-13 15,-4 15,5 C15,14 8,19 0,19 C-8,19 -15,14 -15,5 C-15
 const place = (s: Pick<PlanchetteState, 'x' | 'y' | 'tilt'>) =>
   `translate(${(s.x * W).toFixed(2)} ${(s.y * H).toFixed(2)}) rotate(${s.tilt.toFixed(2)}) scale(0.78)`
 
-function BoardKey({ k, active }: { k: string; active: boolean }) {
+const BoardKey = memo(function BoardKey({ k, active }: { k: string; active: boolean }) {
   const t = BOARD.get(k)!
   const special = t.kind === 'special'
   return (
@@ -68,7 +68,56 @@ function BoardKey({ k, active }: { k: string; active: boolean }) {
       {k}
     </text>
   )
-}
+})
+
+/** Memoised so a keystroke only re-renders the button when emptiness flips. */
+const SubmitButton = memo(function SubmitButton({ label, disabled }: { label: string; disabled: boolean }) {
+  return (
+    <StickerButton type="submit" icon={<Send strokeWidth={2} />} disabled={disabled} disabledReason="Write a brief first">
+      {label}
+    </StickerButton>
+  )
+})
+
+/** Static decoration. Memoised: a keystroke re-renders the form, not the 40 letters; only the lit key changes. */
+const Board = memo(function Board({ activeKey, gRef }: { activeKey: string | null; gRef: RefObject<SVGGElement | null> }) {
+  return (
+    <div aria-hidden className="pointer-events-none select-none rounded-card border-[3px] border-bone bg-crypt p-2 shadow-hard-lg">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="presentation" focusable="false">
+        <rect x={3} y={3} width={W - 6} height={H - 6} rx={6} fill="none" className="stroke-rune" strokeWidth={0.8} strokeDasharray="2 2.4" />
+        {/* crescent moon + a few stars */}
+        <circle cx={W / 2} cy={9} r={4.2} className="fill-bone" />
+        <circle cx={W / 2 + 1.9} cy={8.2} r={3.7} className="fill-crypt" />
+        {[
+          [64, 8],
+          [97, 11],
+          [72, 15],
+          [90, 6.5],
+        ].map(([x, y]) => (
+          <path key={`${x}-${y}`} d={`M${x - 1.2},${y} H${x + 1.2} M${x},${y - 1.2} V${y + 1.2}`} className="stroke-violet" strokeWidth={0.6} strokeLinecap="round" />
+        ))}
+        {['YES', 'NO'].map((k) => (
+          <BoardKey key={k} k={k} active={activeKey === k} />
+        ))}
+        {(ROW_ONE + ROW_TWO + DIGITS).split('').map((k) => (
+          <BoardKey key={k} k={k} active={activeKey === k} />
+        ))}
+        <BoardKey k="GOODBYE" active={activeKey === 'GOODBYE'} />
+
+        <g ref={gRef} transform={place({ x: REST.x, y: REST.y, tilt: 0 })}>
+          <path d={BODY} transform="translate(2.2 2.6)" className="fill-ink" />
+          <path d={BODY} className="fill-bone stroke-ink" strokeWidth={1.1} strokeLinejoin="round" />
+          <circle cx={-8.5} cy={12} r={1.1} className="fill-ink/55" />
+          <circle cx={8.5} cy={12} r={1.1} className="fill-ink/55" />
+          <circle cx={0} cy={-9.5} r={1} className="fill-ink/55" />
+          <circle r={5.8} className="fill-ecto/15 stroke-ink" strokeWidth={1.1} />
+          <path d="M-3.4,-2.4 A4.2 4.2 0 0 1 0.4,-4.2" fill="none" className="stroke-bone" strokeWidth={0.7} strokeLinecap="round" />
+          <circle r={0.7} className="fill-ink" />
+        </g>
+      </svg>
+    </div>
+  )
+})
 
 export function OuijaPrompt({
   value,
@@ -164,42 +213,7 @@ export function OuijaPrompt({
   return (
     <form onSubmit={submit} className={cn('@container', className)} data-ouija-motion={reduced ? 'jump' : 'glide'}>
       <div className="grid gap-5 @xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @xl:items-start">
-        {/* Decorative. The planchette never receives focus, pointer events or screen-reader attention. */}
-        <div aria-hidden className="pointer-events-none select-none rounded-card border-[3px] border-bone bg-crypt p-2 shadow-hard-lg">
-          <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="presentation" focusable="false">
-            <rect x={3} y={3} width={W - 6} height={H - 6} rx={6} fill="none" className="stroke-rune" strokeWidth={0.8} strokeDasharray="2 2.4" />
-            {/* crescent moon + a few stars */}
-            <circle cx={W / 2} cy={9} r={4.2} className="fill-bone" />
-            <circle cx={W / 2 + 1.9} cy={8.2} r={3.7} className="fill-crypt" />
-            {[
-              [64, 8],
-              [97, 11],
-              [72, 15],
-              [90, 6.5],
-            ].map(([x, y]) => (
-              <path key={`${x}-${y}`} d={`M${x - 1.2},${y} H${x + 1.2} M${x},${y - 1.2} V${y + 1.2}`} className="stroke-violet" strokeWidth={0.6} strokeLinecap="round" />
-            ))}
-            {['YES', 'NO'].map((k) => (
-              <BoardKey key={k} k={k} active={activeKey === k} />
-            ))}
-            {(ROW_ONE + ROW_TWO + DIGITS).split('').map((k) => (
-              <BoardKey key={k} k={k} active={activeKey === k} />
-            ))}
-            <BoardKey k="GOODBYE" active={activeKey === 'GOODBYE'} />
-
-            <g ref={gRef} transform={place({ x: REST.x, y: REST.y, tilt: 0 })}>
-              <path d={BODY} transform="translate(2.2 2.6)" className="fill-ink" />
-              <path d={BODY} className="fill-bone stroke-ink" strokeWidth={1.1} strokeLinejoin="round" />
-              <circle cx={-8.5} cy={12} r={1.1} className="fill-ink/55" />
-              <circle cx={8.5} cy={12} r={1.1} className="fill-ink/55" />
-              <circle cx={0} cy={-9.5} r={1} className="fill-ink/55" />
-              <circle r={5.8} className="fill-ecto/15 stroke-ink" strokeWidth={1.1} />
-              <path d="M-3.4,-2.4 A4.2 4.2 0 0 1 0.4,-4.2" fill="none" className="stroke-bone" strokeWidth={0.7} strokeLinecap="round" />
-              <circle r={0.7} className="fill-ink" />
-            </g>
-          </svg>
-        </div>
-
+        <Board activeKey={activeKey} gRef={gRef} />
         <div className="flex flex-col gap-3">
           <label htmlFor={id} className="font-mono text-label uppercase tracking-label text-ash">
             {label}
@@ -226,14 +240,7 @@ export function OuijaPrompt({
             </span>
           </div>
           <div>
-            <StickerButton
-              type="submit"
-              icon={<Send strokeWidth={2} />}
-              disabled={disabled || value.trim().length === 0}
-              disabledReason="Write a brief first"
-            >
-              {submitLabel}
-            </StickerButton>
+            <SubmitButton label={submitLabel} disabled={disabled || value.trim().length === 0} />
           </div>
         </div>
       </div>

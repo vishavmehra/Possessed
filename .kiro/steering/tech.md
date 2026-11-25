@@ -34,8 +34,8 @@ Prefer zero new dependencies; a few lines of code beat a package. Never edit `pa
 
 ## Aliases and commands
 
-`@/` = `src/`, `@shared/` = `shared/`. npm scripts that exist: `dev`, `build` (tsc + vite build), `preview`, `typecheck`, `test` (vitest run), `test:watch`, `lint`. Other scripts mentioned in docs (`golden:diff`, `test:pbt`, a bundle budget check) do NOT exist yet; do not call them as if they did.
+`@/` = `src/`, `@shared/` = `shared/`. npm scripts that exist: `dev`, `build` (tsc + vite build), `preview`, `typecheck`, `test` (vitest run), `test:watch`, `lint`. There are no npm scripts for `golden:diff`, `test:pbt` or the budget check (do not call them). The equivalent standalone scripts are run with node: `node scripts/golden-frames.mjs` (needs the shared dev server; `--update` rewrites baselines and is a human decision), `node scripts/bundle-budget.mjs` (reads an existing `dist/`, never builds), `node scripts/secret-scan.mjs`, `node scripts/shot.mjs <route> <out.png>`. The worker has `worker/README.md` and `wrangler.toml`; `wrangler` is not a project dependency (`npx wrangler`).
 
 ## Performance and compatibility
 
-Target ~60 FPS on mid-range devices. Lazy-load routes and heavy modules, dispose GPU resources, pause inactive scenes. No numeric bundle budget is defined yet; measure first, then record it in `docs/14` before enforcing anything. Provide fallbacks for missing WebGL/WebGPU, camera/mic denial, unsupported codecs, slow networks.
+Target ~60 FPS on mid-range devices. Lazy-load routes and heavy modules, dispose GPU resources, pause inactive scenes. The project docs define no numeric bundle budget: `scripts/budgets.json` holds PROPOSED values (engineering judgement, labelled as such); baseline after a real build, then record the decision in `docs/14`. Provide fallbacks for missing WebGL/WebGPU, camera/mic denial, unsupported codecs, slow networks.

@@ -162,3 +162,14 @@ export function stopStream(stream: MediaStream | null | undefined): void {
     }
   })
 }
+
+/**
+ * MindAR's InputLoader draws the camera with `drawImage(video, 0, 0, video.width, video.height)`. For a
+ * <video>, `.width/.height` are the HTML ATTRIBUTES (0 when unset), not videoWidth/videoHeight, so without
+ * this the tracker is fed blank frames: it runs at full speed, finds 0 feature points and never locks.
+ * (MindAR's own three.js wrapper does exactly this on loadedmetadata.) Call after metadata and on every resize.
+ */
+export function sizeVideoForTracker(v: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight' | 'setAttribute'>): void {
+  v.setAttribute('width', String(v.videoWidth))
+  v.setAttribute('height', String(v.videoHeight))
+}

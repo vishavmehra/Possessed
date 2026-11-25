@@ -15,20 +15,27 @@ shared/                  Zod contracts + logic shared by app AND worker (no DOM,
   guardrails/            deterministic brand-safety layer (checkText, sanitizeUserInput, requiresHumanApproval)
   offline/               deterministic offline fallbacks for identify/speak/fuse/script/ask (must be labelled as offline)
   whispers/              anonymisation (scrubPII), topics, insights, CSV
-  arena/tally.ts         Haunted Arena vote accounting (pure)
+  arena/                 Haunted Arena protocol, room state machine, RoomEngine, tally, throttle (pure; the Durable Object and the local host both wrap it)
+  matchmaker/            Collab Matchmaker pairing logic (see .kiro/specs/collab-matchmaker)
   cacheKey.ts            deterministic cache keys (canonicalJson + sha256)
 src/
   app/                   App.tsx, routes.tsx (lazy routes)
-  components/{ui,layout,creatures,effects,possession}   design-system primitives and shell
+  components/{ui,layout,creatures,effects,fx3d,interactions,possession}   design-system primitives, shell and 3D effect parts
+  cards/                 HoloCard, PersonalityCard, glyphs
   rituals/<name>/<Name>Page.tsx   one folder per ritual/screen, default-exported page; lab/<name> = sandbox routes
   engine/                renderer-agnostic, DOM-light, unit-testable logic
-    vision/              capture, quality, segment (MediaPipe + flood-fill), mask, anchor, process
+    vision/              capture, quality, segment (MediaPipe + flood-fill), mask, anchor, process, pipeline (runSummonPipeline)
     rig/                 mesh deformation + face geometry (Three.js side)
-    voice/               visemes, voices, webspeech, silent, midnight, handle, calibration
-    fusion/              cutPlan, geometry, seams, compose, analysis
-    reel/                plan, timing, poses, types (deterministic frame math)
-    ar/                  tracking, pose smoothing, mindar, placement
-    audio/               SFX/ambience engine (honours mute)
+    creature/            WebGL creature renderer, materials, frame renderer
+    voice/               visemes, voices, webspeech, kokoro, silent, midnight, handle, calibration, listen
+    fusion/              cutPlan, geometry, seams, compose, analysis, outline, runFusion, persist, table
+    reel/                plan, timing, renderer, captions, audio, export, useReelExport, ReelPreview (deterministic frame math)
+    ar/                  tracking, pose smoothing, mindar, placement, qr, fallback
+    arena/               localHost, links, deviceId, mood (Haunted Arena client side)
+    seance/              turn manager, intents, moderation, runner, controller (pure, injected deps)
+    interactions/        ghostLight, ouija, planchette, scream
+    particles/ shaders/  seam, bolt, trail; holoFoil, midnightGrade, glitchPulse
+    audio/               SFX/ambience/music engine (honours mute)
     possession/          meter + exorcise reducers
     contracts.ts         shared engine types
   services/              db.ts (Dexie), images.ts
@@ -36,10 +43,12 @@ src/
   workers/               Web Worker entry points (vision.worker.ts)
   data/demoCrypt.ts      seeded Demo Crypt (everything isDemo: true)
   styles/                tokens.css (Tailwind v4 @theme), index.css
-worker/                  Spirit Router (Cloudflare Worker) - NOT created yet at time of writing
-scripts/                 shot.mjs (screenshots), copy-mediapipe.mjs, blender/
+worker/                  Spirit Router (Cloudflare Worker): index, pipeline, tasks, providers/, prompts/, whispers, arena/ (Durable Object), wrangler.toml
+mcp/                     possessed-mcp: stdio MCP server over the deterministic engines (see mcp/README.md; registered in .kiro/settings/mcp.json)
+tests/golden/            approved golden-frame baselines (written only by a human via scripts/golden-frames.mjs --update)
+scripts/                 shot.mjs (screenshots), golden-frames.mjs, bundle-budget.mjs + budgets.json, secret-scan.mjs, copy-mediapipe.mjs, blender/
 docs/                    numbered project docs, _digest/, _handoff/, kirojournal.md
-.kiro/                   steering, specs, hooks, agents, settings, scripts
+.kiro/                   steering, specs, hooks, agents, settings (mcp.json), scripts (hook helpers). Hook, agent and MCP files were authored by Claude Code and are not Kiro evidence until run inside Kiro (docs/kirojournal.md)
 ```
 
 ## Conventions

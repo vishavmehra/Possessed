@@ -41,6 +41,8 @@ export interface Env {
   ANTHROPIC_MODEL_HAIKU?: string
   /** optional: sets generationConfig.thinkingConfig.thinkingLevel for Gemini 3.x (e.g. "low") */
   GEMINI_THINKING_LEVEL?: string
+  /** optional: output_config.effort sent to Anthropic, low (default) | medium | high. Higher = slower, more thinking. */
+  ANTHROPIC_EFFORT?: string
 
   /* routing overrides, e.g. SPIRIT_ROUTE_FUSE="anthropic:sonnet,gemini:flash" */
   SPIRIT_ROUTE_IDENTIFY?: string

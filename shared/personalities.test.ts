@@ -13,11 +13,14 @@ import {
   KOKORO_JS_VOICES,
   PERSONALITIES,
   PERSONALITY_LIST,
+  applyCursedAnimation,
   applyCursedAppearance,
   applyCursedVoice,
   applySliders,
   buildVoiceConfig,
+  cursedLockedReason,
   cursedUnlockProgress,
+  describeIdle,
   describeVoice,
   getCardView,
   isCursedUnlocked,
@@ -613,5 +616,82 @@ describe('HoloCard view', () => {
     expect(describeVoice(PERSONALITIES['hype-monster'])).toBe('Fast · Bright · Male')
     expect(describeVoice(PERSONALITIES['cosmic-oracle'])).toBe('Slow · Mid · Neutral')
     expect(getCardView('shy-ghost', 'en', true).voiceSummary).not.toBe(getCardView('shy-ghost', 'en', false).voiceSummary)
+  })
+})
+
+describe('Cursed animation (F12: appearance, eyes, voice, animation, colour, dialogue)', () => {
+  it('every card shifts its idle animation in range, distinctly, and Cursed motion differs from normal', () => {
+    const seen = new Set<string>()
+    for (const p of PERSONALITY_LIST) {
+      const k = p.cursed.animationShift
+      for (const m of [k.blinkIntervalMul, k.breathRateMul, k.idleSwayMul, k.squashResponseMul, k.gazeSpeedMul]) {
+        expect(m, p.id).toBeGreaterThanOrEqual(0.5)
+        expect(m, p.id).toBeLessThanOrEqual(2)
+      }
+      expect(k.jitterAdd).toBeGreaterThanOrEqual(0)
+      expect(k.jitterAdd).toBeLessThanOrEqual(0.5)
+      expect(k.glitchHz).toBeGreaterThan(0)
+      expect(k.glitchHz).toBeLessThanOrEqual(3)
+      seen.add(JSON.stringify(k))
+      expect(applyCursedAnimation(p)).not.toEqual(p.animation)
+    }
+    expect(seen.size).toBe(12)
+  })
+
+  it('property: applyCursedAnimation is deterministic, finite, ordered, within the rig ranges and uses the Cursed face', () => {
+    fc.assert(
+      fc.property(presetArb, presetArb, (p, other) => {
+        for (const base of [p.animation, other.animation]) {
+          const a = applyCursedAnimation(p, base)
+          expect(applyCursedAnimation(p, base)).toEqual(a)
+          expect(a.blinkIntervalMs[0]).toBeGreaterThanOrEqual(400)
+          expect(a.blinkIntervalMs[0]).toBeLessThan(a.blinkIntervalMs[1])
+          expect(a.blinkIntervalMs[1]).toBeLessThanOrEqual(30000)
+          expect(a.breathRateHz).toBeGreaterThanOrEqual(0.05)
+          expect(a.breathRateHz).toBeLessThanOrEqual(1.5)
+          expect(a.breathAmp).toBe(base.breathAmp)
+          for (const v of [a.idleSway, a.gazeSpeed]) expect(v >= 0 && v <= 1).toBe(true)
+          expect(a.squashResponse >= 0 && a.squashResponse <= 2).toBe(true)
+          expect(a.eyeStyle).toBe(p.cursed.eyeStyle)
+          expect(a.mouthStyle).toBe(p.cursed.mouthStyle)
+        }
+      }),
+    )
+  })
+
+  it('cursedLockedReason reads like the "3 / 10" progress and never over-counts', () => {
+    expect(cursedLockedReason(3)).toBe('Unlocks after 10 creatures (3 / 10)')
+    expect(cursedLockedReason(0)).toBe('Unlocks after 10 creatures (0 / 10)')
+    expect(cursedLockedReason(Number.NaN)).toBe('Unlocks after 10 creatures (0 / 10)')
+    expect(cursedLockedReason(40)).toBe('Unlocks after 10 creatures (10 / 10)')
+  })
+})
+
+describe('HoloCard view: HoloCard props, back-of-card text, a11y label', () => {
+  it('maps straight onto <HoloCard>: number, holoRarity, accent, foil, ariaLabel', () => {
+    PERSONALITY_LIST.forEach((p, i) => {
+      for (const cursed of [false, true]) {
+        const v = getCardView(p.id, 'en', cursed)
+        expect(v.number).toBe(i + 1)
+        expect(v.holoRarity).toBe(cursed ? 'cursed' : p.rarity)
+        expect(v.accent).toBe(v.palette[0])
+        expect(v.accent).toMatch(HEX)
+        expect(v.foil).toBe(cursed ? 'blood' : p.card.foil)
+        expect(v.ariaLabel).toContain(v.name)
+        expect(v.ariaLabel).toContain(v.tagline)
+        for (const s of v.stats) expect(v.ariaLabel).toContain(`${s.label} ${s.value}`)
+        expect(v.writingStyle).toBe(cursed ? p.cursed.dialogueStyle : p.writingStyle)
+        expect(v.idleSummary).toMatch(/^(Slow|Steady|Quick) breath · (Still|Gentle sway|Big sway) · (Stiff|Elastic|Springy)$/)
+        // Cursed face on a Cursed view; normal face otherwise
+        expect(v.eyeStyle).toBe(cursed ? p.cursed.eyeStyle : p.animation.eyeStyle)
+        expect(v.mouthStyle).toBe(cursed ? p.cursed.mouthStyle : p.animation.mouthStyle)
+      }
+    })
+  })
+
+  it('idle summary words follow the numbers', () => {
+    expect(describeIdle(PERSONALITIES['cosmic-oracle'])).toBe('Slow breath · Gentle sway · Stiff')
+    expect(describeIdle(PERSONALITIES['hype-monster'])).toBe('Quick breath · Big sway · Springy')
+    expect(describeIdle(PERSONALITIES['sleepy-grandpa'])).toBe('Slow breath · Still · Stiff')
   })
 })

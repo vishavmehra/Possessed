@@ -6,8 +6,8 @@
  * no network or AI provider is touched. Results say what they are: offline-spirit output is never presented as
  * live AI, and Whispers data is the seeded demo set, never real shopper analytics.
  *
- * Not registered because they cannot truthfully work headless today: render_creature, inspect_scene,
- * get_golden_frame (see mcp/README.md "Planned").
+ * Browser-backed tools (render_creature, inspect_scene, get_golden_frame compare) drive headless Chromium against the
+ * shared dev server under the shared .shot.lock; they never start a server and say so when none is running.
  */
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -23,9 +23,12 @@ import { guardFuse, guardScript } from '../../shared/offline/guarded.ts'
 import { checkText } from '../../shared/guardrails/index.ts'
 import { applySliders, buildVoiceConfig, getPersonality, PERSONALITY_LIST } from '../../shared/personalities.ts'
 import {
+  EMOTIONS,
+  EYE_STYLES,
   FuseResponse,
   HOOK_STYLES,
   LANGUAGES,
+  MOUTH_STYLES,
   PERSONALITY_IDS,
   REEL_FORMATS,
   ReelScript,
@@ -33,6 +36,7 @@ import {
 } from '../../shared/schemas.ts'
 import type { BrandProfile, Creature, FuseRequest, Language, PersonalityId, Product, ProductFact, ProductIdentity, ScriptRequest, Whisper } from '../../shared/schemas.ts'
 import { scrubForStorage, summarizeWhispers } from '../../shared/whispers/index.ts'
+import { VISEME_IDS } from '../../src/engine/contracts.ts'
 import { buildTimeline, estimateDurationMs, validateTimeline } from '../../src/engine/voice/visemes.ts'
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -156,8 +160,8 @@ export function createPossessedServer(): McpServer {
     {
       instructions:
         'Possessed engines, run locally and deterministically. Offline-spirit results are not live AI; whispers are seeded DEMO data. ' +
-        'inspect_scene and get_golden_frame(compare) drive a headless browser against the shared dev server (slow, serialised by .shot.lock). ' +
-        'NOT implemented: render_creature (no app route accepts a card + sliders yet).',
+        'render_creature, inspect_scene and get_golden_frame(compare) drive a headless browser against the shared dev server (slow, serialised by .shot.lock). ' +
+        'render_creature only renders Demo Crypt creatures (the Creature Lab deep link takes no custom card or sliders).',
     },
   )
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
@@ -427,6 +431,81 @@ export function createPossessedServer(): McpServer {
   /* ── browser-backed (need the shared dev server) ── */
 
   server.registerTool(
+    'render_creature',
+    {
+      title: 'Render a Demo Crypt creature (live rig screenshot)',
+      description:
+        `Opens the Creature Lab deep link (${DEV_BASE}/lab/creature?a=<slug>&emotion=...) in headless Chromium under the shared screenshot lock and returns a PNG of ONLY the live React Three Fiber stage ` +
+        'for that creature, plus the page\'s own fps / pose readout and console errors. Demo Crypt creatures only (id, name, product id or cutout slug); the lab link takes no custom card or sliders, ' +
+        'use creature_config for those. Reports `renderer: "static-fallback"` if WebGL was unavailable and the flat cutout was shown instead of the rig. Slow, and waits for any other agent\'s screenshot.',
+      inputSchema: {
+        creature: z.string().min(1).max(120).describe('Demo Crypt creature id ("demo_creature_zap-can"), name ("Zap"), product id or slug ("zap-can"); see list_creatures'),
+        emotion: z.enum(EMOTIONS).default('idle'),
+        viseme: z.enum(VISEME_IDS).optional().describe('hold one of the 9 mouth shapes instead of the idle mouth'),
+        mouthOpen: z.number().min(0).max(1).default(0.7).describe('only used together with `viseme`'),
+        eyeStyle: z.enum(EYE_STYLES).optional(),
+        mouthStyle: z.enum(MOUTH_STYLES).optional(),
+        sleeping: z.boolean().default(false),
+        midnight: z.boolean().default(false),
+        mobile: z.boolean().default(false).describe('390x844 @2x touch viewport instead of 1440x900'),
+        reducedMotion: z.boolean().default(false),
+        settleMs: z.number().int().min(0).max(10_000).default(1500).describe('extra time for the rig to settle before the screenshot'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    safe(async (a) => {
+      const { products, creatures, error } = await loadCrypt()
+      const slugOf = (p: Product) => (p.cutout.kind === 'url' ? /\/([^/]+)\.[a-z]+$/i.exec(p.cutout.url)?.[1] : undefined)
+      const rows = creatures.flatMap((c) => {
+        const p = products.find((x) => x.id === c.productId)
+        const slug = p && slugOf(p)
+        return p && slug ? [{ c, p, slug }] : []
+      })
+      const key = a.creature.trim().toLowerCase()
+      const hit = rows.find((r) => [r.c.id, r.c.name, r.p.id, r.p.name, r.slug].some((v) => v.toLowerCase() === key))
+      if (!hit) return fail(`no Demo Crypt creature matches "${a.creature}". ${error ?? `Known: ${rows.map((r) => `${r.c.id} ("${r.c.name}")`).join(', ') || 'none (Demo Crypt empty)'}`}`)
+      if (!(await devServerUp())) return fail(NO_DEV)
+      const other = rows.find((r) => r.c.id !== hit.c.id) // slot B is not captured, but the lab wants two
+      const q = new URLSearchParams({ a: hit.slug, ...(other ? { b: other.slug } : {}), emotion: a.emotion })
+      if (a.viseme) (q.set('viseme', a.viseme), q.set('open', String(a.mouthOpen)))
+      if (a.eyeStyle) q.set('eye', a.eyeStyle)
+      if (a.mouthStyle) q.set('mouth', a.mouthStyle)
+      if (a.sleeping) q.set('sleep', '1')
+      if (a.midnight) q.set('midnight', '1')
+      const rel = `scratch/shots/mcp/render_${hit.slug}_${a.emotion}${a.viseme ? `_${a.viseme}` : ''}${a.sleeping ? '_asleep' : ''}${a.midnight ? '_midnight' : ''}${a.mobile ? '_m' : ''}.png`
+      const file = join(REPO_ROOT, rel)
+      const { withShotLock, captureCreatureStage } = await import('./browser.ts')
+      const cap = await withShotLock(REPO_ROOT, () =>
+        captureCreatureStage({ url: `${DEV_BASE}/lab/creature?${q}`, stageId: hit.c.id, outFile: file, mobile: a.mobile, reducedMotion: a.reducedMotion, settleMs: a.settleMs }),
+      )
+      const errors = cap.logs.filter((l) => /^\[(error|pageerror)\]/.test(l))
+      return ok(
+        {
+          creature: { id: hit.c.id, name: hit.c.name, productName: hit.p.name, personality: hit.c.personalityCardId, isDemo: hit.c.isDemo },
+          applied: { emotion: a.emotion, viseme: a.viseme ?? null, mouthOpen: a.viseme ? a.mouthOpen : null, eyeStyle: a.eyeStyle ?? hit.c.appearance.eyeStyle, mouthStyle: a.mouthStyle ?? hit.c.appearance.mouthStyle, sleeping: a.sleeping, midnight: a.midnight },
+          source: 'live Creature Lab stage, slot A (/lab/creature), element screenshot',
+          viewport: a.mobile ? '390x844@2x touch' : '1440x900',
+          file: rel,
+          bytes: statSync(file).size,
+          stage: cap.box,
+          renderer: cap.renderer,
+          fps: cap.fps,
+          readout: cap.readout,
+          consoleErrors: errors.length,
+          browserLog: cap.logs,
+          note: [
+            cap.renderer === 'static-fallback' ? 'WebGL canvas did not mount: this is the flat fallback cutout, NOT the rig.' : undefined,
+            'fps is measured by the page in headless Chromium and is not a device benchmark.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        },
+        [png(file)],
+      )
+    }),
+  )
+
+  server.registerTool(
     'inspect_scene',
     {
       title: 'Screenshot + console errors of a route',
@@ -450,6 +529,7 @@ export function createPossessedServer(): McpServer {
       const file = join(REPO_ROOT, rel)
       if (r.code !== 0 || !existsSync(file)) return fail(`shot.mjs failed (exit ${r.code}): ${(r.stderr || r.stdout).slice(0, 600)}`)
       const browserLog = r.stdout.split('\n').filter((l) => /^\[(error|warning|pageerror|goto|click)\]/.test(l))
+      const viteBroken = browserLog.some((l) => /Failed to resolve import|\[plugin:vite|Internal server error|\[vite\] .*error/i.test(l))
       return ok(
         {
           route,
@@ -458,7 +538,11 @@ export function createPossessedServer(): McpServer {
           bytes: statSync(file).size,
           consoleErrors: browserLog.filter((l) => /^\[(error|pageerror|goto)\]/.test(l)).length,
           browserLog,
-          note: browserLog.length === 0 ? 'no console errors or warnings captured' : undefined,
+          note: viteBroken
+            ? 'The PNG shows a Vite build/import error overlay, NOT the route: some file in the app is broken or half-written. See browserLog.'
+            : browserLog.length === 0
+              ? 'no console errors or warnings captured'
+              : undefined,
         },
         [png(file)],
       )

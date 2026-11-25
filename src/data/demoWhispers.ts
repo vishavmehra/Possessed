@@ -63,12 +63,12 @@ const ROWS: Row[] = [
   [P.zap, 'en', 0, 9, 'Is it safe for kids? my son is 12', 'Not recommended for children.'],
 
   // ── Grandpa Mug (Grandpa Brewster) ──
-  [P.mug, 'en', 23, 7, 'Is this mug microwave safe?', 'Yes. Microwave safe, and dishwasher safe too.'],
+  [P.mug, 'en', 23, 7, 'Is the Grandpa Mug microwave safe?', 'Yes. Microwave safe, and dishwasher safe too.'],
   [P.mug, 'hinglish', 20, 15, 'Kya yeh mug dishwasher mein dhul sakta hai?'],
   [P.mug, 'en', 18, 9, 'How much does it hold? Is it 300 ml or 350 ml?', '350 ml, give or take a nap.'],
   [P.mug, 'en', 15, 16, 'What is it made of? Ceramic or steel?', 'Glazed stoneware.'],
   [P.mug, 'en', 12, 8, 'Does the handle get hot when the coffee is hot?'],
-  [P.mug, 'en', 9, 20, 'Will the handle stay cool with boiling tea?'],
+  [P.mug, 'en', 9, 20, 'Will the Grandpa Mug handle stay cool with boiling tea?'],
   [P.mug, 'en', 7, 11, 'Is the glaze lead free and food safe?', 'I cannot confirm that. Ask the brand.'],
   [P.mug, 'en', 5, 10, 'Is the print safe, will it fade or peel off?'],
   [P.mug, 'hi', 3, 10, 'यह मग कितने रंग में आता है?'],
@@ -101,9 +101,9 @@ const ROWS: Row[] = [
   [P.perfume, 'en', 0, 10, 'Is it an authentic Maison Spectre or a fake? how do I check the batch code'],
 
   // ── Dhamaka Deluxe 5L Pressure Cooker (Raj Seeti, speaks Hinglish) ──
-  [P.cooker, 'en', 22, 11, 'Does it work on induction stove?', "No, I'm not induction compatible."],
+  [P.cooker, 'en', 22, 11, 'Does the Dhamaka cooker work on induction stove?', "No, I'm not induction compatible."],
   [P.cooker, 'hinglish', 19, 17, 'Kitne litre ka hai? 5 litre mein kitne log ka khana banega', '5 litre ka hoon, parivaar ke liye kaafi.'],
-  [P.cooker, 'en', 17, 9, 'What is the warranty on the lid and gasket?', 'I cannot confirm the warranty terms.'],
+  [P.cooker, 'en', 17, 9, 'What is the warranty on the Dhamaka lid and gasket?', 'I cannot confirm the warranty terms.'],
   [P.cooker, 'hinglish', 14, 13, 'Warranty kitne saal ki hai?'],
   [P.cooker, 'en', 11, 10, 'How do I replace the gasket? Where can I buy spare parts'],
   [P.cooker, 'en', 8, 18, 'Is the safety valve tested? Is it safe?'],
@@ -127,14 +127,14 @@ const ROWS: Row[] = [
   [P.phone, 'en', 0, 14, 'Does it work with Indian SIM cards on 2G?'],
 
   // ── Moonwell Oracle Planter (Madame Moonroot) ──
-  [P.pot, 'en', 23, 8, 'Does it have a drainage hole?'],
+  [P.pot, 'en', 23, 8, 'Does the Moonwell planter have a drainage hole?'],
   [P.pot, 'en', 21, 13, 'What size plant can this pot take?', '6 inch terracotta, snake plant included.'],
   [P.pot, 'en', 18, 10, 'What is it made of, terracotta or plastic?'],
   [P.pot, 'hinglish', 15, 17, 'Kya ye pot dhoop mein rakh sakte hain? crack toh nahi hoga'],
   [P.pot, 'en', 12, 12, 'Is there a drainage hole at the bottom? my plant will rot'],
   [P.pot, 'en', 10, 9, 'How often should I water it?', 'Every 2 to 3 weeks, let the soil dry between waterings.'],
   [P.pot, 'en', 8, 15, 'Is the plant toxic to cats and dogs?'],
-  [P.pot, 'en', 5, 11, 'Is it safe for pets? my cat chews leaves', 'Keep me away from pets that chew plants.'],
+  [P.pot, 'en', 5, 11, 'Is the Moonwell Oracle planter safe for pets? my cat chews leaves', 'Keep me away from pets that chew plants.'],
   [P.pot, 'en', 4, 16, 'Is it suitable for a dark bedroom? how much light does it need', 'Bright indirect light; I tolerate low light.'],
   [P.pot, 'hi', 3, 14, 'इसका वजन कितना है?'],
   [P.pot, 'en', 1, 11, 'Do you ship it with proper packing? last time my pot arrived broken'],
@@ -157,10 +157,10 @@ const ROWS: Row[] = [
   [P.snack, 'en', 1, 10, 'How many calories in one packet?'],
 
   // ── Dimly Nightlight No. 7 (Wisp) ──
-  [P.lamp, 'en', 21, 12, 'Is the light dimmable?'],
+  [P.lamp, 'en', 21, 12, 'Is the Dimly nightlight dimmable?'],
   [P.lamp, 'en', 18, 9, 'How many watts is the bulb and which bulb type?', 'It comes with an E14 warm-white LED bulb.'],
   [P.lamp, 'hinglish', 16, 18, 'Kitni brightness hai? padhai ke kaam aayegi kya'],
-  [P.lamp, 'en', 12, 10, "Is it safe for kids' room? does it get hot?"],
+  [P.lamp, 'en', 12, 10, "Is the Dimly nightlight safe for kids' room? does it get hot?"],
   [P.lamp, 'en', 9, 15, 'Does it come with a plug adapter for the US?'],
   [P.lamp, 'hinglish', 6, 13, 'Kitne din mein delivery hogi?'],
   [P.lamp, 'en', 3, 20, 'Does it flicker? warm light or cool white'],

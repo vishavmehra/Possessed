@@ -2,6 +2,20 @@
 
 All checkboxes are intentionally unchecked. Fusion engine code and tests exist from the overnight Claude Code build; tasks cover verification, gaps, integration and the Stitch page. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first.
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 4 | Tests exist (`cutPlan`, `geometry`, `seams`, `analysis`, `outline`, `table`, `persist`, `runFusion`; `src/engine/particles/seam.test.ts`); extend, do not recreate |
+| 3 | Covered by `runFusion.test.ts` (deep-frozen parents, child shares nothing, failures leave parents intact); a separate `immutability.test.ts` is not needed |
+| 5, 6 | Engine side done (`offlineFuse`, `spirit.fuse`, `runFusion` fallback labelled via `spirit.mode`); display-side guardrail and the "offline" label are page work |
+| 7, 7.1, 8, 10 | Gap: `StitchPage.tsx` is a placeholder; `/lab/fusion`, `StitchSeam`, `Lightning` and `table.ts` exist as building blocks |
+| 9 | Stretch: see the separate `collab-matchmaker` spec (`shared/matchmaker/`) |
+| 11 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit of fusion engine vs requirements
   - Read `src/engine/fusion/*.ts`, `shared/offline/fuse.ts`, `src/rituals/stitch/StitchPage.tsx`; list gaps
   - _Requirements: 2, 3, 4_
@@ -13,7 +27,7 @@ All checkboxes are intentionally unchecked. Fusion engine code and tests exist f
     - _Requirements: 3.1_
 
 - [ ] 3. Parent immutability
-  - Add a test (e.g. `src/engine/fusion/immutability.test.ts`, create) that deep-freezes parent creature/product inputs, runs the fuse + compose data path, and asserts no mutation and that failures leave parents intact
+  - Confirm `src/engine/fusion/runFusion.test.ts` (exists) deep-freezes parent creature/product inputs, runs the fuse + compose data path, and asserts no mutation and that failures leave parents intact
   - _Requirements: 3.4_
 
 - [ ] 4. Seam animation invariants
@@ -26,7 +40,7 @@ All checkboxes are intentionally unchecked. Fusion engine code and tests exist f
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
 
 - [ ] 6. Spirit Router `/fuse` integration
-  - Call `/fuse` through the shared client once the spirit-router spec provides it; one bounded repair then `offlineFuse`; show a visible "offline" label on fallback
+  - Call `spirit.fuse` via `runFusion` (`src/services/spirit.ts`, exists); the router does the bounded repair and the client falls back to `offlineFuse`; show a visible "offline" label on fallback
   - Files: `src/rituals/stitch/StitchPage.tsx`, `shared/schemas.ts` (additive only)
   - _Requirements: 2.1, 2.2_
 

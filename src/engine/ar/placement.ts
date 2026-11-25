@@ -57,3 +57,21 @@ export function computePassthroughLayout(fovDeg: number, creatureAspect: number,
   const height = Math.min(viewH * 0.52, (viewW * 0.8) / aspect)
   return { position: [0, -viewH * 0.42, -distance] as [number, number, number], scale: height * aspect }
 }
+
+export interface FitOptions {
+  /** max creature width as a fraction of the target width (default 0.9) */
+  widthFactor?: number
+  /** max creature height as a fraction of the target HEIGHT (default 1.15: may stand a little taller than the label) */
+  heightFactor?: number
+}
+
+/**
+ * Scale (in target widths) at which a creature of `creatureAspect` (w/h) fits the label of `targetAspect` (w/h)
+ * without towering over it: a tall narrow bottle must not be scaled by width alone. Pure, clamped to the limits.
+ */
+export function fitScale(creatureAspect: number, targetAspect: number, o: FitOptions = {}): number {
+  const ca = creatureAspect > 0 ? creatureAspect : 1
+  const ta = targetAspect > 0 ? targetAspect : 1
+  const byHeight = ((o.heightFactor ?? 1.15) / ta) * ca // creature height = scale / ca target widths; target height = 1 / ta
+  return clamp(Math.min(o.widthFactor ?? 0.9, byHeight), PLACEMENT_LIMITS.scale.min, PLACEMENT_LIMITS.scale.max)
+}

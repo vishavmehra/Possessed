@@ -1,6 +1,25 @@
 # Implementation Plan - Haunted Arena
 
-All checkboxes are intentionally unchecked. Shared arena logic and the Durable Object code exist from the overnight Claude Code build; the pages, local host, mood mapping and deployment wiring do not (or were stubs). Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first. Stretch tier: do not start while a core ritual spec has open P0 tasks.
+All checkboxes are intentionally unchecked. Shared arena logic and the Durable Object code exist from the overnight Claude Code build; the local host, mood mapping, Worker wiring and both pages now exist as well (see the status table); the open work is the gaps and real-device verification. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree first.
+
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 4, 5 | `engine.test.ts` (includes a model-checked round suite), `tally`, `protocol`, `room` tests exist; extend |
+| 3 | Gap: no `throttle.test.ts`; `engine.test.ts` has a 5 Hz throttle suite |
+| 6, 6.1 | Done in code: binding, migration, routing; Durable Object and router tested with fakes in `worker/src/arena/arena.test.ts` |
+| 7 | `localHost.ts` exists; gap: `localHost.test.ts` (ARENA.md asks to clear timers after `dispose()`) |
+| 8 | Done: `mood.ts` + `mood.test.ts` |
+| 9 | Built (`ArenaPage`, `ArenaVotePage`, parts, hooks, `arena.test.ts`); verify visually and on a phone |
+| 10 | Roast copy is `reactionLine` and the creatures' own lines; confirm they pass `checkText` |
+| 11 | Open: no two-device or `wrangler dev` run recorded |
+| 12 | Not re-run by this audit |
+
+Stretch tier: do not start while a core ritual spec has open P0 tasks.
 
 - [ ] 1. Baseline audit
   - Read `shared/arena/*`, `worker/src/arena/*`, `src/rituals/arena/*`; map criteria to code; list what is missing (local host, mood, wiring, pages)
@@ -11,7 +30,7 @@ All checkboxes are intentionally unchecked. Shared arena logic and the Durable O
   - _Requirements: 3.1-3.4_
 
 - [ ] 3. Throttle and bucket
-  - Create `shared/arena/throttle.test.ts`: `planTally` never schedules more than `ARENA_TALLY_HZ` per second and always eventually flushes pending changes; `takeToken` never negative, refills at `BUCKET_REFILL_PER_SEC`, warns once per window
+  - Create `shared/arena/throttle.test.ts` (absent on 2026-11-25; `engine.test.ts` has a 5 Hz suite): `planTally` never schedules more than `ARENA_TALLY_HZ` per second and always eventually flushes pending changes; `takeToken` never negative, refills at `BUCKET_REFILL_PER_SEC`, warns once per window
   - _Requirements: 4.1, 3.5_
 
 - [ ] 4. Protocol and room codes
@@ -28,12 +47,12 @@ All checkboxes are intentionally unchecked. Shared arena logic and the Durable O
   - _Requirements: 1.1, 1.2_
 
 - [ ] 6.1 Worker tests with fakes
-  - Create `worker/src/arena/router.test.ts` and `ArenaRoom.test.ts` using the structural types in `cf.ts`: create (201), duplicate code (409), view (200/404), WS hello/vote/ack flow, alarm closes a round, bad host token rejected
+  - Extend `worker/src/arena/arena.test.ts` (exists; router, Durable Object routes, a full round over fake sockets, hibernation, alarms) using the structural types in `cf.ts`: create (201), duplicate code (409), view (200/404), WS hello/vote/ack flow, alarm closes a round, bad host token rejected
   - _Requirements: 1.1, 1.2, 2.2, 2.5_
 
 - [ ] 7. Local (in-browser) host
-  - Create `src/engine/arena/localHost.ts`: a BroadcastChannel transport around `RoomEngine`, same protocol, labelled "local mode"
-  - Test with a fake channel pair in `src/engine/arena/localHost.test.ts`
+  - `src/engine/arena/localHost.ts` exists: a BroadcastChannel transport around `RoomEngine`, same protocol, labelled "local mode"
+  - Create the missing test with a fake channel pair in `src/engine/arena/localHost.test.ts`
   - _Requirements: 1.4_
 
 - [ ] 8. Mood mapping

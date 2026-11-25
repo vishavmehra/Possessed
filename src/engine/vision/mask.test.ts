@@ -14,6 +14,7 @@ import {
   maskArea,
   maskBBox,
   openMask,
+  removalMask,
   resampleFloatToMask,
   resampleMask,
   validateMask,
@@ -190,5 +191,27 @@ describe('cutout + validation', () => {
     expect(out.data[5 * 120 + 5]).toBe(0)
     expect(out.data[50 * 120 + 50]).toBe(255)
     expect(iou(out, rect(120, 120, 20, 20, 70, 70))).toBeGreaterThan(0.97)
+  })
+})
+
+describe('removalMask (remove-tap semantics)', () => {
+  const sel = rect(20, 20, 4, 4, 12, 12)
+  const patch = () => rect(20, 20, 6, 6, 3, 3)
+
+  it('a remove tap on a separate object subtracts the model mask as-is', () => {
+    const table = rect(20, 20, 0, 14, 20, 6) // overlaps only the bottom rows of the selection
+    expect(removalMask(sel, table, patch)).toBe(table)
+  })
+
+  it('a remove tap that returns (almost) the whole selection scoops the local patch instead of erasing it', () => {
+    const whole = rect(20, 20, 3, 3, 14, 14)
+    const out = removalMask(sel, whole, patch)
+    expect(maskArea(out)).toBe(9)
+    expect(maskArea(sel)).toBe(144) // input untouched
+  })
+
+  it('an empty selection passes the model mask through', () => {
+    const m = rect(20, 20, 1, 1, 4, 4)
+    expect(removalMask(createMask(20, 20), m, patch)).toBe(m)
   })
 })

@@ -73,11 +73,14 @@ const throwIfAborted = (s?: AbortSignal) => {
 export type TargetSource = ImageRef | Blob | HTMLImageElement | HTMLCanvasElement
 
 async function sourceToDrawable(src: TargetSource): Promise<{ drawable: CanvasImageSource; width: number; height: number; close?: () => void }> {
-  if (typeof HTMLImageElement !== 'undefined' && src instanceof HTMLImageElement) {
-    if (!src.complete) await src.decode()
-    return { drawable: src, width: src.naturalWidth, height: src.naturalHeight }
+  if (!(src instanceof Blob) && !('kind' in src)) {
+    // an already decoded element (HTMLImageElement | HTMLCanvasElement); ImageRefs have `kind`
+    if (typeof HTMLImageElement !== 'undefined' && src instanceof HTMLImageElement) {
+      if (!src.complete) await src.decode()
+      return { drawable: src, width: src.naturalWidth, height: src.naturalHeight }
+    }
+    return { drawable: src, width: src.width, height: src.height }
   }
-  if (typeof HTMLCanvasElement !== 'undefined' && src instanceof HTMLCanvasElement) return { drawable: src, width: src.width, height: src.height }
   let blob: Blob
   if (src instanceof Blob) blob = src
   else if (src.kind === 'url') {

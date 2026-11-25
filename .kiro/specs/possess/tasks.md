@@ -2,6 +2,23 @@
 
 All checkboxes are intentionally unchecked. Much of the engine exists from the overnight Claude Code build; these tasks cover verification, missing tests, integration and the page. Tick a box only after a genuine Kiro task run and record it in `docs/kirojournal.md`. Verify file existence against the tree before starting.
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 3 | `mesh.test.ts`, `animator.test.ts`, `face.test.ts` exist; extend per the sub-tasks |
+| 4, 4.1 | `personalities.test.ts`, `personalityPrompts.test.ts`, `personalityBlend.test.ts` exist; confirm the matrix is complete |
+| 5 | `visemes.test.ts` exists |
+| 5.1 | Gap: no `handle.test.ts`; handle lifecycle is only covered indirectly (`engines.test.ts` playback suites, `sync.test.ts`) |
+| 5.2 | `audioAlign.test.ts` and `kokoroCacheKey` cases exist; confirm against the sub-task list |
+| 6 | `engines.test.ts` covers the fallback chain, Midnight and speech input |
+| 7 | Engine side done (`spirit.speak`, `offlineSpeak`, `checkText`); page wiring is a gap |
+| 8, 8.1, 9, 10 | Gap: `PossessPage.tsx` is a placeholder; cards, `CreatureStage`, `/lab/creature` and `/lab/voice` exist as building blocks; cursed data exists in the presets, unlock UI does not |
+| 11 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit
   - Map each acceptance criterion to `shared/personalities.ts`, `shared/personalityPrompts.ts`, `src/engine/rig/*`, `src/engine/voice/*`; list gaps; do not rewrite working code
   - _Requirements: 1-6_
@@ -29,7 +46,7 @@ All checkboxes are intentionally unchecked. Much of the engine exists from the o
   - _Requirements: 4.2_
 
 - [ ] 5.1 Voice handle lifecycle
-  - Add tests (e.g. `src/engine/voice/handle.test.ts`, create) for `BaseVoiceHandle`: stop/pause/finish close the mouth; no sampling from an old timeline after replacement; `SyncQuality` reported
+  - Add tests (e.g. `src/engine/voice/handle.test.ts`, create; absent on 2026-11-25) for `BaseVoiceHandle`: stop/pause/finish close the mouth; no sampling from an old timeline after replacement; `SyncQuality` reported
   - _Requirements: 4.3, 4.4_
 
 - [ ] 5.2 Audio alignment and cache key
@@ -42,7 +59,7 @@ All checkboxes are intentionally unchecked. Much of the engine exists from the o
   - _Requirements: 4.1, 4.5, 4.6, 4.7_
 
 - [ ] 7. Conversation wiring
-  - Build the chat flow: prompt -> `/speak` (after the spirit-router spec) -> `SpeakResponse` parse -> `checkText` -> voice; labelled `offlineSpeak` fallback; stop-speaking control; `bumpPossession('chat')`
+  - Build the chat flow: prompt -> `spirit.speak` (`src/services/spirit.ts`, exists) -> `SpeakResponse` parse -> `checkText` -> voice; labelled `offlineSpeak` fallback; stop-speaking control; `bumpPossession('chat')`
   - Files: `src/rituals/possess/PossessPage.tsx`, `shared/guardrails/index.ts`, `shared/offline/speak.ts`, `src/state/possession.ts`
   - Tests: extend `shared/offline/offline.test.ts` (offline output always parses as `SpeakResponse` and passes `checkText`)
   - _Requirements: 5.1, 5.2, 5.3, 5.5, 5.6_

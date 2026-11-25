@@ -231,6 +231,13 @@
   .sb[data-variant='danger'] .sb__slab {
     background: repeating-linear-gradient(-45deg, var(--color-blood) 0 5px, var(--color-ink) 5px 10px);
   }
+  /* Midnight: ecto and blood both go red, so danger flips to a dark face in blood ink (hazard slab kept) and never
+     reads as the primary action. */
+  :root[data-theme='midnight'] .sb[data-variant='danger'] {
+    --sb-face: var(--color-void);
+    --sb-text: var(--color-blood);
+    --sb-edge: var(--color-blood);
+  }
 
   .sb[data-variant='special'] {
     --sb-face: var(--color-violet);

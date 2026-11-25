@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { PLACEMENT_LIMITS, computePassthroughLayout, computePlacement, resolvePlacement } from './placement'
+import { PLACEMENT_LIMITS, computePassthroughLayout, computePlacement, fitScale, resolvePlacement } from './placement'
 import { DEFAULT_PLACEMENT } from './types'
 
 describe('resolvePlacement', () => {
@@ -53,5 +53,27 @@ describe('computePassthroughLayout (screen overlay, explicitly NOT anchored)', (
     const viewW = viewH * (390 / 844)
     expect(l.scale).toBeLessThanOrEqual(viewW * 0.8 + 1e-9) // never wider than 80% of the view
     expect(l.scale / 0.5).toBeLessThanOrEqual(viewH * 0.52 + 1e-9)
+  })
+})
+
+describe('fitScale', () => {
+  it('a wide creature is limited by width, a tall narrow one by height', () => {
+    expect(fitScale(2, 0.75)).toBeCloseTo(0.9, 9) // wide: width cap
+    expect(fitScale(0.44, 0.75)).toBeCloseTo((1.15 / 0.75) * 0.44, 9) // tall bottle on a 3:4 label ~ 0.67
+  })
+  it('property: the fitted creature never exceeds the width or height budget (unless clamped to the minimum)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0.2, max: 4, noNaN: true }), fc.double({ min: 0.3, max: 3, noNaN: true }), (ca, ta) => {
+        const s = fitScale(ca, ta)
+        expect(s).toBeGreaterThanOrEqual(PLACEMENT_LIMITS.scale.min)
+        expect(s).toBeLessThanOrEqual(0.9 + 1e-9)
+        const heightInTargetHeights = (s / ca) * ta // creature height / target height
+        if (s > PLACEMENT_LIMITS.scale.min + 1e-9) expect(heightInTargetHeights).toBeLessThanOrEqual(1.15 + 1e-9)
+      }),
+    )
+  })
+  it('bad aspects fall back to 1 instead of NaN', () => {
+    expect(Number.isFinite(fitScale(0, 0))).toBe(true)
+    expect(Number.isFinite(fitScale(NaN, -1))).toBe(true)
   })
 })

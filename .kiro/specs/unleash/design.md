@@ -29,7 +29,8 @@ flowchart LR
 | Plan | `src/engine/reel/plan.ts` (`buildReelPlan`, `speakerSlot`) |
 | Frame renderer | `src/engine/reel/renderer.ts`, `draw.ts`, `backdrops.ts`, `overlays.ts`, `transitions.ts`, `captions.ts`, `poses.ts`, `stubCreature.ts` |
 | Audio | `src/engine/reel/audioPlan.ts`, `audio.ts` |
-| Export | `src/engine/reel/export.ts` (`checkExportSupport`, `exportReel`, `ExportErrorCode`) |
+| Export | `src/engine/reel/export.ts` (`checkExportSupport`, `exportReel`, `ExportErrorCode`), `useReelExport.ts` (capability probe, soundtrack mix, export state machine) |
+| Creature slots | `src/engine/reel/slots.ts` (`createReelSlots`, real WebGL creature renderer per slot) |
 | Preview | `src/engine/reel/ReelPreview.tsx` |
 | Offline script | `shared/offline/script.ts` |
 | Page | `src/rituals/unleash/UnleashPage.tsx`; sandbox `src/rituals/lab/reel/ReelLabPage.tsx` |

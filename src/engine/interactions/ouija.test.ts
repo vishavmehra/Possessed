@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import {
   BOARD,
+  BOARD_VIEWBOX,
   DIGITS,
   MAX_TARGETS_PER_EDIT,
   REST,
@@ -58,6 +59,13 @@ describe('board layout', () => {
   it('REST sits between the two letter rows', () => {
     expect(REST.y).toBeGreaterThan(BOARD.get('G')!.y)
     expect(REST.y).toBeLessThan(BOARD.get('T')!.y)
+  })
+
+  it('the resting lens does not sit on any key (nearest key is clear of the 4.5 unit lens)', () => {
+    for (const t of BOARD.values()) {
+      const d = Math.hypot((t.x - REST.x) * BOARD_VIEWBOX.width, (t.y - REST.y) * BOARD_VIEWBOX.height)
+      expect(d).toBeGreaterThan(8)
+    }
   })
 })
 

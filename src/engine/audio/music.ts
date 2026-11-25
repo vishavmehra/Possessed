@@ -5,7 +5,8 @@
  *   LIVE (preview):         const h = music.play('hype', { seed: 7 }); h.stop(800)      // endless, never repeats exactly
  *
  * Both paths use the same instruments and the same plan, so what you preview is what the reel exports
- * (same seed + mood = same notes; the offline render is sample-reproducible, the live one is the same score).
+ * (same seed + mood = same notes; two offline renders of the same arguments agree to float noise, about -140 dB, measured
+ * in Chromium; the convolution reverb is not bit-exact. The live one plays the same score).
  */
 import { MIN_GAIN, applyBreakpoints, clamp, dbToGain, gainToDb, mulberry32, randRange, type Breakpoint, type Rand } from './dsp'
 import type { AudioEngine } from './engine'
@@ -166,6 +167,9 @@ export function peakDb(channels: readonly Float32Array[]): number {
 // OFFLINE render (reel export)
 // ---------------------------------------------------------------------------------------------
 
+/** default seconds of notes created per OfflineAudioContext suspend (see RenderMusicOptions.chunkSec) */
+export const RENDER_CHUNK_SEC = 4
+
 export interface RenderMusicOptions {
   /** same seed + mood = same score. Default 1. */
   seed?: number
@@ -178,12 +182,27 @@ export interface RenderMusicOptions {
   fadeInSec?: number
   /** default: min(1.5 s, 20% of the duration) */
   fadeOutSec?: number
+  /**
+   * Notes are created just in time, this many seconds at a time (the context is suspended at each boundary), because a
+   * context holding thousands of not-yet-started voices renders much slower than real time. 0 = create every note up front.
+   * Output is identical either way. Default 4.
+   */
+  chunkSec?: number
   /** injection point for tests */
   createOfflineContext?: (channels: number, length: number, sampleRate: number) => OfflineAudioContext
 }
 
-/** Builds the bed graph on `ctx` and returns the node the music is summed into (connect it onward). Shared by offline + tests. */
-export function buildBed(ctx: BaseAudioContext, plan: MusicPlan, opts: { duck?: DuckRange[]; fadeInSec: number; fadeOutSec: number; rand: Rand; destination?: AudioNode }): { output: GainNode; endAt: number } {
+/**
+ * Builds the bed graph on `ctx` and returns the node the music is summed into (connect it onward). Shared by offline + tests.
+ * By default every note is scheduled up front. With `eager: false` nothing is scheduled until `scheduleUntil(sec)` is
+ * called (in plan order, so the seeded random choices are identical): renderMusicBed uses that to create notes just in
+ * time, because an OfflineAudioContext that holds thousands of not-yet-started voices renders far slower than real time.
+ */
+export function buildBed(
+  ctx: BaseAudioContext,
+  plan: MusicPlan,
+  opts: { duck?: DuckRange[]; fadeInSec: number; fadeOutSec: number; rand: Rand; destination?: AudioNode; eager?: boolean },
+): { output: GainNode; endAt: number; scheduleUntil(sec: number): void } {
   const fade = ctx.createGain()
   applyBreakpoints(fade.gain, fadeBreakpoints(plan.durationSec, opts.fadeInSec, opts.fadeOutSec))
   fade.connect(opts.destination ?? ctx.destination)
@@ -206,13 +225,28 @@ export function buildBed(ctx: BaseAudioContext, plan: MusicPlan, opts: { duck?: 
   pumped.connect(dry)
 
   const rig = new Rig({ ctx, out: dry, reverb: reverb.input, t0: 0, intensity: 1, pitch: 1, rand: opts.rand })
-  scheduleEvents(rig, plan.events, { dry, pumped })
-  return { output: fade, endAt: rig.endAt }
+  const outs = { dry, pumped }
+  let cursor = 0
+  const scheduleUntil = (sec: number) => {
+    const { events } = plan
+    while (cursor < events.length && events[cursor].t < sec) {
+      const ev = events[cursor++]
+      INSTRUMENTS[ev.inst](rig, ev, outs)
+    }
+  }
+  if (opts.eager !== false) scheduleUntil(Infinity)
+  return {
+    output: fade,
+    get endAt() {
+      return rig.endAt
+    },
+    scheduleUntil,
+  }
 }
 
 /**
- * Renders a music bed of exactly `durationSec` (0.5..300 s) to a stereo AudioBuffer. Deterministic for a given
- * (mood, seed, duration, sampleRate). Mix it into the reel's audio track (it is already faded in/out and, if
+ * Renders a music bed of exactly `durationSec` (0.5..300 s) to a stereo AudioBuffer. Reproducible for a given
+ * (mood, seed, duration, sampleRate) to within float noise (about -140 dB). Mix it into the reel's audio track (it is already faded in/out and, if
  * `duck` was given, ducked under the dialogue ranges).
  */
 export async function renderMusicBed(mood: MusicMood, durationSec: number, opts: RenderMusicOptions = {}): Promise<AudioBuffer> {
@@ -221,13 +255,31 @@ export async function renderMusicBed(mood: MusicMood, durationSec: number, opts:
   const seed = opts.seed ?? 1
   const plan = planMusic(mood, seed, duration)
   const make = opts.createOfflineContext ?? ((ch, len, sr) => new OfflineAudioContext(ch, len, sr))
-  const ctx = make(2, Math.ceil(duration * sampleRate), sampleRate)
-  buildBed(ctx, plan, {
+  const frames = Math.ceil(duration * sampleRate)
+  const ctx = make(2, frames, sampleRate)
+  // suspend points sit on 128-frame render quanta so currentTime equals the boundary exactly when we resume
+  const stepFrames = Math.max(1, Math.round(((opts.chunkSec ?? RENDER_CHUNK_SEC) * sampleRate) / 128)) * 128
+  const lazy = (opts.chunkSec ?? RENDER_CHUNK_SEC) > 0 && frames > stepFrames * 1.5 && typeof ctx.suspend === 'function'
+  const bed = buildBed(ctx, plan, {
     duck: opts.duck,
     fadeInSec: opts.fadeInSec ?? 0.25,
     fadeOutSec: opts.fadeOutSec ?? Math.min(1.5, duration * 0.2),
     rand: mulberry32((Math.floor(seed) ^ 0x9e3779b9) >>> 0),
+    eager: !lazy,
   })
+  if (lazy) {
+    bed.scheduleUntil(stepFrames / sampleRate)
+    for (let f = stepFrames; f < frames; f += stepFrames) {
+      ctx
+        .suspend(f / sampleRate)
+        .then(() => {
+          bed.scheduleUntil((f + stepFrames) / sampleRate)
+          return ctx.resume()
+        })
+        // a refused suspend (exotic browser) must not leave a silent hole: create every remaining note now
+        .catch(() => bed.scheduleUntil(Infinity))
+    }
+  }
   const buffer = await ctx.startRendering()
   const target = opts.normalizeDb === undefined ? -12 : opts.normalizeDb
   if (target !== null) {

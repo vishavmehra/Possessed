@@ -107,18 +107,18 @@ describe('toCsv / parseCsv', () => {
 
 describe('Whispers exports', () => {
   const ws = [
-    { id: 'a', productId: 'demo_ketchup', question: 'Is this vegan? =cmd|"x"', createdAt: '2026-11-01T10:00:00Z', language: 'en', isDemo: true },
-    { id: 'b', productId: 'demo_ketchup', question: 'kya yeh vegan hai', createdAt: '2026-11-02T10:00:00Z', language: 'hinglish', isDemo: true },
-    { id: 'c', productId: 'demo_ketchup', question: 'call me on 98765 43210, is it vegan', createdAt: '2026-11-03T10:00:00Z', language: 'en', isDemo: true },
-    { id: 'd', productId: 'demo_mug', question: 'what is the price', createdAt: '2026-11-03T11:00:00Z', language: 'en', isDemo: true },
+    { id: 'a', productId: 'demo_sauce-boss', question: 'Is this vegan? =cmd|"x"', createdAt: '2026-11-01T10:00:00Z', language: 'en', isDemo: true },
+    { id: 'b', productId: 'demo_sauce-boss', question: 'kya yeh vegan hai', createdAt: '2026-11-02T10:00:00Z', language: 'hinglish', isDemo: true },
+    { id: 'c', productId: 'demo_sauce-boss', question: 'call me on 98765 43210, is it vegan', createdAt: '2026-11-03T10:00:00Z', language: 'en', isDemo: true },
+    { id: 'd', productId: 'demo_grandpa-mug', question: 'what is the price', createdAt: '2026-11-03T11:00:00Z', language: 'en', isDemo: true },
   ]
 
   it('insightsToCsv: header + one row per product x topic, demo rows labelled, PII absent', () => {
-    const insights = summarizeWhispers(ws, { demo_ketchup: [], demo_mug: [] })
+    const insights = summarizeWhispers(ws, { 'demo_sauce-boss': [], 'demo_grandpa-mug': [] })
     const rows = parseCsv(insightsToCsv(insights))
     expect(rows[0]).toEqual([...INSIGHTS_CSV_HEADER])
     expect(rows.length).toBe(1 + insights.productTopics.length)
-    const vegan = rows.find((r) => r[0] === 'demo_ketchup' && r[2] === 'vegan')
+    const vegan = rows.find((r) => r[0] === 'demo_sauce-boss' && r[2] === 'vegan')
     expect(vegan).toBeTruthy()
     expect(vegan?.[3]).toBe('3')
     expect(vegan?.[6]).toBe('missing')

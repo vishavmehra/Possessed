@@ -170,7 +170,7 @@ describe.each(ROUTES)('POST /%s', (route) => {
   })
 })
 
-describe('provider timeout', () => {
+describe.each(ROUTES)('POST /%s provider timeout', (route) => {
   it('aborts a hanging provider after AI_REQUEST_TIMEOUT_MS and answers offline', async () => {
     // a provider that never answers; only the pipeline's AbortController can end the request
     const hanging = (_url: string, init: RequestInit) =>
@@ -179,9 +179,10 @@ describe('provider timeout', () => {
       })
     const h = harness({ env: { ...geminiEnv, AI_REQUEST_TIMEOUT_MS: '1000' }, deps: { fetchImpl: hanging } })
     const t0 = Date.now()
-    const res = await h.post('/ask', REQ.ask)
+    const res = await h.post(`/${route}`, REQ[route])
     expect(res.headers.get('x-spirit-mode')).toBe('offline')
     expect(res.headers.get('x-spirit-fallback')).toBe('timeout')
+    expect(spiritEnvelope(RESPONSE_SCHEMA[route]).safeParse(await res.json()).success).toBe(true)
     expect(Date.now() - t0).toBeLessThan(5000)
   }, 15_000)
 })

@@ -7,14 +7,18 @@
  *  2. Colour region growing in Lab (floodfill.ts) — pure fallback used when MediaPipe cannot load or run.
  *
  * Prompts are normalised (0..1) taps. The magic-touch model takes one keypoint per call, so refinement is composed
- * at the mask level: union of 'add' masks minus union of 'remove' masks. A optional box restricts the result.
+ * at the mask level: union of 'add' masks minus 'remove' masks. A 'remove' tap on a separate object (table, neighbour,
+ * shadow) subtracts what the model finds there; a remove tap on the product itself would erase it, so removalMask()
+ * falls back to the local colour patch. An optional box restricts the result.
  *
  * Future (not implemented): SlimSAM via transformers.js as a stronger second neural fallback; the v2 split-mode
  * MediaPipe model (interactive_segmentation.task, 30 MB) would allow multi-stroke prompts with one encoder pass.
  */
+import type * as MediaPipeVision from '@mediapipe/tasks-vision'
+import type { InteractiveSegmenterLegacy } from '@mediapipe/tasks-vision'
 import type { BinaryMask, Box, PixelImage, Prompt, SegmentBackend } from './types'
 import { VisionError, createMask } from './types'
-import { resampleFloatToMask, restrictToBox, subtractMask, unionMasks } from './mask'
+import { removalMask, resampleFloatToMask, restrictToBox, subtractMask, unionMasks } from './mask'
 import { segmentByColor } from './floodfill'
 
 export interface RawSegmentation {
@@ -77,8 +81,8 @@ export function createFloodFillSegmenter(): Segmenter {
 
 /* ───────────────────────── MediaPipe ───────────────────────── */
 
-type MpModule = typeof import('@mediapipe/tasks-vision')
-type LegacySegmenter = import('@mediapipe/tasks-vision').InteractiveSegmenterLegacy
+type MpModule = typeof MediaPipeVision
+type LegacySegmenter = InteractiveSegmenterLegacy
 
 export interface MediaPipeOptions {
   modelUrl?: string
@@ -120,13 +124,30 @@ export async function createMediaPipeSegmenter(opts: MediaPipeOptions = {}): Pro
     })
   }
 
+  // The first inference compiles GPU shaders and allocates buffers (seconds). Pay it here, while the user is still
+  // framing the shot, so the first real tap is as fast as the rest. A GPU that fails the warm-up drops to the CPU path.
+  const warm = (s: LegacySegmenter): void => {
+    s.segment(new ImageData(96, 96), { keypoint: { x: 0.5, y: 0.5 } }).close()
+  }
+
   try {
     if (opts.preferGpu === false) throw new Error('gpu disabled')
     inner = await build('GPU')
+    warm(inner)
     backend = 'mediapipe-gpu'
   } catch {
     try {
+      try {
+        inner?.close() // a GPU segmenter that built but failed its warm-up
+      } catch {
+        /* already closed */
+      }
       inner = await build('CPU')
+      try {
+        warm(inner)
+      } catch {
+        /* a degenerate blank frame is not worth failing the load for */
+      }
       backend = 'mediapipe-cpu'
     } catch (e) {
       throw new VisionError('segmenter-unavailable', `Could not start the segmentation model: ${(e as Error).message}`)
@@ -192,7 +213,11 @@ export async function createMediaPipeSegmenter(opts: MediaPipeOptions = {}): Pro
       const ps = effectivePrompts(prompts, so.box)
       let mask = createMask(image.width, image.height)
       for (const p of ps) if (p.kind === 'add') mask = unionMasks(mask, await runOne(image, p))
-      for (const p of ps) if (p.kind === 'remove') mask = subtractMask(mask, await runOne(image, p))
+      for (const p of ps) {
+        if (p.kind !== 'remove') continue
+        const patch = () => segmentByColor(image, [{ ...p, kind: 'add' }], { mode: 'seed' }).mask
+        mask = subtractMask(mask, removalMask(mask, await runOne(image, p), patch))
+      }
       if (so.box) mask = restrictToBox(mask, boxToPixels(so.box, image.width, image.height))
       return { mask, backend, ms: nowMs() - t0 }
     },

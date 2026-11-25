@@ -5,6 +5,7 @@
 import { SPIRIT_TASK_BUDGET_MS } from '../../shared/schemas'
 import type { SpiritTask } from '../../shared/schemas'
 import type { Env } from './env'
+import type { Effort } from './providers/anthropic'
 
 export type ProviderId = 'gemini' | 'anthropic'
 export type Tier = 'flash' | 'lite' | 'sonnet' | 'haiku'
@@ -118,6 +119,7 @@ export interface Config {
   configured: { gemini: boolean; anthropic: boolean }
   models: Record<Tier, { gemini?: string; anthropic?: string }>
   geminiThinkingLevel?: string
+  anthropicEffort: Effort
   routes: Record<SpiritTask, RouteStep[]>
   budgets: Record<SpiritTask, { attempt: number; total: number }>
   cacheEnabled: boolean
@@ -166,6 +168,7 @@ export function loadConfig(env: Env): Config {
       haiku: { anthropic: env.ANTHROPIC_MODEL_HAIKU?.trim() || DEFAULT_MODELS.anthropicHaiku },
     },
     geminiThinkingLevel: env.GEMINI_THINKING_LEVEL?.trim() || undefined,
+    anthropicEffort: (['low', 'medium', 'high'] as const).find((e) => e === env.ANTHROPIC_EFFORT?.trim().toLowerCase()) ?? 'low',
     routes,
     budgets,
     cacheEnabled: (env.AI_CACHE_ENABLED ?? 'true').toLowerCase() !== 'false',

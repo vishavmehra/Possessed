@@ -3,11 +3,11 @@
   "hooks": [
     {
       "name": "bundle-budget-report",
-      "description": "DISABLED until the owner has measured a real bundle. After a spec task finishes, report the initial-JS gzip size and top contributors from an existing dist/ and fail only if .kiro/bundle-budget.json sets a numeric limit that is exceeded. No budget exists in the project docs (docs/19 section 6.3 forbids inventing one) and initialJsGzipBytes is null. The script does not build: run `npm run build` first or the report will be stale or empty. Script tested 2026-11-18 against a synthetic dist only; never run against a real build; the hook itself has NOT been executed by Kiro. To enable: build, run `node .kiro/scripts/bundle-budget.mjs`, record the decision in docs/14, set initialJsGzipBytes, then set enabled to true.",
+      "description": "DISABLED by default. After a spec task finishes (PostTaskExec; the 0.x name postTaskExecution maps to it per kiro.dev), run `node scripts/bundle-budget.mjs`, which reads an existing dist/ and checks scripts/budgets.json. It never builds: run `npm run build` first or it exits 2 (dist unreadable), which would show up as a hook error. The budgets in scripts/budgets.json are PROPOSED engineering judgement (the project docs define none, docs/19 section 6.3); record the decision in docs/14 after the first real build. Exit 0 within budget, 1 over budget (table plus top contributors), 2 dist or budgets unreadable. The previous duplicate under .kiro/scripts was removed. To enable: build, run the script once by hand, then set enabled to true. Not executed by Kiro.",
       "trigger": "PostTaskExec",
       "action": {
         "type": "command",
-        "command": "node .kiro/scripts/bundle-budget.mjs"
+        "command": "node scripts/bundle-budget.mjs"
       },
       "timeout": 60,
       "enabled": false

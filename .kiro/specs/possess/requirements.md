@@ -4,7 +4,7 @@
 
 Possess turns a summoned product into an expressive creature: a deformable rig, an animated face with nine viseme mouth shapes, one of twelve personalities with slider customisation, a voice, lip-sync, and conversation. Authority: `CLAUDE.md` 3.2 and 7.4, `docs/06_FEATURE_SPECIFICATIONS.md` section 5 (F08-F16), `docs/07_AI_AND_VOICE_ARCHITECTURE.md`, `docs/04_3D_AND_MOTION_BIBLE.md`.
 
-**Implementation baseline (honest status, 2026-11-18):** present in the tree from the overnight Claude Code build: `shared/personalities.ts`, `shared/personalityPrompts.ts`, `src/engine/rig/{mesh,face,animator,motion,math}.ts`, `src/engine/voice/*` (visemes, voices, webspeech, silent, midnight, handle, calibration, kokoro worker client, audioAlign, hdVoice), `shared/offline/speak.ts`. `src/rituals/possess/PossessPage.tsx` may still be a placeholder. Nothing here has been executed through a Kiro spec run. Voice truth (do not overstate): Kokoro sync is audio-aligned per sentence, not phoneme-aligned; Hindi cannot be spoken by kokoro-js 1.2.1 (falls back to Web Speech `hi-IN` or captions).
+**Implementation baseline (honest status, re-audited 2026-11-25 against the tree by Claude Code):** built and unit-tested: `shared/personalities.ts` (12 presets, `buildVoiceConfig`, `applySliders`, `defaultPersonalityForCategory`), `shared/personalityPrompts.ts`, `shared/personalityBlend.ts`, `shared/offline/speak.ts`, `src/engine/rig/{mesh,face,animator,motion,math}.ts`, `src/engine/creature/*` (WebGL creature renderer, `CreatureView`, materials, frame renderer), `src/components/creatures/CreatureStage.tsx`, `src/cards/{HoloCard,PersonalityCard,glyphs}.tsx` (no tests), `src/engine/voice/*` (visemes, voices, webspeech, silent, midnight, handle, calibration, listen, kokoro + worker client, audioAlign, hdVoice), `src/state/possession.ts` and `src/components/possession/*`, the typed client `spirit.speak`, and sandbox routes `/lab/creature` and `/lab/voice`. Screen-facing APIs are in `docs/_handoff/{PERSONA,CREATURE,VOICE}.md`. Tests present: rig (`animator`, `face`, `mesh`), voice (`audioAlign`, `engines`, `sync`, `visemes`), `shared/personalities`, `personalityPrompts`, `personalityBlend`, `shared/offline`. `src/rituals/possess/PossessPage.tsx` is still a 6-line placeholder. Nothing has been executed through a Kiro spec run. Voice truth (do not overstate): Kokoro sync is audio-aligned per sentence, not phoneme-aligned; Hindi cannot be spoken by kokoro-js 1.2.1 (falls back to Web Speech `hi-IN` or captions).
 
 ## Requirements
 
@@ -76,7 +76,7 @@ Possess turns a summoned product into an expressive creature: a deformable rig, 
 7. WHERE the muted setting is on (`useSession(s => s.muted)`) THE SYSTEM SHALL not output audio and SHALL still show captions.
 8. THE SYSTEM SHALL cache generated audio by a deterministic key that includes text, voice id and speed.
 
-**Verification:** `src/engine/voice/visemes.test.ts` (extend for timeline invariants), `audioAlign` tests (create), cache key test; manual listening check recorded honestly.
+**Verification:** `src/engine/voice/visemes.test.ts` (extend for timeline invariants), `audioAlign.test.ts` and `kokoroCacheKey` cases in `engines.test.ts` (both exist), `sync.test.ts` (timeline vs audio end per engine); manual listening check recorded honestly.
 
 ### Requirement 5: Grounded conversation
 

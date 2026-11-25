@@ -1,6 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { cn } from '@/lib/utils'
+import { useSfx } from '@/engine/audio'
 import { mergeRefs, useMagnetic } from './hooks'
 import { RitualSpinner } from './RitualLoader'
 
@@ -40,6 +41,8 @@ export interface StickerButtonProps extends StickerCommon, Omit<ComponentProps<'
    * reason is exposed to assistive tech — use it for CTAs that unlock later ("Choose two creatures first").
    */
   disabledReason?: string
+  /** Soft `uiPress` click on activation (respects mute). Turn off when the action plays its own sound (lever, summon). Default true. */
+  sound?: boolean
 }
 
 function Inner({ icon, trailingIcon, children, loading }: { icon?: ReactNode; trailingIcon?: ReactNode; children?: ReactNode; loading?: boolean }) {
@@ -66,6 +69,7 @@ export function StickerButton({
   loadingLabel,
   disabled,
   disabledReason,
+  sound = true,
   className,
   children,
   onClick,
@@ -74,6 +78,7 @@ export function StickerButton({
   ...rest
 }: StickerButtonProps) {
   const reasonId = useId()
+  const play = useSfx()
   const soft = Boolean(disabled && disabledReason)
   const blocked = Boolean(disabled) || loading
   const mag = useMagnetic<HTMLButtonElement>(magnetic && !blocked)
@@ -99,6 +104,7 @@ export function StickerButton({
           e.preventDefault()
           return
         }
+        if (sound) play('uiPress')
         onClick?.(e)
       }}
     >

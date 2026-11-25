@@ -2,6 +2,21 @@
 
 All checkboxes are intentionally unchecked. Engine code already exists from the overnight Claude Code build; these tasks cover verification, missing tests, integration and the page. Tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`. Verify file existence against the tree before starting (the repo changes quickly).
 
+## Code status (Claude Code audit, 2026-11-25)
+
+Status column = what a Claude Code audit of the tree found on 2026-11-25. It is NOT Kiro evidence and no box below is ticked: tick a box only after a genuine Kiro task run, and record it in `docs/kirojournal.md`.
+
+| Task | Status in the tree |
+|---|---|
+| 1 | Audit redone by Claude Code; Kiro still to run it as a spec task |
+| 2, 3 | Tests exist (`quality`, `capture`, `anchor`, `mask`, `polygon`, `floodfill`, `colors`, `pipeline`, `prompts`); extend, do not recreate |
+| 4 | Gap: no `segment.test.ts`; the fallback path is only exercised inside `pipeline.test.ts` |
+| 5 | Engine side done (`toIdentifyRequest`, `spirit.identify`, `offlineIdentify`, anchor clamping); page wiring is a gap (placeholder page) |
+| 5.1 | Gap: no `src/services/db.test.ts` |
+| 6, 6.1, 8 | Gap: `SummonPage.tsx` is a placeholder; `/lab/vision` is the only visual surface |
+| 7 | Building blocks exist (`scream.ts`, `ScreamButton`, `useScreamTrigger`); not wired into Summon |
+| 9 | Not re-run by this audit |
+
 - [ ] 1. Baseline audit of the vision engine against requirements
   - Read `src/engine/vision/*.ts`, `src/workers/vision.worker.ts`, `shared/offline/identify.ts` and map each acceptance criterion to existing code or a gap
   - Record gaps as follow-up tasks; do not rewrite working code
@@ -15,7 +30,7 @@ All checkboxes are intentionally unchecked. Engine code already exists from the 
     - _Requirements: 1.2, 1.3_
 
 - [ ] 3. Review and extend mask, polygon and anchor property tests
-  - Present at time of writing: `anchor.test.ts`, `mask.test.ts`, `polygon.test.ts`, `floodfill.test.ts`, `colors.test.ts`, `pipeline.test.ts` (and a `_debug.test.ts` scratch file that its owner should remove or rename)
+  - Present: `anchor.test.ts`, `mask.test.ts`, `polygon.test.ts`, `floodfill.test.ts`, `colors.test.ts`, `pipeline.test.ts`, `prompts.test.ts`
   - [ ] 3.1 `anchor.test.ts`: fast-check that random non-empty masks give an anchor inside [0,1] and inside the foreground; `anchorInsideMask` agrees
     - _Requirements: 5.1, 5.4_
   - [ ] 3.2 `mask.test.ts` and `polygon.test.ts`: dimensions preserved, empty mask rejected by `hasForeground`, polygon closed and finite
@@ -25,14 +40,14 @@ All checkboxes are intentionally unchecked. Engine code already exists from the 
 
 - [ ] 4. Segmentation fallback behaviour
   - Test that `createSegmenter('auto')` falls back to flood-fill when MediaPipe creation rejects (inject a failing loader) and reports the `SegmentBackend`
-  - Files: `src/engine/vision/segment.ts`, `src/engine/vision/segment.test.ts` (create if still absent)
+  - Files: `src/engine/vision/segment.ts`, `src/engine/vision/segment.test.ts` (create; absent on 2026-11-25)
   - _Requirements: 2.1, 2.5_
 
 - [ ] 5. Identity pipeline integration
-  - Wire SummonPage to send a <= 512px crop to `/identify` (after the `spirit-router` spec provides the route), validate with `ProductIdentity`, fall back to `offlineIdentify` with a visible "offline" label
+  - Wire SummonPage to send a <= 512px crop through `spirit.identify` (`src/services/spirit.ts`, exists; build the request with `toIdentifyRequest`), validate with `ProductIdentity`, fall back to `offlineIdentify` with a visible "offline" label
   - Clamp model-supplied face anchors via `anchorInsideMask`
   - Files: `src/rituals/summon/SummonPage.tsx`, `shared/schemas.ts` (read-only unless additive), `shared/offline/identify.ts`
-  - Tests: `shared/offline/identify.test.ts` (create) - output always parses as `ProductIdentity`
+  - Tests: extend `shared/offline/offline.test.ts` (it already has three `offlineIdentify` cases) - output always parses as `ProductIdentity`
   - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 5.4_
 
 - [ ] 5.1 Persist product and handle write failure

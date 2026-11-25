@@ -5,7 +5,7 @@ import { Panel } from '@/components/ui/Panel'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { VISEME_IDS, type VisemeId, type VisemeTimeline } from '@/engine/contracts'
-import { createSpeech, planText, stopAllSpeech, voiceFor, type SyncQuality, type VoiceHandle, type VoiceState } from '@/engine/voice'
+import { createSpeech, getLanguageSupport, planText, stopAllSpeech, useHdVoice, voiceFor, type LanguageSupport, type SyncQuality, type VoiceHandle, type VoiceState } from '@/engine/voice'
 import { useSession } from '@/state/session'
 import { PERSONALITY_LIST } from '@shared/personalities'
 import { LANGUAGES, type Language, type PersonalityId } from '@shared/schemas'
@@ -20,7 +20,7 @@ const DEFAULT_TEXT: Record<Language, string> = {
   hinglish: 'Namaste, insaan. Main tumhari ketchup ki bottle hoon, aur main kabse tumhara intezaar kar rahi thi. Kuch bhi pucho!',
   hi: 'नमस्ते, इंसान। मैं तुम्हारी केचप की बोतल हूँ, और मैं कब से तुम्हारा इंतज़ार कर रही थी।',
 }
-const LANGUAGE_LABEL: Record<Language, string> = { en: 'English', hi: 'Hindi (Devanagari)', hinglish: 'Hinglish (romanised)' }
+const LANGUAGE_LABEL: Record<Language, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
 const VISEME_COLOR: Record<VisemeId, string> = {
   rest: 'var(--color-tomb)',
@@ -96,6 +96,18 @@ export default function VoiceLabPage() {
   const [frame, setFrame] = useState<{ viseme: VisemeId; mouthOpen: number; wordIndex: number; elapsed: number }>({ viseme: 'rest', mouthOpen: 0, wordIndex: -1, elapsed: -1 })
   const textRef = useRef<HTMLTextAreaElement>(null)
   const runId = useRef(0)
+  const hdOptedIn = useHdVoice((s) => s.optedIn)
+  const [support, setSupport] = useState<LanguageSupport | null>(null)
+
+  // can this device speak the chosen language? (answered before Play, so unavailability is never a surprise)
+  useEffect(() => {
+    let live = true
+    setSupport(null)
+    void getLanguageSupport(language).then((r) => live && setSupport(r))
+    return () => {
+      live = false
+    }
+  }, [language, hdOptedIn])
 
   // reset sliders when the personality/language changes (the preset is the starting point)
   useEffect(() => {
@@ -127,9 +139,10 @@ export default function VoiceLabPage() {
   useEffect(() => () => stopAllSpeech(), [])
 
   const stop = useCallback(() => {
-    runId.current++
+    runId.current++ // also cancels a createSpeech() that is still preparing
     handle?.stop()
     stopAllSpeech()
+    setState(handle ? 'stopped' : 'idle') // onStateChange is muted for this run now, so reflect the stop here
   }, [handle])
 
   const play = async () => {
@@ -176,9 +189,10 @@ export default function VoiceLabPage() {
         description="Text-derived visemes, timed against the engine's real clock. Judge the sync by eye: the mouth must stop when the audio stops."
       />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        {/* ── controls ── */}
-        <div className="flex flex-col gap-5">
+      <div className="mt-8 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        {/* ── controls ── (phones: say-panel, then the mouth readout, then HD voice + mic; desktop: two columns) */}
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          <div className="order-1 lg:order-none">
           <Panel variant="sticker" padding="md" aria-labelledby="say-title">
             <h2 id="say-title" className="sr-only">
               What to say
@@ -206,7 +220,7 @@ export default function VoiceLabPage() {
                   Engine
                 </label>
                 <select id="voice-engine" value={engine} onChange={(e) => setEngine(e.target.value as EngineChoice)} className={`${FIELD} mt-1.5`}>
-                  <option value="auto">Auto (best available)</option>
+                  <option value="auto">Auto (best)</option>
                   <option value="webspeech">Browser voice</option>
                   <option value="kokoro">HD voice (Kokoro)</option>
                   <option value="silent">Silent (captions only)</option>
@@ -266,12 +280,18 @@ export default function VoiceLabPage() {
                 Midnight voice {midnight ? 'on' : 'off'}
               </StickerButton>
             </div>
-            {language !== 'en' && (
-              <p className="mt-3 text-sm text-ash">
-                {language === 'hi' ? 'Hindi' : 'Hinglish'} uses the browser voice ({language === 'hi' ? 'a hi-IN voice' : 'an en-IN voice'} must be installed). HD voice is English-only; if no matching
-                voice exists the lab says so and falls back to silent captions.
-              </p>
-            )}
+            <p className="mt-3 text-sm text-ash" role="status" data-testid="language-support">
+              {support === null ? (
+                'Checking which voices this device has…'
+              ) : support.audible ? (
+                <>
+                  <span className="text-ecto">Can speak {LANGUAGE_LABEL[language]}</span> with {support.voiceLabel}.{support.reason ? ` ${support.reason}` : ''}
+                </>
+              ) : (
+                <span className="text-candy">{support.reason}</span>
+              )}
+              {language !== 'en' && ' HD voice (Kokoro) is English-only.'}
+            </p>
             {busy && (
               <p className="mt-3 font-mono text-xs text-candy" role="status">
                 Generating speech…
@@ -283,18 +303,26 @@ export default function VoiceLabPage() {
               </p>
             )}
           </Panel>
+          </div>
 
-          <HdVoicePanel />
-          <MicPanel
-            language={language}
-            onUseText={(t) => setText(t)}
-            onTypeInstead={() => textRef.current?.focus()}
-          />
+          <div className="order-3 flex flex-col gap-5 lg:order-none">
+            <HdVoicePanel />
+            <MicPanel
+              language={language}
+              onUseText={(t) => setText(t)}
+              onTypeInstead={() => textRef.current?.focus()}
+            />
+          </div>
         </div>
 
         {/* ── readout ── */}
-        <div className="flex flex-col gap-5">
+        <div className="order-2 flex flex-col gap-5 lg:order-none">
           <Panel variant="plain" padding="md" aria-label="Lip-sync readout">
+            {handle?.engineId === 'silent' && !muted && engine !== 'silent' && (
+              <p className="mb-4 rounded-panel border-2 border-candy px-3 py-2 text-sm text-candy" role="status" data-testid="no-voice">
+                No audible voice for this request{handle.note ? `: ${handle.note}` : ''}. Showing captions with an estimated mouth only.
+              </p>
+            )}
             <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
               <div className="mx-auto">
                 <MouthSvg viseme={frame.viseme} mouthOpen={frame.mouthOpen} size={260} />
@@ -356,9 +384,11 @@ export default function VoiceLabPage() {
             {!handle && <p className="mt-3 text-sm text-ash">Press Play (or choose “Silent”) to build a timeline for the text above.</p>}
             <p className={`${LABEL} mt-5`}>Captions</p>
             <p className="mt-2 leading-relaxed text-bone/80" aria-live="off">
-              {words.map((w) => (
-                <span key={w.index} className={w.index === frame.wordIndex ? 'rounded-sm bg-ecto px-0.5 text-void' : undefined}>
-                  {w.text}{' '}
+              {words.map((w, i) => (
+                <span key={w.index}>
+                  {text.slice(i === 0 ? 0 : (words[i - 1] as { end: number }).end, w.start)}
+                  <span className={w.index === frame.wordIndex ? 'rounded-sm bg-ecto px-0.5 text-void' : undefined}>{text.slice(w.start, w.end)}</span>
+                  {i === words.length - 1 ? text.slice(w.end) : null}
                 </span>
               ))}
             </p>

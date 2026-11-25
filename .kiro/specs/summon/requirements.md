@@ -4,7 +4,7 @@
 
 Summon turns a physical product photo into a clean, usable digital asset: capture or upload, interactive segmentation, a transparent cutout with polygon, a validated product identity, and a face anchor that Possess and Stitch consume. Authority: `CLAUDE.md` 3.1, `docs/06_FEATURE_SPECIFICATIONS.md` section 4 (F01-F07), `docs/05_TECHNICAL_ARCHITECTURE.md`, `docs/16_SECURITY_PRIVACY_AND_DATA.md`.
 
-**Implementation baseline (honest status, 2026-11-18):** the engine modules in `src/engine/vision/` and `src/workers/vision.worker.ts` were authored by Claude Code during the overnight build. `src/rituals/summon/SummonPage.tsx` may still be a placeholder; check before assuming. No requirement below has been executed through a Kiro spec run. `shared/offline/identify.ts` provides a labelled offline identity; the `/identify` Spirit Router route is specified in the `spirit-router` spec.
+**Implementation baseline (honest status, re-audited 2026-11-25 against the tree by Claude Code):** the Summon engine is built and unit-tested in `src/engine/vision/` (`capture`, `quality`, `useCamera`, `imageMeta`, `segment` with MediaPipe Interactive Segmenter plus the `floodfill` colour fallback, `mask`, `polygon`, `anchor`, `color`/`colors`, `process`, `pipeline` with `runSummonPipeline`, `prompts` tap model, `identify` request builder, `workerClient`, `index`), `src/workers/vision.worker.ts`, the sandbox route `/lab/vision`, `shared/offline/identify.ts` and the typed Spirit client `spirit.identify` in `src/services/spirit.ts`; the screen-facing API is written up in `docs/_handoff/VISION.md`. Tests present: `anchor`, `capture`, `colors`, `floodfill`, `mask`, `pipeline`, `polygon`, `prompts`, `quality` (`src/engine/vision/*.test.ts`). `src/rituals/summon/SummonPage.tsx` is still a 6-line placeholder (a separate screen-building workflow owns it). Still absent: `segment.test.ts` and `src/services/db.test.ts`. Nothing here has been executed through a Kiro spec run. Whether MediaPipe loads and segments on a real phone camera has not been verified by Kiro.
 
 Priority: P0 core demo, P1 important, P2 enhancement, P3 future.
 
@@ -24,7 +24,7 @@ Priority: P0 core demo, P1 important, P2 enhancement, P3 future.
 4. IF an uploaded file is corrupt, unsupported, or oversized THEN THE SYSTEM SHALL reject it with a recoverable message and keep the user in Summon.
 5. WHILE the capture preview is live THE SYSTEM SHALL score frame quality (sharpness, exposure, contrast) with `assessFrame` and surface a human hint (`QUALITY_HINTS`) when the frame is blurry, too dark, too bright or low contrast.
 
-**Verification:** unit tests for `quality.ts`, `capture.ts` (camera state machine, `fitWithin`), and image validation (to create).
+**Verification:** unit tests exist for `quality.ts` and `capture.ts` (camera state machine, `classifyCameraError`, `fitWithin`, `validateImageFile`); extend only missing cases.
 
 ### Requirement 2: Interactive segmentation
 
@@ -102,7 +102,7 @@ Priority: P0 core demo, P1 important, P2 enhancement, P3 future.
 2. WHEN segmentation has succeeded THE SYSTEM SHALL play the smoke lift-off transition into Possess; IF decorative effects fail THEN THE SYSTEM SHALL still deliver the asset.
 3. WHILE `useReducedMotion()` is true THE SYSTEM SHALL replace particles and smoke with a fade and keep activation feedback.
 4. THE SYSTEM SHALL provide initial, loading, processing, success, error, empty, disabled and permission-denied states, with desktop and mobile layouts, keyboard operability and accessible names.
-5. WHEN the user triggers Summon by Scream (stretch, P1) THE SYSTEM SHALL require explicit microphone permission and keep an ordinary button available.
+5. WHEN the user triggers Summon by Scream (stretch, P1) THE SYSTEM SHALL require explicit microphone permission and keep an ordinary button available (building blocks exist: `src/engine/interactions/scream.ts`, `src/components/interactions/ScreamButton.tsx`, `useScreamTrigger.ts`).
 
 **Verification:** browser inspection (`node scripts/shot.mjs summon scratch/shots/summon.png [--mobile] [--reduced-motion]`), accessibility review.
 

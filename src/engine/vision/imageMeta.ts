@@ -114,8 +114,8 @@ function readPng(b: Uint8Array): ImageMeta | null {
 function readWebp(b: Uint8Array): ImageMeta | null {
   if (b.length < 30) return null
   const tag = String.fromCharCode(b[12], b[13], b[14], b[15])
-  let width = 0
-  let height = 0
+  let width: number
+  let height: number
   if (tag === 'VP8 ') {
     width = u16le(b, 26) & 0x3fff
     height = u16le(b, 28) & 0x3fff

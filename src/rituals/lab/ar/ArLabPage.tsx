@@ -5,7 +5,7 @@
  *
  * Query switches (for headless / repeatable QA): ?autocompile=1 loads the demo photo and compiles it,
  * ?autostart=1 starts the decided mode once ready, ?force=ar|camera-overlay|product-page overrides the decision,
- * ?scale= &ox= &oy= &lift= &tilt= preset the creature placement.
+ * ?scale= &ox= &oy= &lift= &tilt= preset the creature placement, ?living=1 uses the animated Sauce Boss rig instead of the flat cutout.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -15,6 +15,7 @@ import {
   PLACEMENT_LIMITS,
   decideArMode,
   detectCapabilities,
+  livingCreatureFactory,
   resolvePlacement,
   useArSession,
   type ArCapabilities,
@@ -28,6 +29,7 @@ import { Chip } from '@/components/ui/Chip'
 import { Panel } from '@/components/ui/Panel'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { cn } from '@/lib/utils'
+import { useCrypt } from '@/state/crypt'
 import { Mono, Section, Slider } from './labUi'
 import { QrPanel } from './QrPanel'
 import { TargetPanel } from './TargetPanel'
@@ -85,6 +87,19 @@ export default function ArLabPage() {
     return resolvePlacement(p)
   })
   const [showProduct, setShowProduct] = useState(false)
+  const [living, setLiving] = useState(() => params.get('living') === '1')
+  // the animated creature needs a Product (face anchor) + Creature: the Demo Crypt's Sauce Boss (labelled demo)
+  const crypt = useCrypt()
+  useEffect(() => {
+    void useCrypt.getState().load()
+  }, [])
+  const demoRig = useMemo(() => {
+    for (const c of crypt.creatures) {
+      const p = crypt.products[c.productId]
+      if (c.isDemo && p?.cutout.kind === 'url' && p.cutout.url.endsWith('/sauce-boss.png')) return { creature: c, product: p }
+    }
+    return null
+  }, [crypt.creatures, crypt.products])
   const [log, setLog] = useState<string[]>([])
   const autoRan = useRef(false)
 
@@ -125,7 +140,9 @@ export default function ArLabPage() {
   useEffect(() => {
     if (autoRan.current || !(wantCompile || wantStart)) return
     autoRan.current = true
-    void target.loadDemo().then((s) => s && wantCompile && target.compile(s))
+    void target.loadDemo().then((s) => {
+      if (s && wantCompile) void target.compile(s)
+    })
   }, [wantCompile, wantStart, target])
 
   const cutout: ImageRef | undefined = target.source ? { kind: 'url', url: target.source.url } : undefined
@@ -142,10 +159,11 @@ export default function ArLabPage() {
     }
     setShowProduct(false)
     pushLog(`mode ${decision.mode} (${decision.reason})`)
+    const creature = living && demoRig ? livingCreatureFactory(demoRig) : undefined
     await ar.start(
       decision.mode === 'ar'
-        ? { mode: 'track', target: target.ref!, cutout, placement, onEvent }
-        : { mode: 'passthrough', cutout, placement, onEvent },
+        ? { mode: 'track', target: target.ref!, cutout, creature, fit: creature !== undefined, placement, onEvent }
+        : { mode: 'passthrough', cutout, creature, placement, onEvent },
     )
   }
 
@@ -236,6 +254,9 @@ export default function ArLabPage() {
                 {decision?.mode === 'product-page' ? 'Open product page' : decision?.mode === 'camera-overlay' ? 'Start camera (not tracking)' : 'Start AR'}
               </StickerButton>
             )}
+            <Chip pressed={living} onClick={() => setLiving((v) => !v)} disabled={!demoRig || live || ar.starting}>
+              {living ? 'living creature (demo Sauce Boss)' : 'flat cutout'}
+            </Chip>
             <Chip variant="solid" tone={label.tone} aria-live="polite">
               {label.text}
             </Chip>
@@ -245,7 +266,7 @@ export default function ArLabPage() {
 
           <div className="relative">
             {showProduct && (
-              <Panel variant="inset" className="grid aspect-[3/4] max-h-[75vh] w-full place-items-center overflow-hidden" padding="md">
+              <Panel variant="inset" className="grid aspect-3/4 max-h-[75vh] w-full place-items-center overflow-hidden" padding="md">
                 <div className="space-y-2 text-center">
                   <Chip tone="violet">product page mode · lab preview</Chip>
                   {cutout && <img src={cutout.kind === 'url' ? cutout.url : ''} alt="Product cutout" className="mx-auto max-h-[45vh] object-contain" />}
@@ -261,7 +282,7 @@ export default function ArLabPage() {
               ref={ar.containerRef}
               aria-label="AR camera view"
               className={cn(
-                'relative aspect-[3/4] max-h-[75vh] w-full overflow-hidden rounded-panel border border-slab bg-void shadow-[inset_0_2px_14px_rgb(0_0_0/0.55)]',
+                'relative aspect-3/4 max-h-[75vh] w-full overflow-hidden rounded-panel border border-slab bg-void shadow-[inset_0_2px_14px_rgb(0_0_0/0.55)]',
                 showProduct && 'hidden',
               )}
             />

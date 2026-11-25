@@ -4,7 +4,7 @@
 
 The Spirit Router is the only cloud AI boundary. A Cloudflare Worker validates requests, selects a provider/model, builds versioned prompts, validates and guardrails model output, caches, rate-limits, tracks usage and degrades to a labelled offline mode. Authority: `CLAUDE.md` section 10, `docs/05_TECHNICAL_ARCHITECTURE.md` section 6, `docs/07_AI_AND_VOICE_ARCHITECTURE.md` sections 4-6, `docs/16_SECURITY_PRIVACY_AND_DATA.md` sections 11-13 and 21-22.
 
-**Implementation baseline (honest status, 2026-11-18):** `worker/src/` exists from the overnight Claude Code build: `index.ts` (routing, CORS, request id), `tasks.ts` (identify, speak, ask, fuse, script task definitions + `PROMPT_VERSIONS`), `pipeline.ts` (`runTask`), `providers/{gemini,anthropic,types}.ts`, `prompts/*`, `cache.ts` (memory LRU + KV), `ratelimit.ts` (token buckets), `whispers.ts`, `config.ts`, `env.ts`, `errors.ts`, `arena/cf.ts` (Durable Object adapter types), `wrangler.toml`, `.dev.vars.example`. No worker test file existed when this spec was written. The worker has NOT been run against a real provider by Kiro; provider credentials, quotas and model ids are unverified (the credit request is not proof of approval). Model ids in `.dev.vars.example` are defaults to verify against live provider lists.
+**Implementation baseline (honest status, re-audited 2026-11-25 against the tree by Claude Code):** `worker/src/` is built and tested: `index.ts` (routing, CORS, request id), `tasks.ts` (identify, speak, ask, fuse, script + `PROMPT_VERSIONS`), `pipeline.ts` (`runTask`: cache, provider chain, one repair, guardrails, cache write), `providers/{gemini,anthropic,nebius,types}.ts`, `prompts/*`, `cache.ts`, `ratelimit.ts`, `whispers.ts`, `config.ts`, `env.ts`, `errors.ts`, `http.ts`, `coerce.ts`, `log.ts`, `testkit.ts`, `arena/*` (Durable Object, see the `haunted-arena` spec), `wrangler.toml` (only the `ARENA_ROOM` Durable Object binding and `arena-v1` migration; no KV, D1 or R2 binding yet), `.dev.vars.example`. The browser side is `src/services/spirit.ts` (offline-first client, 20 s circuit breaker, labels `mode`). Tests present: `worker/src/{index,units,anthropic}.test.ts`, `arena/arena.test.ts`, `providers/nebius.test.ts`, `src/services/spirit.test.ts`, `shared/cacheKey.test.ts`, `shared/offline`; the SPIRIT handoff (`docs/_handoff/SPIRIT.md`) reports `npx vitest run worker shared/offline` as 164 tests passed. ALL provider traffic in those tests is mocked: nothing has been run against a real Anthropic, Gemini or Nebius endpoint, and no key exists in the repo; model ids (`claude-sonnet-5-5`, `claude-haiku-5-5`, the Gemini defaults) are unverified. The Nebius adapter exists with mocked tests but is NOT wired into `config.ts` routing (see `.kiro/specs/nebius-provider/`). The credit request is not proof of approval.
 
 Provider set conflict (unresolved): `docs/14` and `docs/07` mention Nebius; `CLAUDE.md` 10.3 names Gemini and Claude. The code implements Gemini and Anthropic only.
 
@@ -24,7 +24,7 @@ Provider set conflict (unresolved): `docs/14` and `docs/07` mention Nebius; `CLA
 4. THE SYSTEM SHALL return errors as stable codes (`INVALID_INPUT, PAYLOAD_TOO_LARGE, UNSUPPORTED_MEDIA_TYPE, METHOD_NOT_ALLOWED, NOT_FOUND, UNAUTHENTICATED, FORBIDDEN, RATE_LIMITED, PROVIDER_UNAVAILABLE, MODEL_TIMEOUT, INVALID_MODEL_OUTPUT, BUDGET_EXCEEDED, INTERNAL_ERROR`) with a request id and no stack traces, raw prompts, env vars or provider payloads.
 5. THE SYSTEM SHALL set `x-spirit-mode` and, on fallback, `x-spirit-fallback` response headers.
 
-**Verification:** worker tests (to create under `worker/src/*.test.ts`; vitest includes `worker/**/*.test.ts`).
+**Verification:** worker tests under `worker/src/*.test.ts` (vitest includes `worker/**/*.test.ts`); extend the existing files.
 
 ### Requirement 2: Image and input safety
 
@@ -87,4 +87,4 @@ Provider set conflict (unresolved): `docs/14` and `docs/07` mention Nebius; `CLA
 - OPEN-005 provider/model configuration; OPEN-010 deployment configuration; neither is verified.
 - Numeric rate-limit values, body limits and retention are defaults in code, not documented requirements; record them in `docs/14` once decided.
 - Should `/ask` look product facts up server-side instead of trusting client-supplied identity (docs/16 flags this)?
-- Nebius: in scope or not?
+- Nebius: resolved as an optional last-resort fallback by `.kiro/specs/nebius-provider/`; the adapter is written and mock-tested but not wired, and `CLAUDE.md` 10.3 still names Gemini and Claude as the providers.

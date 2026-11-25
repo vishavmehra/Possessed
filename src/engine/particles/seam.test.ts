@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { layoutStitches } from './seam'
+import { layoutStitches, seamPathToLocal } from './seam'
 import type { Vec3 } from './bolt'
 
 const coord = fc.double({ min: -5, max: 5, noNaN: true, noDefaultInfinity: true })
@@ -76,5 +76,28 @@ describe('layoutStitches', () => {
       ).count,
     ).toBe(0)
     expect(layoutStitches([[0, 0, 0], [1, 0, 0]], 0).count).toBe(0)
+  })
+})
+
+describe('seamPathToLocal', () => {
+  const norm = fc.double({ min: 0, max: 1, noNaN: true })
+  it('maps the normalised (y-down) frame onto a centred y-up plane, inside its bounds', () => {
+    fc.assert(
+      fc.property(fc.array(fc.record({ x: norm, y: norm }), { minLength: 2, maxLength: 64 }), fc.double({ min: 0.1, max: 10, noNaN: true }), fc.double({ min: 0.1, max: 10, noNaN: true }), (pts, w, h) => {
+        const out = seamPathToLocal(pts, [w, h])
+        expect(out).toHaveLength(pts.length)
+        out.forEach(([x, y, z], i) => {
+          expect(Math.abs(x)).toBeLessThanOrEqual(w / 2 + 1e-9)
+          expect(Math.abs(y)).toBeLessThanOrEqual(h / 2 + 1e-9)
+          expect(z).toBe(0)
+          // y down → y up: a lower point in the image is lower in 3D
+          if (i > 0 && pts[i].y > pts[i - 1].y) expect(y).toBeLessThanOrEqual(out[i - 1][1])
+        })
+      }),
+    )
+  })
+  it('corners land on the frame corners; garbage is dropped or clamped', () => {
+    expect(seamPathToLocal([{ x: 0, y: 0 }, { x: 1, y: 1 }], [2, 4])).toEqual([[-1, 2, 0], [1, -2, 0]])
+    expect(seamPathToLocal([{ x: Number.NaN, y: 0 }, { x: 2, y: -1 }], [2, 2])).toEqual([[1, 1, 0]])
   })
 })

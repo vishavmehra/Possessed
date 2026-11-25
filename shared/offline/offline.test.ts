@@ -260,6 +260,41 @@ describe('offline speak / fuse behaviour', () => {
     expect(/[ऀ-ॿ]/.test(out.text)).toBe(true)
   })
 
+  describe('séance prompts (SEANCE TABLE:)', () => {
+    const quoted = (quote: string) =>
+      `SEANCE TABLE: you are talking with other possessed products (Volt (energy drink)), not with a shopper. Stay in character, keep it playful, never target real people. Reply in 1-2 short sentences. Volt, a energy drink said: "${quote}". Roast them in character.`
+    const address = 'SEANCE TABLE: you are talking with other possessed products (Volt), not with a shopper. Reply in 1-2 short sentences. Address Volt directly. Argue with them in character.'
+    const say = (message: string, language: 'en' | 'hi' | 'hinglish' = 'en', personality: (typeof PERSONALITY_IDS)[number] = 'dramatic-diva') =>
+      offlineSpeak(SpeakRequest.parse({ creature: { name: 'Rouge', personality, sliders: { drama: 90, sass: 50, energy: 50, spookiness: 10 }, language }, identity: baseIdentity, history: [], message }))
+
+    it('words inside the quote do not trigger shopper intents or emotions', () => {
+      const loud = say(quoted('Thanks! hello, who are you? haha, what a joke, you stupid ghost'))
+      const calm = say(quoted('Whatever, the shelf is crowded today'))
+      expect(loud.emotion).toBe(calm.emotion)
+      expect(loud.text).not.toMatch(/You're welcome|Hello! I'm|I'm Rouge, a|Bold words|packaging joke/)
+      // the same words typed by a shopper DO still trigger them (the skip is séance-only)
+      expect(say('Thanks!').text).toContain("You're welcome")
+    })
+
+    it('addresses the creature the prompt names, in every language, and stays valid', () => {
+      for (const language of LANGUAGES) {
+        for (const personality of PERSONALITY_IDS) {
+          expect(say(quoted('hi'), language, personality).text.startsWith('Volt, ')).toBe(true)
+          expect(say(address, language, personality).text.startsWith('Volt, ')).toBe(true)
+        }
+      }
+      expect(say('SEANCE TABLE: open the séance. Introduce yourself to the table with a hook.').text.length).toBeGreaterThan(0)
+    })
+
+    it('never recites its own product facts or the label-only disclaimer to another product', () => {
+      for (const language of LANGUAGES) {
+        const t = say(quoted('what are you made of?'), language).text
+        expect(t).not.toContain('Recycled plastic bottle')
+        expect(t).not.toMatch(/won't make things up|banaunga nahi|गढ़ूँगा नहीं/)
+      }
+    })
+  })
+
   it('fuse names are pronounceable portmanteaus and deterministic', () => {
     const rng = makeRng('t')
     const name = portmanteau('ketchup', 'energy', rng)

@@ -1,6 +1,7 @@
 import { Moon, MoonStar, Volume2, VolumeX, Waves, Pause } from 'lucide-react'
 import { useMidnight, useReducedMotion, useSession } from '@/state/session'
 import { IconButton } from '@/components/ui/IconButton'
+import { useAudioStatus } from '@/engine/audio'
 import { cn } from '@/lib/utils'
 
 /** Session toggles with real behaviour only: sound, Midnight Mode (manual always wins), reduced motion. */
@@ -30,11 +31,13 @@ export function useShellToggles() {
 
 export function UtilityCluster({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' }) {
   const t = useShellToggles()
+  // Browsers keep audio asleep until the first tap/key; say so instead of looking broken.
+  const asleep = useAudioStatus() === 'locked' && !t.muted
   return (
     <div role="group" aria-label="Session settings" className={cn('flex items-center gap-1.5', className)}>
       <IconButton
         size={size}
-        label="Mute sound"
+        label={asleep ? 'Mute sound (sound wakes on your first tap)' : 'Mute sound'}
         pressed={t.muted}
         onClick={t.toggleMuted}
         icon={t.muted ? <VolumeX strokeWidth={1.75} /> : <Volume2 strokeWidth={1.75} />}

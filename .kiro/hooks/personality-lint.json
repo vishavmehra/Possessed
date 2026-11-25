@@ -3,12 +3,12 @@
   "hooks": [
     {
       "name": "personality-lint-tests",
-      "description": "Deterministic half of the Personality Lint hook. When the agent saves shared/personalit*.ts or anything under src/cards/, run the existing personality, prompt-lint (lintPersonalityPrompt) and guardrail tests. All four test files exist today. The hook itself has NOT been executed by Kiro.",
+      "description": "Deterministic half of the Personality Lint hook. When the agent saves shared/personalit*.ts or anything under src/cards/, run the existing personality, prompt-lint (lintPersonalityPrompt) and guardrail tests. All four test files exist (checked 2026-11-25). Runs vitest through node directly because the `npx vitest` wrapper does not exit on the owner machine (docs/_handoff/ARENA.md). Hook format verified against kiro.dev/docs/hooks on 2026-11-25. The hook itself has NOT been executed by Kiro.",
       "trigger": "PostFileSave",
       "matcher": "(^|[\\\\/])(shared[\\\\/]personalit[^\\\\/]*\\.ts|src[\\\\/]cards[\\\\/].*)$",
       "action": {
         "type": "command",
-        "command": "npx vitest run shared/personalities.test.ts shared/personalityPrompts.test.ts shared/guardrails/guardrails.test.ts shared/guardrails/guardrails.property.test.ts"
+        "command": "node node_modules/vitest/vitest.mjs run shared/personalities.test.ts shared/personalityPrompts.test.ts shared/guardrails/guardrails.test.ts shared/guardrails/guardrails.property.test.ts"
       },
       "timeout": 300
     },

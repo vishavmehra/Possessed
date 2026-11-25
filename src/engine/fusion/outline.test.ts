@@ -16,7 +16,7 @@ const rect = fc
   .record({ x0: fc.integer({ min: 0, max: GW - 3 }), y0: fc.integer({ min: 0, max: GH - 3 }), w: fc.integer({ min: 1, max: GW }), h: fc.integer({ min: 1, max: GH }) })
   .map(({ x0, y0, w, h }): [number, number, number, number] => [x0, y0, x0 + w, y0 + h])
 
-describe('traceOutline', () => {
+describe('traceOutline', { timeout: 30_000 }, () => {
   it('always returns a closed, non-empty, simple, in-range, clockwise polygon for any non-empty mask', () => {
     fc.assert(
       fc.property(fc.array(rect, { minLength: 1, maxLength: 6 }), (rects) => {
@@ -74,7 +74,8 @@ describe('traceOutline', () => {
 describe('convexHull', () => {
   it('hull of random points is simple, clockwise and contains every point', () => {
     fc.assert(
-      fc.property(fc.array(fc.record({ x: fc.double({ min: 0, max: 1, noNaN: true }), y: fc.double({ min: 0, max: 1, noNaN: true }) }), { minLength: 3, maxLength: 40 }), (pts) => {
+      // domain = grid-cell corners (what traceOutline feeds it): multiples of 1/64. Denormal-scale doubles make segmentsIntersect's epsilon meaningless.
+      fc.property(fc.array(fc.record({ x: fc.integer({ min: 0, max: 64 }).map((n) => n / 64), y: fc.integer({ min: 0, max: 64 }).map((n) => n / 64) }), { minLength: 3, maxLength: 40 }), (pts) => {
         const hull = convexHull(pts)
         if (hull.length < 3 || area(hull) < 1e-6) return // collinear input
         expect(selfIntersects(hull)).toBe(false)

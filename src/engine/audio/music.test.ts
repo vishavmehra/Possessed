@@ -22,6 +22,11 @@ import { makeHarness } from './testing/harness'
 import { createSfxPlayer, playMeterThreshold } from './sfx'
 import { meterThresholdIntensity } from './sfxRegistry'
 
+const factoryTo = (log: FakeOffline[]) => (ch: number, len: number, sr: number) => {
+  const c = new FakeOffline(ch, len, sr)
+  log.push(c)
+  return c as unknown as OfflineAudioContext
+}
 const SR = 8000 // tiny sample rate keeps the fake noise/impulse generation cheap
 
 class FakeOffline extends FakeAudioContext {
@@ -41,6 +46,38 @@ class FakeOffline extends FakeAudioContext {
       for (let i = 0; i < this.length; i++) d[i] = this.fill(i)
     }
     return b
+  }
+}
+
+/**
+ * An offline context that honours suspend(time) like the real one: startRendering walks the suspend points in order,
+ * resolves each (so renderMusicBed's handler schedules the next chunk) and records how many voices existed at that moment.
+ */
+class SuspendableOffline extends FakeOffline {
+  pending: { time: number; resolve(): void; reject(e: Error): void }[] = []
+  checkpoints: { time: number; count: number }[] = []
+  constructor(
+    channels: number,
+    length: number,
+    sr: number,
+    private readonly refuse = false,
+  ) {
+    super(channels, length, sr)
+  }
+  override suspend(time?: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.pending.push({ time: time ?? 0, resolve, reject })
+      if (this.refuse) reject(new Error('InvalidStateError'))
+    })
+  }
+  override async startRendering() {
+    for (const p of [...this.pending].sort((a, b) => a.time - b.time)) {
+      this.currentTime = p.time
+      this.checkpoints.push({ time: p.time, count: this.sources.length })
+      p.resolve()
+      for (let i = 0; i < 5; i++) await Promise.resolve() // let the .then handler run
+    }
+    return super.startRendering()
   }
 }
 
@@ -216,6 +253,70 @@ describe('renderMusicBed (offline, for the reel MP4)', () => {
       [2, 0.4],
       [4, 1],
     ])
+  })
+
+  describe('just-in-time scheduling (long beds render in chunks)', () => {
+    const lazyCtx = (log: SuspendableOffline[], refuse = false) => (ch: number, len: number, sr: number) => {
+      const c = new SuspendableOffline(ch, len, sr, refuse)
+      log.push(c)
+      return c as unknown as OfflineAudioContext
+    }
+    const shape = (c: FakeOffline) => JSON.stringify([c.sources.map((s) => [s.startTime, s.stopTime]), c.gains.map((g) => g.gain.events)])
+
+    it('suspends on whole render quanta, every chunkSec, and only creates notes just before they are needed', async () => {
+      const log: SuspendableOffline[] = []
+      await renderMusicBed('hype', 20, { seed: 3, sampleRate: SR, chunkSec: 4, createOfflineContext: lazyCtx(log) })
+      const c = log[0]
+      expect(c.pending.map((p) => p.time)).toEqual([4, 8, 12, 16])
+      expect(c.pending.every((p) => Math.round(p.time * SR) % 128 === 0)).toBe(true)
+      // voices created by suspend k (and after) start at or after that boundary: nothing is created in the past
+      c.sources.forEach((src, i) => {
+        const cp = [...c.checkpoints].reverse().find((k) => k.count <= i)
+        if (cp) expect(src.startTime!, `source ${i}`).toBeGreaterThanOrEqual(cp.time - 1e-9)
+      })
+      expect(c.checkpoints[0].count).toBeGreaterThan(0) // chunk 0 is scheduled before rendering starts
+      expect(c.checkpoints[0].count).toBeLessThan(c.sources.length / 2) // ...but not the whole bed
+    })
+
+    it('is identical to scheduling every note up front (same voices, same order, same automation)', async () => {
+      for (const mood of MUSIC_MOODS) {
+        const lazy: SuspendableOffline[] = []
+        const eager: SuspendableOffline[] = []
+        await renderMusicBed(mood, 18, { seed: 11, sampleRate: SR, chunkSec: 4, createOfflineContext: lazyCtx(lazy) })
+        await renderMusicBed(mood, 18, { seed: 11, sampleRate: SR, chunkSec: 0, createOfflineContext: lazyCtx(eager) })
+        expect(eager[0].pending).toHaveLength(0)
+        expect(lazy[0].pending.length).toBeGreaterThan(0)
+        expect(lazy[0].sources.length).toBe(eager[0].sources.length)
+        expect(shape(lazy[0]), mood).toBe(shape(eager[0]))
+        expect(auditSources(lazy[0]).problems).toEqual([])
+      }
+    })
+
+    it('short beds, chunkSec 0 and contexts without suspend() schedule everything up front', async () => {
+      const short: SuspendableOffline[] = []
+      await renderMusicBed('cozy', 5, { sampleRate: SR, chunkSec: 4, createOfflineContext: lazyCtx(short) })
+      expect(short[0].pending).toHaveLength(0) // 5 s <= 1.5 chunks
+      const plain: FakeOffline[] = []
+      const noSuspend = (ch: number, len: number, sr: number) => {
+        const c = new FakeOffline(ch, len, sr)
+        ;(c as unknown as { suspend?: unknown }).suspend = undefined
+        plain.push(c)
+        return c as unknown as OfflineAudioContext
+      }
+      await renderMusicBed('cozy', 20, { seed: 2, sampleRate: SR, createOfflineContext: noSuspend })
+      const ref: FakeOffline[] = []
+      await renderMusicBed('cozy', 20, { seed: 2, sampleRate: SR, chunkSec: 0, createOfflineContext: factoryTo(ref) })
+      expect(shape(plain[0])).toBe(shape(ref[0]))
+    })
+
+    it('a browser that refuses suspend() still gets the whole bed (no silent hole)', async () => {
+      const refused: SuspendableOffline[] = []
+      const eager: SuspendableOffline[] = []
+      await renderMusicBed('dramatic', 18, { seed: 5, sampleRate: SR, createOfflineContext: lazyCtx(refused, true) })
+      await renderMusicBed('dramatic', 18, { seed: 5, sampleRate: SR, chunkSec: 0, createOfflineContext: lazyCtx(eager) })
+      expect(refused[0].sources.length).toBe(eager[0].sources.length)
+      expect(shape(refused[0])).toBe(shape(eager[0]))
+    })
   })
 })
 

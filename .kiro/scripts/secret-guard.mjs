@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Secret guard for Kiro hooks (see .kiro/hooks/pre-tool-guard.json).
 //   node .kiro/scripts/secret-guard.mjs pre            PreToolUse (write tools): JSON on stdin. Exit 2 = BLOCK the write.
-//   node .kiro/scripts/secret-guard.mjs file "<path>"  PostFileSave: scans the saved file on disk. Exit 1 = report to agent.
+//   node .kiro/scripts/secret-guard.mjs file [<path>]  PostFileSave: scans the saved file on disk (path from argv or, as the hook does, from the STDIN JSON). Exit 1 = report to agent.
 // Never prints a matched secret (only a redacted prefix). Dependency-free.
-// UNVERIFIED: Kiro's stdin JSON field names for write tools / file events are not documented in detail, so path and
-// content are discovered by walking every string in the payload (keys like path/file/target are treated as paths).
+// UNVERIFIED: Kiro's stdin JSON field names for write tools / file events are not documented officially (a third-party capture of IDE 1.1.14 shows
+// `path` + `text` for fs_write PreToolUse; exit 2 + stderr blocks the call), so path and content are discovered by walking every string in the
+// payload (keys like path/file/target are treated as paths).
 import { readFileSync, statSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
+import { readPayload, savedFilePath } from './hook-input.mjs'
 
 const PROTECTED_PATH = [
   /(^|\/)worker\/secrets[^/]*$/i,
@@ -80,7 +82,7 @@ function main() {
     }
     const paths = []
     const texts = []
-    walk(payload.tool_input ?? payload, '', paths, texts)
+    walk(payload, '', paths, texts) // whole payload, not just tool_input: the field layout is unverified
     const problems = check({ paths, texts })
     if (problems.length) {
       console.error(`secret-guard BLOCKED a write: ${[...new Set(problems)].join('; ')}. Use an environment variable or Worker secret instead; never write keys into source.`)
@@ -89,15 +91,7 @@ function main() {
     return
   }
   if (mode === 'file') {
-    let target = arg && !arg.includes('{{') ? arg : undefined
-    if (!target) {
-      try {
-        const p = JSON.parse(readStdin())
-        target = p.file_path ?? p.filePath ?? p.path ?? p.file ?? p.tool_input?.path
-      } catch {
-        /* no stdin payload */
-      }
-    }
+    const target = arg && !arg.includes('{{') ? arg : savedFilePath(readPayload())
     if (!target) return // nothing to check; PreToolUse already guards writes
     const rel = norm(target)
     if (!SCANNED_DIR.test(rel) || /\.example$/.test(rel)) return

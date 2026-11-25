@@ -36,7 +36,7 @@ const ROW_TWO_Y = 0.58
 const ROW_ARC = 0.07 // letters rise toward the middle of each row, like a classic board
 const DIGIT_Y = 0.78
 
-export const REST: BoardTarget = Object.freeze({ key: 'REST', kind: 'rest', x: 0.5, y: 0.5 })
+export const REST: BoardTarget = Object.freeze({ key: 'REST', kind: 'rest', x: 0.5, y: 0.405 }) // mid-gap: the lens must not sit on a letter (T is at 0.51)
 
 function buildBoard(): ReadonlyMap<string, BoardTarget> {
   const m = new Map<string, BoardTarget>()

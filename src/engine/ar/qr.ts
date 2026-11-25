@@ -1,5 +1,5 @@
 /**
- * Haunt QR (docs/06 §8.3): URL builder + print-grade QR generation (SVG and PNG data URL).
+ * Haunt QR (docs/06 §8.3): URL builder (shopper `/h/:id`) + print-grade QR generation (SVG and PNG data URL).
  *
  * Scanning rules we enforce: dark modules on a LIGHT background (never inverted), contrast >= 4.5:1,
  * 4-module quiet zone, error correction Q (H when a frame/logo is added). Brand colours are allowed only
@@ -43,7 +43,17 @@ export interface BuildHauntUrlOptions {
   token?: string
 }
 
-/** `<origin>/haunt/<creatureId>?mode=shopper` (&t=<token> when published). Throws HauntUrlError on bad input. */
+/**
+ * The path a mode opens (docs/06 §8.3, DESIGN_DIRECTION): shoppers scan `/h/<id>` (short = fewer QR modules, bare camera
+ * page); the owner/studio view is `/haunt/<id>`. The path alone decides the mode, so a printed shopper code can
+ * never open the owner view.
+ */
+export function hauntPath(creatureId: string, mode: HauntMode = 'shopper'): string {
+  if (!isValidCreatureId(creatureId)) throw new HauntUrlError('Creature id may only contain letters, numbers, "_" and "-" (max 64).')
+  return `/${mode === 'owner' ? 'haunt' : 'h'}/${creatureId}`
+}
+
+/** `<origin>/h/<creatureId>` for shoppers, `<origin>/haunt/<creatureId>` for the owner (+ `?t=<token>` once published). Throws HauntUrlError on bad input. */
 export function buildHauntUrl(o: BuildHauntUrlOptions): string {
   if (!isValidCreatureId(o.creatureId)) throw new HauntUrlError('Creature id may only contain letters, numbers, "_" and "-" (max 64).')
   if (o.token !== undefined && !TOKEN_RE.test(o.token)) throw new HauntUrlError('Token may only contain letters, numbers, "_" and "-" (8-128).')
@@ -56,13 +66,16 @@ export function buildHauntUrl(o: BuildHauntUrlOptions): string {
     throw new HauntUrlError('Origin must be an absolute URL such as https://example.com.')
   }
   if (base.protocol !== 'https:' && base.protocol !== 'http:') throw new HauntUrlError('Origin must be http(s).')
-  const url = new URL(`/haunt/${o.creatureId}`, base.origin)
-  url.searchParams.set('mode', o.mode ?? 'shopper')
+  const url = new URL(hauntPath(o.creatureId, o.mode), base.origin)
   if (o.token) url.searchParams.set('t', o.token)
   return url.toString()
 }
 
-/** Inverse of buildHauntUrl. Returns null for anything that is not a well-formed Haunt link. */
+/**
+ * Inverse of buildHauntUrl. Returns null for anything that is not a well-formed Haunt link.
+ * `/h/<id>` is always a shopper. `/haunt/<id>` is the owner unless it carries the legacy `?mode=shopper`
+ * (codes printed before the short path existed keep working).
+ */
 export function parseHauntUrl(input: string, base = 'http://localhost'): HauntUrlParts | null {
   let url: URL
   try {
@@ -70,17 +83,16 @@ export function parseHauntUrl(input: string, base = 'http://localhost'): HauntUr
   } catch {
     return null
   }
-  const m = /^\/haunt\/([^/]+)\/?$/.exec(url.pathname)
+  const m = /^\/(h|haunt)\/([^/]+)\/?$/.exec(url.pathname)
   if (!m) return null
   let id: string
   try {
-    id = decodeURIComponent(m[1])
+    id = decodeURIComponent(m[2])
   } catch {
     return null
   }
   if (!isValidCreatureId(id)) return null
-  const rawMode = url.searchParams.get('mode')
-  const mode: HauntMode = rawMode === 'owner' ? 'owner' : 'shopper'
+  const mode: HauntMode = m[1] === 'h' || url.searchParams.get('mode') === 'shopper' ? 'shopper' : 'owner'
   const token = url.searchParams.get('t') ?? undefined
   return { creatureId: id, mode, token: token && TOKEN_RE.test(token) ? token : undefined }
 }
@@ -149,7 +161,7 @@ export interface QrOptions {
   colors?: Partial<QrColors>
   /** default 'Q'; use 'H' when a logo/frame covers part of the code */
   ecc?: QrEcc
-  /** PNG pixel width (default 1024: crisp at ~8 cm @ 300 dpi) */
+  /** PNG pixel width, an upper bound (default 1024: crisp at ~8 cm @ 300 dpi). Rounded DOWN to whole pixels per module. */
   pngWidth?: number
 }
 
@@ -173,11 +185,14 @@ export async function generateQr(text: string, opts: QrOptions = {}): Promise<Qr
   const { colors, warnings } = resolveQrColors(opts.colors)
   const ecc = opts.ecc ?? 'Q'
   const common = { errorCorrectionLevel: ecc, margin: QR_QUIET_ZONE, color: colors } as const
+  const moduleCount = QRCode.create(text, { errorCorrectionLevel: ecc }).modules.size
+  // WHOLE pixels per module. qrcode's `width` option would use a fractional scale (e.g. 22.76 px), giving modules of
+  // uneven 22/23 px width: fine on screen, soft when printed. The PNG is therefore at most `pngWidth` wide.
+  const scale = Math.max(2, Math.floor((opts.pngWidth ?? 1024) / (moduleCount + 2 * QR_QUIET_ZONE)))
   const [svg, pngDataUrl] = await Promise.all([
     QRCode.toString(text, { ...common, type: 'svg' }),
-    QRCode.toDataURL(text, { ...common, width: opts.pngWidth ?? 1024 }),
+    QRCode.toDataURL(text, { ...common, scale }),
   ])
-  const moduleCount = QRCode.create(text, { errorCorrectionLevel: ecc }).modules.size
   return {
     text,
     svg,

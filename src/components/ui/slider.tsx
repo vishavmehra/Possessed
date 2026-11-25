@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils'
 
 /*
  * shadcn/ui slider (radix), re-skinned: a calibrated tube with an ectoplasm fill and a bone keycap thumb.
- * Always pass an accessible name (aria-label or aria-labelledby) and `getAriaValueText` for meaning
- * ("Drama 80 of 100: theatrical"). `tone` recolours the fill (personality sliders).
+ * Always pass an accessible name (aria-label or aria-labelledby; forwarded to the thumb, which carries role=slider)
+ * and `getAriaValueText` for meaning ("Drama 80 of 100: theatrical"). `tone` recolours the fill (personality sliders).
  */
 function Slider({
   className,
@@ -15,8 +15,16 @@ function Slider({
   max = 100,
   tone = 'ecto',
   thumbLabel,
+  getAriaValueText,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root> & { tone?: 'ecto' | 'violet' | 'candy' | 'blood'; thumbLabel?: string }) {
+}: React.ComponentProps<typeof SliderPrimitive.Root> & {
+  tone?: 'ecto' | 'violet' | 'candy' | 'blood'
+  thumbLabel?: string
+  /** aria-valuetext per thumb */
+  getAriaValueText?: (value: number, index: number) => string
+}) {
   const values = React.useMemo(() => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min]), [value, defaultValue, min])
   const fill = { ecto: 'bg-ecto', violet: 'bg-violet', candy: 'bg-candy', blood: 'bg-blood' }[tone]
   return (
@@ -39,11 +47,13 @@ function Slider({
       >
         <SliderPrimitive.Range data-slot="slider-range" className={cn('absolute data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full', fill)} />
       </SliderPrimitive.Track>
-      {values.map((_, i) => (
+      {values.map((v, i) => (
         <SliderPrimitive.Thumb
           key={i}
           data-slot="slider-thumb"
-          aria-label={thumbLabel}
+          aria-label={thumbLabel ?? ariaLabel}
+          aria-labelledby={thumbLabel || ariaLabel ? undefined : ariaLabelledBy}
+          aria-valuetext={getAriaValueText?.(v, i)}
           className={cn(
             'block size-6 shrink-0 cursor-grab rounded-[7px] border-2 border-ink bg-bone shadow-[2px_2px_0_0_var(--color-ink)] transition-transform duration-150',
             'hover:-translate-y-px active:cursor-grabbing active:translate-y-px active:shadow-none',

@@ -3,12 +3,12 @@
   "hooks": [
     {
       "name": "property-tests-on-engine-change",
-      "description": "After Kiro's agent saves a .ts file under src/engine or shared, run only the vitest files that import it (vitest related). The documented `vitest --project pbt` does not exist (vitest.config.ts has no projects); property tests are fast-check tests living beside the code. Note: Kiro file triggers fire only for changes made by the agent, not manual editor saves. Command verified by hand on 2026-11-18 (4 related files, 113 tests passed for shared/cacheKey.ts); the hook itself has NOT been executed by Kiro.",
+      "description": "After Kiro's agent saves a .ts file under src/engine or shared, run only the vitest files that import it (vitest related). The documented `vitest --project pbt` does not exist (vitest.config.ts has no projects); property tests are fast-check tests living beside the code. The command is a wrapper (.kiro/scripts/related-tests.mjs) that reads the saved path from the STDIN JSON, because kiro.dev documents no `{{filePath}}` placeholder and does not name the stdin key (see .kiro/scripts/hook-input.mjs; UNVERIFIED until the first real run). With no path in the payload it runs nothing and never falls back to the full suite. Format fields (version, hooks[], name, trigger PostFileSave, matcher as a regex on the file path, action.type command, timeout in seconds) verified against kiro.dev/docs/hooks on 2026-11-25. Wrapper checked by hand and by .kiro/scripts/hooks.selftest.mjs; the hook itself has NOT been executed by Kiro.",
       "trigger": "PostFileSave",
       "matcher": "(^|[\\\\/])(src[\\\\/]engine|shared)[\\\\/].*\\.ts$",
       "action": {
         "type": "command",
-        "command": "npx vitest related \"{{filePath}}\" --run --passWithNoTests"
+        "command": "node .kiro/scripts/related-tests.mjs"
       },
       "timeout": 300
     }

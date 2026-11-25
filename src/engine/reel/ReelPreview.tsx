@@ -130,6 +130,7 @@ export function ReelPreview({ plan, audio = null, resolution = 540, maxWidth = 4
     setPlaying(true)
     let base = tRef.current
     let startWall = performance.now()
+    let lastFrame = -1
     startAudio(base)
     const tick = (nowTs: number) => {
       if (!playingRef.current) return
@@ -139,6 +140,7 @@ export function ReelPreview({ plan, audio = null, resolution = 540, maxWidth = 4
           base = 0
           startWall = nowTs
           ms = 0
+          lastFrame = -1
           startAudio(0)
         } else {
           commit(total, true)
@@ -148,11 +150,16 @@ export function ReelPreview({ plan, audio = null, resolution = 540, maxWidth = 4
           return
         }
       }
-      commit(ms)
+      // fixed fps: show exactly frame N of the export, redraw only when the frame index changes (no 60 Hz over-draw)
+      const f = Math.floor((ms * fps) / 1000)
+      if (f !== lastFrame) {
+        lastFrame = f
+        commit(frameTimeMs(f, fps))
+      }
       rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
-  }, [commit, loop, startAudio, stopAudio, total])
+  }, [commit, fps, loop, startAudio, stopAudio, total])
 
   // fonts, first frame, plan changes
   useEffect(() => {

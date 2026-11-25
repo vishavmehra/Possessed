@@ -28,7 +28,8 @@ export const layoutCaptionGroup = (ctx: Ctx2D, group: CaptionGroup, maxW = CAPTI
   const texts = group.words.map((w) => w.text.toUpperCase())
   const measure = (size: number) => {
     ctx.font = `800 ${size}px ${FONT_DISPLAY}`
-    const space = ctx.measureText(' ').width
+    // the 0.22em void outline eats the gap between words: add room so neighbours never fuse (also clears the active word's pop)
+    const space = ctx.measureText(' ').width + size * 0.3
     const widths = texts.map((t) => ctx.measureText(t).width)
     const lines: number[][] = []
     let cur: number[] = []

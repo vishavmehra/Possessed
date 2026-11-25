@@ -6,6 +6,7 @@ import { composeFusion, paintStitches, type ComposeResult, type FusionSource } f
 import { validateCutPlan } from '@/engine/fusion/cutPlan'
 import { stitchesVisible } from '@/engine/fusion/seams'
 import { PROCEDURAL_KINDS, drawProcedural } from './procedural'
+import { RunFusionPanel } from './RunFusionPanel'
 
 /** Fusion sandbox: pick two cutouts, tweak the plan, inspect regions / seam / stitches / anchor / fallback. */
 
@@ -104,6 +105,7 @@ export default function FusionLabPage() {
   const [showSeam, setShowSeam] = useState(true)
   const [showStitches, setShowStitches] = useState(true)
   const [showAnchor, setShowAnchor] = useState(true)
+  const [showPolygon, setShowPolygon] = useState(false)
   const [progress, setProgress] = useState(1)
   const [playing, setPlaying] = useState(false)
 
@@ -236,6 +238,12 @@ export default function FusionLabPage() {
       ctx.stroke()
       ctx.setLineDash([])
     }
+    if (showPolygon) {
+      poly(result.polygon)
+      ctx.lineWidth = Math.max(2, w / 260)
+      ctx.strokeStyle = '#8B5CF6'
+      ctx.stroke()
+    }
     if (showAnchor) {
       const { x, y, scale } = result.faceAnchor
       ctx.strokeStyle = '#FF2E63'
@@ -248,7 +256,7 @@ export default function FusionLabPage() {
       ctx.lineTo(x * w, y * h + 12)
       ctx.stroke()
     }
-  }, [result, progress, showRegions, showSeam, showStitches, showAnchor])
+  }, [result, progress, showRegions, showSeam, showStitches, showAnchor, showPolygon])
 
   /* ── sewing animation ── */
   useEffect(() => {
@@ -366,6 +374,7 @@ export default function FusionLabPage() {
               <Toggle label="seam" checked={showSeam} onChange={setShowSeam} />
               <Toggle label="stitches" checked={showStitches} onChange={setShowStitches} />
               <Toggle label="face anchor" checked={showAnchor} onChange={setShowAnchor} />
+              <Toggle label="silhouette polygon" checked={showPolygon} onChange={setShowPolygon} />
             </div>
           </Panel>
         </div>
@@ -429,6 +438,8 @@ export default function FusionLabPage() {
               </figure>
             </div>
           </Panel>
+
+          <RunFusionPanel />
         </div>
       </div>
     </main>

@@ -189,8 +189,9 @@ describe('RoomEngine: a full round', () => {
     expect(h.persisted.at(-1)!.tally.rounds[0].status).toBe('closed')
 
     // a late vote after the end is refused and changes nothing
-    h.say('v1', { t: 'vote', deviceId: 'dev-never', side: 'B' })
-    expect(h.of('v1', 'ack').at(-1)).toMatchObject({ ok: false, reason: 'round_closed' })
+    voterJoins(h, 'v4', 'dev-never')
+    h.say('v4', { t: 'vote', deviceId: 'dev-never', side: 'B' })
+    expect(h.of('v4', 'ack').at(-1)).toMatchObject({ ok: false, reason: 'round_closed' })
     expect(h.engine.state.tally.rounds[0].votes).toEqual(h.persisted.at(-1)!.tally.rounds[0].votes)
   })
 
@@ -383,5 +384,161 @@ describe('RoomEngine: consistency across clients', () => {
       ),
       { numRuns: 120 },
     )
+  })
+})
+
+describe('RoomEngine: one connection speaks for one phone (server-validated)', () => {
+  const started = () => {
+    const h = new Harness(20_000)
+    hostJoins(h)
+    h.say('host', { t: 'round.start' })
+    return h
+  }
+  const votesIn = (h: Harness) => h.engine.view().round!.total
+
+  it('a socket cannot stuff the ballot by putting a fresh device id in every vote frame', () => {
+    const h = started()
+    voterJoins(h, 'p1', 'dev-1')
+    h.say('p1', { t: 'vote', deviceId: 'dev-1', side: 'A' })
+    for (let i = 0; i < 15; i++) h.say('p1', { t: 'vote', deviceId: `forged-${i}`, side: 'B' })
+    const acks = h.of('p1', 'ack')
+    expect(acks[0]).toMatchObject({ ok: true, side: 'A' })
+    for (const a of acks.slice(1)) expect(a).toMatchObject({ ok: false, reason: 'invalid_device', side: 'A' })
+    expect(votesIn(h)).toBe(1)
+    expect(h.engine.view().round).toMatchObject({ a: 1, b: 0 })
+  })
+
+  it('a second hello on the same socket under another device id is refused and the role stays', () => {
+    const h = started()
+    voterJoins(h, 'p1', 'dev-1')
+    h.say('p1', { t: 'hello.voter', deviceId: 'dev-2' })
+    expect(h.of('p1', 'error').at(-1)).toMatchObject({ code: 'bad_state' })
+    h.say('p1', { t: 'vote', deviceId: 'dev-2', side: 'B' })
+    expect(h.of('p1', 'ack').at(-1)).toMatchObject({ ok: false, reason: 'invalid_device' })
+    expect(votesIn(h)).toBe(0)
+    // the same phone saying hello again (a reconnect on a reused peer) is fine
+    h.say('p1', { t: 'hello.voter', deviceId: 'dev-1' })
+    h.say('p1', { t: 'vote', deviceId: 'dev-1', side: 'B' })
+    expect(h.of('p1', 'ack').at(-1)).toMatchObject({ ok: true, side: 'B' })
+  })
+
+  it('after a Durable Object wake-up (fresh engine, same persisted state) the first vote re-binds the socket, later mismatches are refused', () => {
+    const h = started()
+    voterJoins(h, 'p1', 'dev-1')
+    h.engine = new RoomEngine(h.engine.state, h, () => h.now) // hibernation: in-memory bindings are gone, the socket role is not
+    h.say('p1', { t: 'vote', deviceId: 'dev-1', side: 'A' })
+    h.say('p1', { t: 'vote', deviceId: 'dev-9', side: 'A' })
+    expect(h.of('p1', 'ack').map((a) => a.ok)).toEqual([true, false])
+    expect(votesIn(h)).toBe(1)
+  })
+
+  it('a leaving peer releases its binding; the same phone can vote from a new connection but only once per round', () => {
+    const h = started()
+    voterJoins(h, 'p1', 'dev-1')
+    h.say('p1', { t: 'vote', deviceId: 'dev-1', side: 'A' })
+    h.leave('p1')
+    voterJoins(h, 'p2', 'dev-1')
+    expect(h.of('p2', 'welcome')[0].yourSide).toBe('A')
+    h.say('p2', { t: 'vote', deviceId: 'dev-1', side: 'B' })
+    expect(h.of('p2', 'ack')[0]).toMatchObject({ ok: false, reason: 'duplicate', side: 'A' })
+    expect(votesIn(h)).toBe(1)
+  })
+})
+
+describe('RoomEngine: model-checked rounds (docs/18 section 11.2)', () => {
+  type Op =
+    | { k: 'join'; p: number }
+    | { k: 'vote'; p: number; claim: number; side: 'A' | 'B' }
+    | { k: 'leave'; p: number }
+    | { k: 'start' }
+    | { k: 'end' }
+    | { k: 'wait'; ms: number }
+
+  const ops = fc.array(
+    fc.oneof(
+      fc.record({ k: fc.constant('join' as const), p: fc.integer({ min: 0, max: 5 }) }),
+      // `claim` lets a peer lie about which phone it is; the server must ignore the lie
+      fc.record({ k: fc.constant('vote' as const), p: fc.integer({ min: 0, max: 5 }), claim: fc.integer({ min: 0, max: 5 }), side: fc.constantFrom<'A' | 'B'>('A', 'B') }),
+      fc.record({ k: fc.constant('leave' as const), p: fc.integer({ min: 0, max: 5 }) }),
+      fc.record({ k: fc.constant('start' as const) }),
+      fc.record({ k: fc.constant('end' as const) }),
+      fc.record({ k: fc.constant('wait' as const), ms: fc.integer({ min: 0, max: 14_000 }) }),
+    ),
+    { maxLength: 70 },
+  ) as fc.Arbitrary<Op[]>
+
+  it('tally == accepted votes, disconnects add nothing, and the winner announced at the end equals the model winner', () => {
+    fc.assert(
+      fc.property(ops, (list) => {
+        const h = new Harness(10_000)
+        hostJoins(h)
+        const peers = new Map<number, string>() // phone -> its live connection id
+        let gen = 0
+        // model: round index -> accepted votes per side (counted from OK acks only) and the phones that were accepted
+        const model = new Map<number, { a: number; b: number; devices: Set<string> }>()
+        const roundIdx = () => h.engine.state.tally.rounds.length - 1
+
+        for (const op of list) {
+          if (op.k === 'join' && !peers.has(op.p)) {
+            const id = `c${op.p}-${++gen}`
+            peers.set(op.p, id)
+            voterJoins(h, id, `dev-${op.p}`)
+          } else if (op.k === 'vote' && peers.has(op.p)) {
+            const id = peers.get(op.p)!
+            const idx = roundIdx()
+            const before = h.of(id, 'ack').length
+            h.say(id, { t: 'vote', deviceId: `dev-${op.claim}`, side: op.side })
+            const ack = h.of(id, 'ack')[before]
+            if (ack?.ok) {
+              const m = model.get(idx) ?? { a: 0, b: 0, devices: new Set<string>() }
+              m[op.side === 'A' ? 'a' : 'b']++
+              expect(m.devices.has(`dev-${op.p}`)).toBe(false) // never accepted twice for one phone in one round
+              expect(op.claim).toBe(op.p) // a vote under somebody else's device id is never accepted
+              m.devices.add(`dev-${op.p}`)
+              model.set(idx, m)
+            }
+          } else if (op.k === 'leave' && peers.has(op.p)) {
+            const total = h.engine.view().round?.total ?? 0
+            h.leave(peers.get(op.p)!)
+            peers.delete(op.p)
+            expect(h.engine.view().round?.total ?? 0).toBe(total) // a disconnect adds and removes no vote
+          } else if (op.k === 'start') h.say('host', { t: 'round.start' })
+          else if (op.k === 'end') h.say('host', { t: 'round.end' })
+          else if (op.k === 'wait') h.advance(op.ms)
+        }
+        h.advance(20_000) // let the timer close whatever is still open
+
+        // every announced end carries the right numbers and the right winner
+        for (const ev of h.of('host', 'round').filter((r) => r.event === 'ended')) {
+          const r = ev.room.round!
+          const m = model.get(r.index) ?? { a: 0, b: 0 }
+          expect({ a: r.a, b: r.b, total: r.total }).toEqual({ a: m.a, b: m.b, total: m.a + m.b })
+          expect(r.winner).toBe(m.a === m.b ? null : m.a > m.b ? 'A' : 'B')
+          expect(r.tie).toBe(m.a === m.b)
+        }
+        // and state agrees with the model for every round that ever took a vote
+        for (const r of h.engine.state.tally.rounds) {
+          const m = model.get(r.index)
+          expect(Object.keys(r.votes).length).toBe(m ? m.a + m.b : 0)
+        }
+      }),
+      { numRuns: 300 },
+    )
+  })
+})
+
+describe('RoomEngine: a torn-down transport', () => {
+  it('a throttled tally that fires after the transport died does not throw out of the timer', () => {
+    const h = new Harness(20_000)
+    hostJoins(h)
+    voterJoins(h, 'p1')
+    h.say('host', { t: 'round.start' })
+    h.say('p1', { t: 'vote', deviceId: 'dev-p1', side: 'A' })
+    h.say('p1', { t: 'vote', deviceId: 'dev-p1', side: 'B' }) // dirty again inside 200 ms: a trailing flush is now scheduled
+    expect(h.timers.length).toBeGreaterThan(0)
+    h.broadcast = () => {
+      throw new Error('BroadcastChannel is closed')
+    }
+    expect(() => h.advance(ARENA_TALLY_INTERVAL_MS * 2)).not.toThrow()
   })
 })

@@ -105,7 +105,10 @@ interface MoodDef {
   leadRest: number
   inst: Record<'bass' | 'pad' | 'lead' | 'arp' | 'kick' | 'snare' | 'hat', InstId>
   pump: boolean
-  /** raw (pre-normalisation) gain trim applied by the LIVE player so it sits near the offline normalised level */
+  /**
+   * gain trim applied by the LIVE player so every mood sits at about -26.5 dBFS RMS at the output of the music bus (after MUSIC_BUS). Measured live in
+   * headless Chromium with trim 1 (seed 1): spooky-fun -28.3, hype -25.2, dramatic -25.2, cozy -27.9, cursed -26.4 dB.
+   */
   trim: number
 }
 
@@ -141,7 +144,7 @@ export const MOODS: Record<MusicMood, MoodDef> = {
     leadRest: 0.4,
     inst: { bass: 'pluckBass', pad: 'padSoft', lead: 'bell', arp: 'pluck', kick: 'kickSoft', snare: 'clap', hat: 'hatSoft' },
     pump: false,
-    trim: 1,
+    trim: 1.23,
   },
   hype: {
     label: 'Hype',
@@ -168,7 +171,7 @@ export const MOODS: Record<MusicMood, MoodDef> = {
     leadRest: 0.25,
     inst: { bass: 'sawBass', pad: 'padString', lead: 'stab', arp: 'pluck', kick: 'kick', snare: 'clap', hat: 'hat' },
     pump: true,
-    trim: 1,
+    trim: 0.86,
   },
   dramatic: {
     label: 'Dramatic',
@@ -195,7 +198,7 @@ export const MOODS: Record<MusicMood, MoodDef> = {
     leadRest: 0.3,
     inst: { bass: 'subBass', pad: 'padString', lead: 'strings', arp: 'pluck', kick: 'timpani', snare: 'clap', hat: 'hatSoft' },
     pump: false,
-    trim: 1,
+    trim: 0.86,
   },
   cozy: {
     label: 'Cozy',
@@ -224,7 +227,7 @@ export const MOODS: Record<MusicMood, MoodDef> = {
     leadRest: 0.5,
     inst: { bass: 'subBass', pad: 'keys', lead: 'keys', arp: 'keys', kick: 'kickSoft', snare: 'rim', hat: 'hatSoft' },
     pump: false,
-    trim: 1,
+    trim: 1.17,
   },
   cursed: {
     label: 'Cursed',
