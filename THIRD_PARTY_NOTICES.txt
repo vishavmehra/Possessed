@@ -10,15 +10,90 @@ copyright line was read from the package's own LICENSE / NOTICE file (or README 
 file ships). Vendored files were checked against public/mindar/v1.2.5/LICENSE-mind-ar.txt,
 PROVENANCE.txt, licence headers inside the files, and SHA-256 comparison with node_modules.
 "UNKNOWN" means the value could not be verified from files on disk. This file is not legal advice.
+Licence lookups on official sources (package repository, official site, model card) were added on
+2026-11-25 and are cited inline with their URL.
+
+
+RISK NOTES FOR PUBLISHING THIS REPOSITORY UNDER MIT (read first)
+=================================================================
+
+The project LICENSE is MIT ("Copyright (c) 2026 The Possessed authors"). MIT covers only the
+project's own code. Third-party code keeps its own licence. The items below need action or a
+decision before public release.
+
+RISK 1 (HIGH, action needed): eSpeak NG is GPL-3.0-or-later and IS bundled into our build output.
+  - Licence source: https://github.com/espeak-ng/espeak-ng (README "License Information": "eSpeak NG
+    Text-to-Speech is released under the GPL version 3 or later license"; licence text:
+    https://github.com/espeak-ng/espeak-ng/blob/master/COPYING).
+  - How it gets in: kokoro-js 1.2.1 -> phonemizer 1.2.1 (https://github.com/xenova/phonemizer.js,
+    "Simple text to phones converter using eSpeak NG"). node_modules/phonemizer/dist/phonemizer.js
+    (1,322,380 bytes) is an Emscripten build of eSpeak NG with its wasm and the espeak-ng-data
+    files embedded inline (42 FS_createPath calls building /usr/share/espeak-ng-data/...).
+    phonemizer's own package.json and LICENSE say Apache-2.0 and do not mention GPL; that label
+    does not change the licence of the embedded eSpeak NG code.
+  - Bundled or runtime-loaded: BUNDLED. src/workers/kokoro.worker.ts imports kokoro-js statically,
+    and the existing build output dist/_app/kokoro.worker-BevxUROR.js (2,218,429 bytes, built
+    2026-11-25 15:49) contains the string "espeak-ng-data". It is a separate lazy worker chunk that
+    only loads when the opt-in HD (Kokoro) voice is used, but it is still a file we serve, so any
+    deployment of dist/ conveys eSpeak NG object code to every browser that loads it.
+  - What this means for the MIT repo:
+    a) The source repository does not contain eSpeak NG (it is only an npm dependency), so the
+       project's own source can stay MIT. MIT and Apache-2.0 are GPL-3-compatible.
+    b) The deployed build is a different matter. The kokoro worker chunk combines our code,
+       kokoro-js, transformers.js and eSpeak NG into one file, so that chunk must be distributed
+       under GPL-3.0-or-later terms: ship the GPL-3 licence text with the deployment and offer the
+       Corresponding Source of the eSpeak NG / phonemizer build (GPL-3 section 6), for example a
+       public link to the exact upstream sources and versions.
+    c) Do NOT state that the whole deployed app is "MIT only" while this chunk is included.
+  - Options: (1) keep Kokoro and add the GPL-3 notice + source offer to the deployed site and the
+    README; (2) replace phonemizer with a non-GPL phonemiser (kokoro-js does not offer this in
+    1.2.1); (3) drop the Kokoro HD voice and keep Web Speech only. Choosing is a project decision.
+
+RISK 2 (MEDIUM, decision needed): GSAP is proprietary (free), not open source.
+  - Licence: Webflow "GSAP Standard License", https://gsap.com/standard-license (effective
+    2025-04-30, last modified 2025-05-30). package.json "license": "Standard 'no charge' license:
+    https://gsap.com/standard-license."
+  - Terms in short: worldwide, non-exclusive, no-charge licence to use GSAP on any website or web
+    app, commercial use included (FAQ: "Commercial usage is covered under the standard license").
+    Prohibited: using GSAP in no-code visual animation builders that compete with Webflow;
+    reverse engineering it to build such products; removing or altering GSAP's proprietary
+    notices. Webflow may change the terms and may terminate the licence for non-compliance.
+  - For this project: a public open-source repo and a free hackathon demo are Permitted Uses
+    (Possessed is not a visual animation builder). The repo only lists gsap as an npm dependency
+    and does not vendor its source, which is fine. GSAP itself cannot be relicensed as MIT, so it
+    must stay listed as third-party here. The required notice survives the build: the built
+    dist/_app/vendor-gsap-Czschl--.js keeps "@license Copyright 2008-2026, GreenSock ... Subject to
+    the terms at https://gsap.com/standard-license"; keep it that way (do not strip @license
+    comments in minification).
+  - Residual risk: GSAP is not OSI-approved, so anyone who forks the repo under MIT still needs
+    to follow Webflow's terms for GSAP. Mention this in the README if the repo is promoted as
+    "fully open source".
+
+RISK 3 (LOW, verify): public/models/magic_touch.tflite has no licence file of its own.
+  - Google's official Interactive Segmenter page
+    (https://developers.google.com/edge/mediapipe/solutions/vision/interactive_segmenter) now links
+    the MagicTouch model and model card to
+    https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch, whose model
+    card metadata says "license: apache-2.0". That repository ships the newer v2 bundle
+    (interactive_segmentation.task, 768x768 int8) plus the upstream Google "Model Card
+    MagicTouch.pdf" (2023-03-13) that documents the v1 512x512x4 float model.
+  - Our file is the v1 float32 model (6,227,884 bytes) downloaded from
+    storage.googleapis.com/mediapipe-models/..., which shows no licence itself. Apache-2.0 is the
+    most likely licence (same model family, Google-published, Apache-2.0 on the official model
+    card), but the v1 PDF model card was not read here, so the v1 file's licence is not verified.
+    Apache-2.0 is MIT-compatible; if it is confirmed, keep this notice and the attribution.
+
+RISK 4 (NONE found): Kokoro-82M weights are Apache-2.0 (see section A notes).
 
 
 FLAGGED: LICENCES OTHER THAN MIT / BSD / Apache-2.0 / ISC
 ---------------------------------------------------------
 
 1. gsap 3.15.1 and @gsap/react 2.1.2
-   Licence: GreenSock Standard "no charge" licence (proprietary, not open source),
-   https://gsap.com/standard-license. No licence file ships in either package; the terms are only
-   linked from package.json / README. Review the linked terms for this use.
+   Licence: Webflow GSAP Standard License (proprietary, no charge, not open source),
+   https://gsap.com/standard-license (effective 2025-04-30). No licence file ships in either
+   package; the terms are linked from package.json and the @license header. Allowed for this
+   project; see RISK 2.
 
 2. mediabunny 1.66.0
    Licence: MPL-2.0 (file-level weak copyleft). Using it unmodified is fine; if any Mediabunny
@@ -32,15 +107,17 @@ FLAGGED: LICENCES OTHER THAN MIT / BSD / Apache-2.0 / ISC
 4. postprocessing 6.39.6
    Licence: Zlib. Permissive, flagged only because it is outside the list above.
 
-5. kokoro-js 1.2.1 -> phonemizer 1.2.1 (transitive, NEEDS REVIEW)
-   phonemizer's package.json and LICENSE say Apache-2.0, but its README describes it as using
-   "eSpeak NG", and node_modules/phonemizer/dist/phonemizer.js contains an Emscripten module that
-   loads "/usr/share/espeak-ng-data". The eSpeak NG licence is not shipped in the package:
-   UNKNOWN from files on disk. eSpeak NG upstream is believed to be GPL-3.0-or-later; this is NOT
-   verified here and must be checked before distribution.
+5. kokoro-js 1.2.1 -> phonemizer 1.2.1 -> eSpeak NG (transitive, GPL-3.0-or-later, BUNDLED)
+   phonemizer's package.json and LICENSE say Apache-2.0, but dist/phonemizer.js embeds an
+   Emscripten build of eSpeak NG (wasm + espeak-ng-data). eSpeak NG licence: GPL-3.0-or-later,
+   verified at https://github.com/espeak-ng/espeak-ng (README "License Information", COPYING).
+   Its getopt.c (Windows only, not part of the wasm use here) is BSD-2-Clause per the same README.
+   The code is inlined into our kokoro worker chunk. See RISK 1 for the obligation.
 
 6. public/models/magic_touch.tflite
-   Licence: UNKNOWN. No licence file is stored with the model (see section B).
+   Licence: probably Apache-2.0 (official model card at
+   https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch, linked from
+   Google's Interactive Segmenter docs), not verified for the exact v1 file. See RISK 3.
 
 
 A. RUNTIME DEPENDENCIES (package.json "dependencies")
@@ -51,7 +128,7 @@ Name                                 | Version  | Licence     | Copyright line (
 @fontsource-variable/space-grotesk   | 5.3.0    | OFL-1.1     | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) (LICENSE)
 @fontsource-variable/unbounded       | 5.3.0    | OFL-1.1     | Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded) (LICENSE)
 @fontsource/space-mono               | 5.3.0    | OFL-1.1     | Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono) (LICENSE)
-@gsap/react                          | 2.1.2    | GreenSock Standard "no charge" (see flag 1) | Copyright (c) 2008-2025, GreenSock. All rights reserved. (README.md; no licence file)
+@gsap/react                          | 2.1.2    | Webflow GSAP Standard License, no charge, proprietary (see flag 1, RISK 2) | Copyright (c) 2008-2025, GreenSock. All rights reserved. (README.md; no licence file)
 @mediapipe/tasks-vision              | 1.2.3    | Apache-2.0  | UNKNOWN (no LICENSE/NOTICE file in package; package.json author: mediapipe@google.com)
 @react-three/drei                    | 10.7.9   | MIT         | Copyright (c) 2020 react-spring (LICENSE)
 @react-three/fiber                   | 9.8.2    | MIT         | UNKNOWN (no LICENSE file in package; package.json author: Paul Henschel)
@@ -59,7 +136,7 @@ Name                                 | Version  | Licence     | Copyright line (
 class-variance-authority             | 0.7.1    | Apache-2.0  | Copyright 2022 Joe Bell (LICENSE appendix)
 clsx                                 | 2.1.1    | MIT         | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) (license)
 dexie                                | 4.4.7    | Apache-2.0  | Copyright (c) 2014-2017 David Fahlander (NOTICE)
-gsap                                 | 3.15.1   | GreenSock Standard "no charge" (see flag 1) | Copyright (c) 2008-2026, GreenSock. All rights reserved. (README.md; no licence file)
+gsap                                 | 3.15.1   | Webflow GSAP Standard License, no charge, proprietary (see flag 1, RISK 2) | Copyright (c) 2008-2026, GreenSock. All rights reserved. (README.md; no licence file)
 kokoro-js                            | 1.2.1    | Apache-2.0  | UNKNOWN (LICENSE appendix is the unfilled template "Copyright [yyyy] [name of copyright owner]"; package.json author: hexgrad)
 lucide-react                         | 1.74.0   | ISC         | Copyright (c) 2026 Lucide Icons and Contributors; icons derived from Feather: MIT, Copyright (c) 2013-present Cole Bemis (LICENSE)
 mediabunny                           | 1.66.0   | MPL-2.0     | UNKNOWN (no copyright line in LICENSE or README; package.json author: Vanilagy)
@@ -81,7 +158,15 @@ Notes:
   @huggingface/transformers 3.8.1 Apache-2.0 (LICENSE present); phonemizer 1.2.1 Apache-2.0 (LICENSE present).
 - kokoro-js downloads model weights at runtime from the Hugging Face repo
   onnx-community/Kokoro-82M-v1.0-ONNX (src/engine/voice/kokoroProtocol.ts). The weights are not stored
-  in this repository. Their licence: UNKNOWN from files on disk.
+  in this repository or in dist/.
+  Licence: Apache-2.0.
+    - ONNX repo model card metadata "license: apache-2.0", base_model hexgrad/Kokoro-82M:
+      https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX (README.md front matter)
+    - Original weights, model card metadata "license: apache-2.0" and text "Apache-licensed
+      weights": https://huggingface.co/hexgrad/Kokoro-82M
+  The hexgrad model card also lists CC BY training audio (Koniwa tnc, CC BY 3.0; SIWIS, CC BY 4.0).
+  That applies to the training data, which we do not redistribute; credit is given on the model
+  card. No conflict with MIT.
 
 
 B. VENDORED FILES UNDER public/
@@ -113,8 +198,14 @@ public/models/magic_touch.tflite
               (scripts/copy-mediapipe.mjs)
   SHA-256   : e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25
   Version   : float32/1 (from the source URL)
-  Licence   : UNKNOWN (no licence file stored with the model; check Google's model card)
-  Copyright : UNKNOWN
+  Size      : 6,227,884 bytes (matches the v1 ~6 MB 512x512x4 float model described in Google's
+              2023-03-13 "Model Card MagicTouch.pdf")
+  Licence   : Probably Apache-2.0, NOT verified for this exact v1 file. The official model card
+              linked from https://developers.google.com/edge/mediapipe/solutions/vision/interactive_segmenter
+              is https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch
+              ("license: apache-2.0"), which hosts the v2 bundle and the v1 PDF model card. The GCS
+              download URL itself carries no licence. See RISK 3.
+  Copyright : Google (publisher per the model card); exact copyright line UNKNOWN
 
 
 C. PROJECT-MADE ASSETS (not third-party)
