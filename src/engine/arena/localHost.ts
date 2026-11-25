@@ -37,6 +37,7 @@ export class LocalRoomHost {
   private selfHandlers: LinkHandlers | null = null
   private alarmTimer: ReturnType<typeof setTimeout> | undefined
   private readonly sweepTimer: ReturnType<typeof setInterval>
+  private readonly scheduleTimers = new Set<ReturnType<typeof setTimeout>>()
   private disposed = false
 
   private constructor(
@@ -109,6 +110,8 @@ export class LocalRoomHost {
     this.disposed = true
     clearTimeout(this.alarmTimer)
     clearInterval(this.sweepTimer)
+    for (const t of this.scheduleTimers) clearTimeout(t)
+    this.scheduleTimers.clear()
     this.ch.close()
     this.selfHandlers = null
   }
@@ -163,10 +166,12 @@ export class LocalRoomHost {
   private transport(): EngineTransport {
     return {
       send: (peerId, msg) => {
+        if (this.disposed) return
         if (peerId === SELF) this.toSelf(msg)
         else this.ch.postMessage({ k: 's2c', to: peerId, raw: encodeMsg(msg) } satisfies LocalEnvelope)
       },
       broadcast: (msg) => {
+        if (this.disposed) return
         if (this.peers.get(SELF)?.role) this.toSelf(msg)
         this.ch.postMessage({ k: 's2c', to: '*', raw: encodeMsg(msg) } satisfies LocalEnvelope)
       },
@@ -192,7 +197,13 @@ export class LocalRoomHost {
         this.alarmTimer = setTimeout(() => this.engine.alarm(), Math.min(2 ** 31 - 1, Math.max(0, at - this.deps.now())))
       },
       schedule: (ms, fn) => {
-        setTimeout(fn, ms)
+        if (this.disposed) return
+        const t = setTimeout(() => {
+          this.scheduleTimers.delete(t)
+          if (this.disposed) return
+          fn()
+        }, ms)
+        this.scheduleTimers.add(t)
       },
       closePeer: () => {},
       expire: () => this.destroy(),
