@@ -60,7 +60,7 @@ export interface RateSpec {
   /** tokens added per second */
   refillPerSec: number
 }
-export type RateClass = SpiritTask | 'whisper_post' | 'whisper_get'
+export type RateClass = SpiritTask | 'whisper_post' | 'whisper_get' | 'whisper_product' | 'ai_call'
 
 /** per-IP token buckets. Public Haunt /ask is stricter than brand workflows (docs/16 §21). */
 export const RATE_LIMITS: Record<RateClass, RateSpec> = {
@@ -71,7 +71,17 @@ export const RATE_LIMITS: Record<RateClass, RateSpec> = {
   script: { capacity: 6, refillPerSec: 0.1 },
   whisper_post: { capacity: 20, refillPerSec: 0.5 },
   whisper_get: { capacity: 30, refillPerSec: 1 },
+  /** writes per productId across ALL addresses (security review finding 5): bounds how fast anyone can flood one
+   *  product's Whispers. Keyed by a salted hash of the productId, not by IP. */
+  whisper_product: { capacity: 60, refillPerSec: 60 / 3600 },
+  /** live provider calls per address per day, every retry and repair counted (finding 6). Past it the address gets
+   *  the labelled offline spirit, never a 429. A busy shared NAT can reach it; raise it if that happens. */
+  ai_call: { capacity: 100, refillPerSec: 100 / 86_400 },
 }
+
+/** live provider calls per UTC day when production leaves AI_DAILY_CALL_BUDGET unset (finding 6). A DECISION:
+ *  bounds a bad day's spend; set AI_DAILY_CALL_BUDGET to override (dev stays unlimited). */
+export const DEFAULT_PRODUCTION_DAILY_CALL_BUDGET = 2000
 
 /** request body caps in bytes. /identify carries a base64 image crop (schema allows 2.8M chars). */
 export const BODY_LIMITS = { default: 131_072, identify: 3_145_728, whisper: 8_192 } as const
@@ -131,7 +141,40 @@ export interface Config {
   rateSalt: string
 }
 
+const DEV_ENVIRONMENTS = new Set(['development', 'dev', 'local'])
+
+/**
+ * Fail closed (security review finding 2): only an explicit development value turns production off. Unset stays
+ * development so the test harness and a bare local run keep working; the committed wrangler.toml sets "production",
+ * so `wrangler deploy` is safe by default and local dev opts out (worker/.dev.vars or `wrangler dev --var`).
+ */
+function isProduction(value: string | undefined): boolean {
+  const v = (value ?? '').trim().toLowerCase()
+  return v !== '' && !DEV_ENVIRONMENTS.has(v)
+}
+
+/** public salt for local development only (finding 11) */
+const DEV_RATE_SALT = 'possessed-spirit'
+/** last resort for a production isolate with no secret at all: random, stable for this isolate only */
+const ISOLATE_RATE_SALT = `isolate|${crypto.randomUUID()}`
+
+/**
+ * Salt for the IP hash behind every rate-limit bucket (finding 11). RATE_LIMIT_SALT wins. Production never uses the
+ * public development salt: without RATE_LIMIT_SALT it derives one from the Worker's secrets (stable across
+ * isolates, so KV buckets keep working, and unknown to anyone without those secrets), and with no secret at all it
+ * uses a random per-isolate salt. Only ever used as SHA-256 input; never log or return it.
+ */
+export function resolveRateSalt(env: Env): string {
+  const explicit = env.RATE_LIMIT_SALT?.trim()
+  if (explicit) return explicit
+  if (!isProduction(env.ENVIRONMENT)) return DEV_RATE_SALT
+  const secrets = [env.ANTHROPIC_API_KEY, env.GEMINI_API_KEY, env.WHISPERS_READ_TOKEN, env.AUTH_COOKIE_SECRET, env.GOOGLE_CLIENT_SECRET]
+    .map((s) => s?.trim() ?? '')
+  return secrets.some(Boolean) ? `derived|${secrets.join('|')}` : ISOLATE_RATE_SALT
+}
+
 export function loadConfig(env: Env): Config {
+  const production = isProduction(env.ENVIRONMENT)
   const gemini = looksLikeKey(env.GEMINI_API_KEY) ? env.GEMINI_API_KEY.trim() : undefined
   const anthropic = looksLikeKey(env.ANTHROPIC_API_KEY) ? env.ANTHROPIC_API_KEY.trim() : undefined
   const attemptCap = intEnv(env.AI_REQUEST_TIMEOUT_MS, 1000, 60_000)
@@ -158,7 +201,7 @@ export function loadConfig(env: Env): Config {
   }
 
   return {
-    production: (env.ENVIRONMENT ?? 'development').toLowerCase() === 'production',
+    production,
     keys: { gemini, anthropic },
     configured: { gemini: !!gemini, anthropic: !!anthropic },
     models: {
@@ -173,11 +216,11 @@ export function loadConfig(env: Env): Config {
     budgets,
     cacheEnabled: (env.AI_CACHE_ENABLED ?? 'true').toLowerCase() !== 'false',
     rateLimitEnabled: (env.RATE_LIMIT_ENABLED ?? 'true').toLowerCase() !== 'false',
-    dailyCallBudget: intEnv(env.AI_DAILY_CALL_BUDGET, 0, 10_000_000),
+    dailyCallBudget: intEnv(env.AI_DAILY_CALL_BUDGET, 0, 10_000_000) ?? (production ? DEFAULT_PRODUCTION_DAILY_CALL_BUDGET : undefined),
     allowedOrigins: origins,
     whisperRetentionDays: intEnv(env.WHISPER_RETENTION_DAYS, 1, 3650) ?? 90,
     whispersReadToken: env.WHISPERS_READ_TOKEN?.trim() || undefined,
-    rateSalt: env.RATE_LIMIT_SALT?.trim() || 'possessed-spirit',
+    rateSalt: resolveRateSalt(env),
   }
 }
 

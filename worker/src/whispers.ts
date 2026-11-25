@@ -1,6 +1,7 @@
 /**
- * Whispers: anonymous shopper question log (docs/16 §5.5, §18.7). A record holds the scrubbed question, the
- * creature's answer, a language tag and a timestamp. Never an IP, user agent, token or any identifier.
+ * Whispers: anonymous shopper question log (docs/16 §5.5, §18.7). A record holds the scrubbed question, a language
+ * tag and a timestamp. Never an IP, user agent, token or any identifier. POST /whispers does NOT store a
+ * caller-written answer (security review finding 5): the Worker cannot vouch that the creature said it.
  * Storage: KV when bound (one key per whisper, newest first, TTL = retention), otherwise per-isolate memory.
  * ponytail: KV lists cost one subrequest per item, so GET is capped at 50; add D1 for real analytics later.
  */
@@ -19,12 +20,25 @@ const seg = (productId: string) => productId.replace(/[^A-Za-z0-9_-]/g, '_').sli
 export class MemoryWhispers implements WhisperStore {
   readonly kind = 'memory' as const
   private byProduct = new Map<string, Whisper[]>()
-  constructor(private readonly perProductCap = 1000) {}
+  /**
+   * Bounded per isolate (security review finding 5): at most `maxProducts` products (least recently written is
+   * evicted first) and `perProductCap` newest whispers each, so posts under random productIds cannot grow memory.
+   */
+  constructor(
+    private readonly perProductCap = 200,
+    private readonly maxProducts = 100,
+  ) {}
   async add(w: Whisper): Promise<void> {
     const arr = this.byProduct.get(w.productId) ?? []
     arr.unshift(w)
     if (arr.length > this.perProductCap) arr.length = this.perProductCap
+    this.byProduct.delete(w.productId)
     this.byProduct.set(w.productId, arr)
+    while (this.byProduct.size > this.maxProducts) {
+      const oldest = this.byProduct.keys().next().value
+      if (oldest === undefined) break
+      this.byProduct.delete(oldest)
+    }
   }
   async list(productId: string, limit: number) {
     const arr = this.byProduct.get(productId) ?? []

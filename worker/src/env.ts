@@ -65,6 +65,7 @@ export interface Env {
   SPIRIT_ROUTE_ASK?: string
 
   /* limits / behaviour */
+  /** "development" | "dev" | "local" = development; any other non-blank value = production (fail closed). wrangler.toml commits "production". */
   ENVIRONMENT?: string
   /** comma separated extra allowed CORS origins (production site) */
   ALLOWED_ORIGINS?: string

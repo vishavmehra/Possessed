@@ -46,13 +46,28 @@ export class MemoryLru implements CacheStore {
   }
 }
 
+/**
+ * KV-backed cache that never throws (security review finding 4): a KV outage or exhausted write quota degrades to
+ * the optional `fallback` store (or a miss / dropped write), instead of failing the request with a 500.
+ */
 export class KvCache implements CacheStore {
   readonly kind = 'kv' as const
-  constructor(private readonly kv: KVNamespace) {}
-  get(key: string): Promise<string | null> {
-    return this.kv.get(`c:${key}`)
+  constructor(
+    private readonly kv: KVNamespace,
+    private readonly fallback?: CacheStore,
+  ) {}
+  async get(key: string): Promise<string | null> {
+    try {
+      return await this.kv.get(`c:${key}`)
+    } catch {
+      return this.fallback ? this.fallback.get(key).catch(() => null) : null
+    }
   }
-  put(key: string, value: string, ttlSec: number): Promise<void> {
-    return this.kv.put(`c:${key}`, value, { expirationTtl: Math.max(60, Math.trunc(ttlSec)) })
+  async put(key: string, value: string, ttlSec: number): Promise<void> {
+    try {
+      await this.kv.put(`c:${key}`, value, { expirationTtl: Math.max(60, Math.trunc(ttlSec)) })
+    } catch {
+      await this.fallback?.put(key, value, ttlSec).catch(() => undefined)
+    }
   }
 }

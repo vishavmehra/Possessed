@@ -60,7 +60,9 @@ function repairSuffix(previous: string, issues: string[]): string {
   ].join('\n')
 }
 
-export async function runTask<Req, Res>(def: TaskDef<Req, Res>, req: Req, rc: RunContext): Promise<Outcome<Res>> {
+export async function runTask<Req, Res>(def: TaskDef<Req, Res>, input: Req, rc: RunContext): Promise<Outcome<Res>> {
+  // trust boundary first: prompt, cache key, guardrails and the offline fallback all see the downgraded request
+  const req = def.untrust ? def.untrust(input) : input
   const cfg = rc.config
   const route = resolveRoute(cfg, def.task)
   const zero = { inputTokens: 0, outputTokens: 0 }

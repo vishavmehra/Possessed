@@ -35,8 +35,11 @@ const CONF1_RE = new RegExp(`[${Object.keys(CONFUSABLES_1TO1).join('')}]`, 'g')
  */
 export function normalizeForMatch(s: string): string {
   let t = s.normalize('NFKD')
-  t = t.replace(INVISIBLE, '').replace(COMBINING_AFTER_LATIN, '').replace(/़/g, '')
+  t = t.replace(INVISIBLE, '')
+  // fold look-alikes BEFORE stripping accents, so a mark on a Cyrillic/Greek look-alike ("с́ure") is
+  // stripped like a Latin accent once the letter has become Latin
   t = t.replace(CONF_RE, (c) => CONFUSABLES[c] ?? c)
+  t = t.replace(COMBINING_AFTER_LATIN, '').replace(/़/g, '')
   t = t.replace(/[‘’‛ʼ`´]/g, "'").replace(/[–—−]/g, '-')
   t = t.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
   t = t.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))

@@ -4,8 +4,12 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
 [vars]
-ENVIRONMENT = "development"
-# Production: set ENVIRONMENT = "production" and ALLOWED_ORIGINS = "https://your-site.example"
+# Deploys are production by default (strict CORS, GET /whispers closed without WHISPERS_READ_TOKEN). Any value other
+# than development / dev / local counts as production. Also set ALLOWED_ORIGINS = "https://your-site.example" unless
+# the site serves /api from the same origin.
+# Local dev opts out: put  ENVIRONMENT=development  in worker/.dev.vars (it overrides [vars] in `wrangler dev`),
+# or run  npx wrangler dev --var ENVIRONMENT:development
+ENVIRONMENT = "production"
 
 # Secrets are NEVER put here. Set them with:
 #   npx wrangler secret put GEMINI_API_KEY

@@ -20,12 +20,23 @@ import { WS_OPEN, type DurableObjectStateLike, type HibernatableWebSocket, type 
 
 /** hard ceiling on simultaneous sockets in one room (host + phones) */
 export const MAX_SOCKETS_PER_ROOM = 300
+/** simultaneous sockets from one network source (SECURITY-REVIEW finding 3); matches ARENA_MAX_VOTES_PER_SOURCE */
+export const ARENA_MAX_SOCKETS_PER_SOURCE = 32
+/** internal header the router sets to a salted hash of the caller's IP; any client-sent value is overwritten there */
+export const ARENA_SOURCE_HEADER = 'x-arena-source'
 const STORAGE_KEY = 'room'
 
 interface Attachment {
   readonly id: string
   readonly role: PeerRole
+  /** device id this socket is bound to; kept here so the binding survives hibernation (finding 8) */
+  readonly device?: string
+  /** network-source key from ARENA_SOURCE_HEADER (finding 3) */
+  readonly source?: string
 }
+
+/** the router sends a 16-hex-char hashIp; a missing or oversized value is ignored (no per-source caps) */
+const SourceKey = z.string().min(1).max(64)
 
 const InitBody = z.object({
   code: RoomCode,
@@ -78,12 +89,18 @@ export class ArenaRoom {
     if (url.pathname === '/ws') {
       if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 })
       if (!this.engine) return json({ error: 'not_found' }, 404)
-      if (this.ctx.getWebSockets().length >= MAX_SOCKETS_PER_ROOM) return json({ error: 'room_full' }, 503)
+      const sockets = this.ctx.getWebSockets()
+      if (sockets.length >= MAX_SOCKETS_PER_ROOM) return json({ error: 'room_full' }, 503)
+      const rawSource = request.headers.get(ARENA_SOURCE_HEADER)
+      const source = rawSource !== null && SourceKey.safeParse(rawSource).success ? rawSource : undefined
+      if (source !== undefined && sockets.filter((ws) => this.attachmentOf(ws).source === source).length >= ARENA_MAX_SOCKETS_PER_SOURCE) {
+        return json({ error: 'too_many_connections' }, 503)
+      }
       const Pair = (globalThis as unknown as { WebSocketPair: WebSocketPairCtor }).WebSocketPair
       const pair = new Pair()
       const [client, server] = [pair[0], pair[1]]
       this.ctx.acceptWebSocket(server)
-      server.serializeAttachment({ id: crypto.randomUUID(), role: null } satisfies Attachment)
+      server.serializeAttachment({ id: crypto.randomUUID(), role: null, ...(source !== undefined && { source }) } satisfies Attachment)
       return new Response(null, { status: 101, webSocket: client } as ResponseInit)
     }
 
@@ -99,7 +116,10 @@ export class ArenaRoom {
     }
     const att = this.attachmentOf(ws)
     // a binary frame is passed through as a non-string, which the protocol parser rejects as bad_json
-    this.engine.receive(att.id, att.role, typeof message === 'string' ? message : null)
+    this.engine.receive(att.id, att.role, typeof message === 'string' ? message : null, {
+      ...(att.device !== undefined && { device: att.device }),
+      ...(att.source !== undefined && { source: att.source }),
+    })
   }
 
   webSocketClose(ws: HibernatableWebSocket, code: number, reason: string): void {
@@ -123,13 +143,30 @@ export class ArenaRoom {
 
   private drop(ws: HibernatableWebSocket): void {
     const att = this.attachmentOf(ws)
+    // Forget ids whose sockets the runtime no longer lists, so the set stays bounded (finding 9). The socket being
+    // dropped now may still be listed until its close completes, which is why it is added after the prune.
+    if (this.gone.size > 0) {
+      const listed = new Set(this.ctx.getWebSockets().map((s) => this.attachmentOf(s).id))
+      for (const id of this.gone) if (!listed.has(id)) this.gone.delete(id)
+    }
     this.gone.add(att.id)
     this.engine?.leave(att.id, att.role)
   }
 
   private attachmentOf(ws: HibernatableWebSocket): Attachment {
     const a = ws.deserializeAttachment() as Partial<Attachment> | null
-    return { id: typeof a?.id === 'string' ? a.id : 'unknown', role: a?.role === 'host' || a?.role === 'voter' ? a.role : null }
+    return {
+      id: typeof a?.id === 'string' ? a.id : 'unknown',
+      role: a?.role === 'host' || a?.role === 'voter' ? a.role : null,
+      ...(typeof a?.device === 'string' && { device: a.device }),
+      ...(typeof a?.source === 'string' && { source: a.source }),
+    }
+  }
+
+  /** rewrite part of a live socket's attachment, keeping the rest (role, device and source must all survive) */
+  private patchAttachment(peerId: string, patch: Partial<Pick<Attachment, 'role' | 'device'>>): void {
+    const hit = this.live().find((p) => p.att.id === peerId)
+    hit?.ws.serializeAttachment({ ...hit.att, ...patch } satisfies Attachment)
   }
 
   private live(): Array<{ ws: HibernatableWebSocket; att: Attachment }> {
@@ -156,10 +193,8 @@ export class ArenaRoom {
         const data = encodeMsg(msg)
         for (const { ws, att } of this.live()) if (att.role) sendRaw(ws, data)
       },
-      setRole: (peerId, role) => {
-        const hit = this.live().find((p) => p.att.id === peerId)
-        hit?.ws.serializeAttachment({ id: peerId, role } satisfies Attachment)
-      },
+      setRole: (peerId, role) => this.patchAttachment(peerId, { role }),
+      setDevice: (peerId, device) => this.patchAttachment(peerId, { device }),
       audience: () => this.live().filter((p) => p.att.role === 'voter').length,
       persist: (s) => {
         void this.ctx.storage.put(STORAGE_KEY, s).catch(() => undefined)

@@ -1,9 +1,10 @@
 import { EMOTIONS } from '../../../shared/schemas'
 import type { ReelFormat, ScriptRequest } from '../../../shared/schemas'
 import { getPersonality } from '../../../shared/personalities'
-import { brandBlock, CORE, describeProduct, fence, jsonOnlyReminder, langBlock } from './common'
+import { brandBlock, CORE, DATA_FENCE_NOTE, describeProduct, fence, jsonOnlyReminder, langBlock } from './common'
 
-export const SCRIPT_PROMPT_VERSION = '1.0.0'
+// 1.1.0: product and brand data fenced as <untrusted_data> (SECURITY-REVIEW finding 7)
+export const SCRIPT_PROMPT_VERSION = '1.1.0'
 
 const FORMAT_GUIDE: Record<ReelFormat, string> = {
   roast_battle:
@@ -68,5 +69,5 @@ RULES:
   ]
     .filter(Boolean)
     .join('\n\n')
-  return { system: `${CORE}\n\n${langBlock(req.language)}\n\nTASK: reel script.\n${schema}`, user }
+  return { system: `${CORE}\n${DATA_FENCE_NOTE}\n\n${langBlock(req.language)}\n\nTASK: reel script.\n${schema}`, user }
 }

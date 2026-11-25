@@ -30,7 +30,9 @@ import type { RunContext } from './pipeline'
 import { createAnthropic } from './providers/anthropic'
 import { createGemini } from './providers/gemini'
 import type { FetchLike } from './providers/types'
-import { clientIp, KvBuckets, MemoryBuckets, RateLimiter } from './ratelimit'
+import { ProviderError } from './providers/types'
+import type { Provider } from './providers/types'
+import { clientIp, DailyCallBudget, KvBuckets, MemoryBuckets, RateLimiter } from './ratelimit'
 import type { BucketStore } from './ratelimit'
 import { PROMPT_VERSIONS, TASKS } from './tasks'
 import { KvWhispers, MemoryWhispers, safeEqual } from './whispers'
@@ -44,6 +46,8 @@ export interface HandlerDeps {
   cache?: CacheStore
   buckets?: BucketStore
   whispers?: WhisperStore
+  /** store for the global daily provider-call counter (tests); default KV when bound, else per-isolate memory */
+  callCounters?: BucketStore
   log?: Logger
 }
 
@@ -74,6 +78,8 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
   const memCache = new MemoryLru(500, now)
   const memBuckets = new MemoryBuckets()
   const memWhispers = new MemoryWhispers()
+  // own small store so the day counter is never evicted by per-IP buckets
+  const memCounters = new MemoryBuckets(64)
 
   return async function handle(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const started = now()
@@ -94,6 +100,7 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
     const buckets: BucketStore = deps.buckets ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV) : memBuckets)
     const whispers: WhisperStore = deps.whispers ?? (env.SPIRIT_KV ? new KvWhispers(env.SPIRIT_KV) : memWhispers)
     const limiter = new RateLimiter(buckets, now, cfg.rateSalt)
+    const dailyCalls = new DailyCallBudget(deps.callCounters ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV) : memCounters), now)
     const defer = (p: Promise<unknown>) => (ctx ? ctx.waitUntil(p) : void p.catch(() => undefined))
 
     const limit = async (klass: RateClass) => {
@@ -134,7 +141,14 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
 
       /* whispers */
       if (path === '/whispers') {
-        if (req.method === 'POST') return finish(await postWhisper(req, cfg, whispers, limit, requestId, cors, now))
+        if (req.method === 'POST') {
+          const limitProduct = async (productId: string) => {
+            if (!cfg.rateLimitEnabled) return
+            const d = await limiter.checkKey(productId, 'whisper_product', RATE_LIMITS.whisper_product)
+            if (!d.allowed) throw new SpiritError('RATE_LIMITED', 'Too many questions for this product right now. Please try later.', { headers: { 'retry-after': String(d.retryAfterSec) } })
+          }
+          return finish(await postWhisper(req, cfg, whispers, limit, limitProduct, requestId, cors, now))
+        }
         if (req.method === 'GET') return finish(await getWhispers(req, url, cfg, whispers, limit, requestId, cors))
         throw new SpiritError('METHOD_NOT_ALLOWED', 'Use GET or POST', { headers: { allow: 'GET, POST, OPTIONS' } })
       }
@@ -152,11 +166,34 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
       if (!parsed.success) throw new SpiritError('INVALID_INPUT', 'Request does not match the schema', { details: zodDetails(parsed.error.issues) })
       if (task === 'identify') checkImage(parsed.data.imageBase64, parsed.data.mimeType)
 
+      /* cost guard (security review finding 6): every real provider call, retries and repairs included, spends one
+         unit of this address's daily allowance and of the global daily budget. A refusal or a broken counter store
+         fails closed: the pipeline moves on and ends in the labelled offline spirit. */
+      let callsRefused = false
+      let realCalls = 0
+      const allowCall = async (): Promise<boolean> => {
+        if (cfg.rateLimitEnabled) {
+          const d = await limiter.check(clientIp(req), 'ai_call', RATE_LIMITS.ai_call).catch(() => null)
+          if (!d?.allowed) return false
+        }
+        return dailyCalls.take(cfg.dailyCallBudget)
+      }
+      const metered = (p: Provider): Provider => ({
+        id: p.id,
+        generate: async (model, input) => {
+          if (!(await allowCall())) {
+            callsRefused = true
+            throw new ProviderError('rate_limited', { label: 'call_budget' })
+          }
+          realCalls++
+          return p.generate(model, input)
+        },
+      })
       const rc: RunContext = {
         config: cfg,
         providers: {
-          ...(cfg.keys.gemini ? { gemini: createGemini(cfg.keys.gemini, fetchImpl, { thinkingLevel: cfg.geminiThinkingLevel }) } : {}),
-          ...(cfg.keys.anthropic ? { anthropic: createAnthropic(cfg.keys.anthropic, fetchImpl, { effort: cfg.anthropicEffort }) } : {}),
+          ...(cfg.keys.gemini ? { gemini: metered(createGemini(cfg.keys.gemini, fetchImpl, { thinkingLevel: cfg.geminiThinkingLevel })) } : {}),
+          ...(cfg.keys.anthropic ? { anthropic: metered(createAnthropic(cfg.keys.anthropic, fetchImpl, { effort: cfg.anthropicEffort })) } : {}),
         },
         cache,
         now,
@@ -164,7 +201,9 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         defer,
       }
       const outcome = await runTask(def, parsed.data, rc)
-      const meta: SpiritMeta = { requestId, latencyMs: now() - started, ...outcome.meta }
+      // the pipeline only sees a provider refusal: name the real reason and count only calls that went out
+      const budgetMeta = callsRefused && outcome.meta.mode === 'offline' ? { fallbackReason: 'budget_exceeded', attempts: realCalls } : {}
+      const meta: SpiritMeta = { requestId, latencyMs: now() - started, ...outcome.meta, ...budgetMeta }
       const headers: Record<string, string> = { ...cors, 'x-request-id': requestId, 'x-spirit-mode': meta.mode }
       if (meta.fallbackReason) headers['x-spirit-fallback'] = meta.fallbackReason
       return finish(jsonResponse({ ok: true, data: outcome.data, meta }, 200, headers), {
@@ -193,6 +232,7 @@ async function postWhisper(
   cfg: Config,
   store: WhisperStore,
   limit: (k: RateClass) => Promise<void>,
+  limitProduct: (productId: string) => Promise<void>,
   requestId: string,
   cors: Record<string, string>,
   now: () => number,
@@ -203,12 +243,13 @@ async function postWhisper(
   if (!p.success) throw new SpiritError('INVALID_INPUT', 'Request does not match the schema', { details: zodDetails(p.error.issues) })
   const question = scrubForStorage(p.data.question, 500).text
   if (!question) throw new SpiritError('INVALID_INPUT', 'Question is empty after cleaning')
-  const answer = p.data.answer ? scrubForStorage(p.data.answer, 600).text : undefined
+  // finding 5: writes per product are capped across all addresses
+  await limitProduct(p.data.productId)
+  // finding 5: `answer` is accepted by the contract but never stored; the Worker cannot vouch that the creature said it
   const whisper: Whisper = {
     id: `w_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
     productId: p.data.productId,
     question,
-    ...(answer ? { answer } : {}),
     language: p.data.language,
     ...(p.data.topicId ? { topicId: p.data.topicId } : {}),
     isDemo: false,

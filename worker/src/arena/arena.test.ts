@@ -5,7 +5,7 @@
  * NOT covered here (needs workerd / `wrangler dev`): the real WebSocketPair upgrade handshake.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ARENA_ROOM_TTL_MS, encodeMsg, parseServerMsg, type ClientMsg, type ServerMsg } from '../../../shared/arena/protocol'
+import { ARENA_ROOM_TTL_MS, MIDNIGHT_COOLDOWN_MS, MIDNIGHT_DURATION_MS, MIDNIGHT_LEAD_MS, encodeMsg, parseServerMsg, type ClientMsg, type ServerMsg } from '../../../shared/arena/protocol'
 import { ArenaRoom, MAX_SOCKETS_PER_ROOM } from './ArenaRoom'
 import type { DurableObjectNamespaceLike, DurableObjectStateLike, DurableObjectStorageLike, HibernatableWebSocket } from './cf'
 import { allowCreate, handleArena } from './router'
@@ -274,6 +274,54 @@ describe('ArenaRoom: a full round over (fake) sockets', () => {
   })
 })
 
+describe('ArenaRoom: Midnight Strike over (fake) sockets', () => {
+  it('the host strike reaches the host and every phone as one frame stamped at the same server time, and moves no vote', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    const host = hostJoins(room, ctx)
+    const p1 = voterJoins(room, ctx, 'dev-1')
+    const p2 = voterJoins(room, ctx, 'dev-2')
+    say(room, host, { t: 'round.start', durationMs: 30_000 })
+    say(room, p1, { t: 'vote', deviceId: 'dev-1', side: 'A' })
+
+    say(room, host, { t: 'midnight' })
+    const frames = [host, p1, p2].map((ws) => ws.of('midnight'))
+    for (const f of frames) expect(f).toHaveLength(1)
+    expect(frames[1]![0]).toEqual(frames[0]![0])
+    expect(frames[2]![0]).toEqual(frames[0]![0])
+    expect(frames[0]![0]).toMatchObject({ t: 'midnight', at: T0 + MIDNIGHT_LEAD_MS, durationMs: MIDNIGHT_DURATION_MS })
+    expect((await room.fetch(new Request('https://arena.internal/view')).then((r) => r.json())).room.round).toMatchObject({ a: 1, total: 1 })
+  })
+
+  it('a phone cannot strike, and the host cannot strike twice inside the cooldown', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    const host = hostJoins(room, ctx)
+    const p1 = voterJoins(room, ctx, 'dev-1')
+    say(room, p1, { t: 'midnight' })
+    expect(p1.of('error').at(-1)).toMatchObject({ code: 'not_host' })
+    expect(host.of('midnight')).toHaveLength(0)
+
+    say(room, host, { t: 'midnight' })
+    vi.advanceTimersByTime(MIDNIGHT_COOLDOWN_MS - 1)
+    say(room, host, { t: 'midnight' })
+    expect(host.of('error').at(-1)).toMatchObject({ code: 'rate_limited' })
+    expect(p1.of('midnight')).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    say(room, host, { t: 'midnight' })
+    expect(p1.of('midnight')).toHaveLength(2)
+  })
+
+  it('a socket that has not said hello is not sent a strike', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    const host = hostJoins(room, ctx)
+    const lurker = connect(ctx)
+    say(room, host, { t: 'midnight' })
+    expect(lurker.of('midnight')).toHaveLength(0)
+  })
+})
+
 describe('ArenaRoom: hibernation, alarms and expiry', () => {
   it('after the object is evicted and rebuilt from storage the round, the votes and the alarm survive', async () => {
     const first = await newRoom()
@@ -399,5 +447,148 @@ describe('router: /arena/new, /arena/:code, /arena/:code/ws', () => {
     let last: unknown
     for (let i = 0; i < 12; i++) last = await handleArena(post(body, '192.0.2.99'), { ARENA_ROOM: ns }, '/arena/new').catch((e) => e)
     expect(last).toMatchObject({ code: 'RATE_LIMITED' })
+  })
+})
+
+
+/* ───────────── security regressions (docs/_handoff/SECURITY-REVIEW.md findings 3, 8, 9, 10) ───────────── */
+
+describe('security: Durable Object side', () => {
+  /** a socket accepted for a request that came from network source `source` (what /ws stores in the attachment) */
+  function connectFrom(ctx: FakeCtx, source: string): FakeSocket {
+    const ws = new FakeSocket()
+    ctx.acceptWebSocket(ws)
+    ws.serializeAttachment({ id: `sock-${++seq}`, role: null, source })
+    return ws
+  }
+
+  it('finding 8: a socket keeps its device claim across hibernation and cannot vote as a fresh phone', async () => {
+    const first = await newRoom()
+    await init(first.room)
+    const host = hostJoins(first.room, first.ctx)
+    say(first.room, host, { t: 'round.start', durationMs: 60_000 })
+    const p = voterJoins(first.room, first.ctx, 'dev-1')
+    say(first.room, p, { t: 'vote', deviceId: 'dev-1', side: 'A' })
+
+    const woken = await newRoom({ ctx: new FakeCtx(first.ctx.storage, first.ctx.sockets) })
+    say(woken.room, p, { t: 'vote', deviceId: 'dev-2', side: 'A' })
+    expect(p.of('ack').at(-1)).toMatchObject({ ok: false, reason: 'invalid_device' })
+    say(woken.room, p, { t: 'hello.voter', deviceId: 'dev-3' })
+    expect(p.of('error').at(-1)).toMatchObject({ code: 'bad_state' })
+    const view = (await woken.room.fetch(new Request('https://arena.internal/view')).then((r) => r.json())).room
+    expect(view.round).toMatchObject({ a: 1, b: 0, total: 1 })
+  })
+
+  it('finding 9: the closed-socket set stays bounded across a connect-and-close loop', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    for (let i = 0; i < 200; i++) {
+      const ws = voterJoins(room, ctx, `loop-${i}`)
+      room.webSocketClose(ws, 1000, '')
+    }
+    const gone = (room as unknown as { gone: Set<string> }).gone
+    expect(gone.size).toBeLessThanOrEqual(1)
+    // the audience and the remaining sockets are still right
+    const keep = voterJoins(room, ctx, 'stay')
+    expect(keep.of('welcome')[0]?.room.audience).toBe(1)
+  })
+
+  it('finding 3: one network source cannot hold more than its share of the room sockets', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    const { ARENA_MAX_SOCKETS_PER_SOURCE } = await import('./ArenaRoom')
+    expect(ARENA_MAX_SOCKETS_PER_SOURCE).toBeGreaterThan(0)
+    expect(ARENA_MAX_SOCKETS_PER_SOURCE).toBeLessThan(MAX_SOCKETS_PER_ROOM)
+    for (let i = 0; i < ARENA_MAX_SOCKETS_PER_SOURCE; i++) connectFrom(ctx, 'src-flood')
+    const res = await room.fetch(new Request('https://arena.internal/ws', { headers: { upgrade: 'websocket', 'x-arena-source': 'src-flood' } }))
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: 'too_many_connections' })
+  })
+
+  it('finding 3: /ws stores the network source in the socket attachment', async () => {
+    const { room, ctx } = await newRoom()
+    await init(room)
+    class Pair {
+      0 = new FakeSocket()
+      1 = new FakeSocket()
+    }
+    vi.stubGlobal('WebSocketPair', Pair)
+    try {
+      // Node's Response refuses status 101 (only workerd allows it); the accept already happened by then.
+      await room.fetch(new Request('https://arena.internal/ws', { headers: { upgrade: 'websocket', 'x-arena-source': 'src-home' } })).catch(() => null)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(ctx.sockets).toHaveLength(1)
+    expect(ctx.sockets[0]!.deserializeAttachment()).toMatchObject({ role: null, source: 'src-home' })
+  })
+
+  it('finding 3: phones behind one address get a bounded number of accepted votes per round', async () => {
+    const { ARENA_MAX_VOTES_PER_SOURCE } = await import('../../../shared/arena/protocol')
+    const { room, ctx } = await newRoom()
+    await init(room)
+    const host = hostJoins(room, ctx)
+    say(room, host, { t: 'round.start', durationMs: 60_000 })
+    const acks: Array<{ ok: boolean; reason?: string }> = []
+    for (let i = 0; i < ARENA_MAX_VOTES_PER_SOURCE + 3; i++) {
+      const ws = connectFrom(ctx, 'src-script')
+      say(room, ws, { t: 'hello.voter', deviceId: `bot-${i}` })
+      say(room, ws, { t: 'vote', deviceId: `bot-${i}`, side: 'A' })
+      acks.push(ws.of('ack')[0]!)
+      room.webSocketClose(ws, 1000, '') // open, vote, close: the loop from the review
+    }
+    expect(acks.filter((a) => a.ok)).toHaveLength(ARENA_MAX_VOTES_PER_SOURCE)
+    expect(acks.slice(ARENA_MAX_VOTES_PER_SOURCE).every((a) => a.reason === 'capacity')).toBe(true)
+    const honest = connectFrom(ctx, 'src-other')
+    say(room, honest, { t: 'hello.voter', deviceId: 'real-phone' })
+    say(room, honest, { t: 'vote', deviceId: 'real-phone', side: 'B' })
+    expect(honest.of('ack')[0]).toMatchObject({ ok: true, side: 'B' })
+  })
+})
+
+describe('security: router side', () => {
+  const missingRooms: DurableObjectNamespaceLike = { idFromName: (n) => n, get: () => ({ fetch: async () => new Response('{"error":"not_found"}', { status: 404 }) }) }
+  const view = (code: string, ip: string, ns = missingRooms) =>
+    handleArena(new Request(`https://w.example/arena/${code}`, { headers: { 'cf-connecting-ip': ip } }), { ARENA_ROOM: ns }, `/arena/${code}`).catch((e: unknown) => e)
+
+  it('finding 10: GET /arena/:code is rate-limited per address (room-code scanning)', async () => {
+    const codes: unknown[] = []
+    for (let i = 0; i < 200; i++) codes.push(await view('ACD34', '203.0.113.50'))
+    expect(codes[0]).toMatchObject({ code: 'NOT_FOUND' })
+    expect(codes.at(-1)).toMatchObject({ code: 'RATE_LIMITED' })
+    expect(await view('ACD34', '203.0.113.51')).toMatchObject({ code: 'NOT_FOUND' }) // another address is unaffected
+  })
+
+  it('finding 10: the WebSocket upgrade is rate-limited per address', async () => {
+    const ok: DurableObjectNamespaceLike = { idFromName: (n) => n, get: () => ({ fetch: async () => new Response(null, { status: 200 }) }) }
+    const up = () =>
+      handleArena(new Request('https://w.example/arena/ACD34/ws', { headers: { upgrade: 'websocket', 'cf-connecting-ip': '203.0.113.60' } }), { ARENA_ROOM: ok }, '/arena/ACD34/ws').catch((e: unknown) => e)
+    const results: unknown[] = []
+    for (let i = 0; i < 200; i++) results.push(await up())
+    expect(results[0]).toBeInstanceOf(Response)
+    expect(results.at(-1)).toMatchObject({ code: 'RATE_LIMITED' })
+  })
+
+  it('finding 10: an injected shared limiter is consulted for every arena route class', async () => {
+    const seen: string[] = []
+    const rateLimit = async (klass: string) => (seen.push(klass), { allowed: false, state: { tokens: 0, ts: 0 }, retryAfterSec: 7 })
+    const env = { ARENA_ROOM: missingRooms }
+    const post = new Request('https://w.example/arena/new', { method: 'POST', body: '{}', headers: { 'cf-connecting-ip': '203.0.113.70' } })
+    await expect(handleArena(post, env, '/arena/new', {}, { rateLimit })).rejects.toMatchObject({ code: 'RATE_LIMITED' })
+    await expect(handleArena(new Request('https://w.example/arena/ACD34'), env, '/arena/ACD34', {}, { rateLimit })).rejects.toMatchObject({ code: 'RATE_LIMITED' })
+    const ws = new Request('https://w.example/arena/ACD34/ws', { headers: { upgrade: 'websocket' } })
+    await expect(handleArena(ws, env, '/arena/ACD34/ws', {}, { rateLimit })).rejects.toMatchObject({ code: 'RATE_LIMITED', headers: { 'retry-after': '7' } })
+    expect(seen).toEqual(['arena_new', 'arena_view', 'arena_ws'])
+  })
+
+  it('finding 3: the upgrade carries a salted hash of the caller address and overwrites a forged one', async () => {
+    const { hashIp } = await import('../ratelimit')
+    let forwarded: Request | null = null
+    const ns: DurableObjectNamespaceLike = { idFromName: (n) => n, get: () => ({ fetch: async (input) => ((forwarded = input as Request), new Response(null, { status: 200 })) }) }
+    const req = new Request('https://w.example/arena/ACD34/ws', { headers: { upgrade: 'websocket', 'cf-connecting-ip': '198.51.100.80', 'x-arena-source': 'forged' } })
+    await handleArena(req, { ARENA_ROOM: ns, RATE_LIMIT_SALT: 'pepper' }, '/arena/ACD34/ws')
+    const src = (forwarded as Request | null)?.headers.get('x-arena-source')
+    expect(src).toBe(await hashIp('198.51.100.80', 'arena|pepper'))
+    expect(src).not.toContain('198.51.100.80')
   })
 })

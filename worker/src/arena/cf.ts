@@ -49,6 +49,10 @@ export interface ArenaEnv {
   ENVIRONMENT?: string
   /** comma separated extra allowed origins (production site) */
   ALLOWED_ORIGINS?: string
+  /** salt for the per-address hashes (shared with worker/src/config.ts) */
+  RATE_LIMIT_SALT?: string
+  /** 'false' turns the router's own fallback rate limits off (same switch as worker/src/config.ts) */
+  RATE_LIMIT_ENABLED?: string
 }
 
 export const WS_OPEN = 1

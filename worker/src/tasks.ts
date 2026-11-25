@@ -17,13 +17,15 @@ import {
   SpeakRequest,
   SpeakResponse,
 } from '../../shared/schemas'
-import type { Emotion, FaceAnchor, ProductFact, SpiritTask } from '../../shared/schemas'
+import type { BrandProfile, Emotion, FaceAnchor, ProductFact, SpiritTask } from '../../shared/schemas'
 import { defaultPersonalityForCategory } from '../../shared/personalities'
-import { detectOutputInjection } from '../../shared/guardrails/index'
+import { checkText, detectOutputInjection } from '../../shared/guardrails/index'
+import type { GuardrailContext } from '../../shared/guardrails/index'
 import { buildCutPlan, defaultCutHint, fuseSeed, offlineSpirit } from '../../shared/offline/index'
 import type { CutHint } from '../../shared/offline/index'
 import { guardAsk, guardFuse, guardScript, guardSpeak } from '../../shared/offline/guarded'
 import type { Guarded } from '../../shared/offline/guarded'
+import { fit } from '../../shared/offline/text'
 import { CACHE_TTL_SEC, GEN } from './config'
 import { clamp, isObj, ModelOutputError, num, oneOf, str, zodIssues } from './coerce'
 import { buildFusePrompt, FUSE_PROMPT_VERSION } from './prompts/fuse'
@@ -48,6 +50,11 @@ export interface TaskDef<Req, Res> {
   /** deterministic guardrails + grounding. Applied to live AND offline output. */
   guard(res: Res, req: Req): Guarded<Res>
   offline(req: Req): Res
+  /**
+   * trust boundary, applied by runTask before anything else (prompt, cache key, guardrails, offline). Request bodies
+   * are unauthenticated, so caller-supplied facts must never count as verified (SECURITY-REVIEW finding 1).
+   */
+  untrust?(req: Req): Req
   /** the object hashed into the cache key (default: the request) */
   cacheInput?(req: Req): unknown
   ttlSec: number
@@ -64,6 +71,37 @@ function validate<T>(schema: z.ZodType<T>, value: unknown): T {
 const need = (raw: unknown): Record<string, unknown> => {
   if (!isObj(raw)) throw new ModelOutputError(['top level must be a JSON object'])
   return raw
+}
+
+/* ───────────────────────── trust boundary ───────────────────────── */
+
+/**
+ * Nothing in the Worker authenticates a caller as the brand, so a fact in a request body is at most what the user or
+ * the label says: never `verified`, never a `verified_reference`. Brand banned words, rules and restrictions are kept
+ * (they only tighten the guardrails); only facts, which loosen them, are downgraded.
+ * Proper fix (human decision, SECURITY-REVIEW finding 1): brand-published facts held server-side per productId.
+ */
+function untrustFact(f: ProductFact): ProductFact {
+  return { ...f, verified: false, source: f.source === 'verified_reference' ? 'user_provided' : f.source }
+}
+const untrustFacts = (facts: ProductFact[]): ProductFact[] => facts.map(untrustFact)
+const untrustBrand = (b: BrandProfile): BrandProfile => ({ ...b, facts: untrustFacts(b.facts) })
+const withBrand = <T extends { brand?: BrandProfile }>(req: T, out: T): T => (req.brand ? { ...out, brand: untrustBrand(req.brand) } : out)
+
+/** /ask and /speak: identity facts and brand facts become unverified (returns a copy) */
+export function untrustRequestFacts<T extends { identity: { productFacts: ProductFact[] }; brand?: BrandProfile }>(req: T): T {
+  return withBrand(req, { ...req, identity: { ...req.identity, productFacts: untrustFacts(req.identity.productFacts) } })
+}
+
+type Parent = FuseRequest['a']
+const untrustParent = <P extends { identity: ProductIdentity }>(p: P): P => ({ ...p, identity: { ...p.identity, productFacts: untrustFacts(p.identity.productFacts) } })
+
+function untrustFuse(req: FuseRequest): FuseRequest {
+  return withBrand(req, { ...req, a: untrustParent<Parent>(req.a), b: untrustParent<Parent>(req.b) })
+}
+
+function untrustScript(req: ScriptRequest): ScriptRequest {
+  return withBrand(req, { ...req, creatures: req.creatures.map((c) => untrustParent(c)) })
 }
 
 /* ───────────────────────── identify ───────────────────────── */
@@ -137,6 +175,45 @@ export const identifyTask: TaskDef<IdentifyRequest, ProductIdentity> = {
   ...GEN.identify,
 }
 
+/* ───────────────────────── reply guard (SECURITY-REVIEW finding 14) ───────────────────────── */
+
+/** `SpeakResponse.text` and `AskResponse.answer` both allow at most this many characters */
+const REPLY_MAX = 600
+/** no letters or digits, so no guardrail rule can match it: the last resort that is clean for every brand */
+const SILENCE = '\u2026'
+
+/**
+ * Final pass over a reply the shared guardrail has already rewritten. The shared guard can hand back text that is
+ * too long (each short claim becomes a longer hedge sentence) or, when a brand's banned words rule out every hedge,
+ * the original blocked claim unchanged. Neither may reach the browser as a live answer, so the text is cut to the
+ * schema limit and checked again; if it is still flagged, the first clean candidate (the labelled offline reply)
+ * is used, else silence.
+ */
+function enforceReply(text: string, ctx: GuardrailContext, offlineText: () => string): string {
+  const cut = text.length > REPLY_MAX ? fit(text, REPLY_MAX) : text
+  if (checkText(cut, ctx).ok) return cut
+  const fallback = fit(offlineText(), REPLY_MAX)
+  return checkText(fallback, ctx).ok ? fallback : SILENCE
+}
+
+function guardSpeakLive(res: SpeakResponse, req: SpeakRequest): Guarded<SpeakResponse> {
+  const g = guardSpeak(res, req)
+  const ctx: GuardrailContext = { facts: req.identity.productFacts, brand: req.brand, language: req.creature.language, mode: 'reply' }
+  const text = enforceReply(g.data.text, ctx, () => offlineSpirit.speak(req).text)
+  if (text === g.data.text) return g
+  return { data: { ...g.data, text }, guardrail: { blocked: g.guardrail?.blocked ?? true, reasons: g.guardrail?.reasons ?? [] } }
+}
+
+function guardAskLive(res: AskResponse, req: AskRequest): Guarded<AskResponse> {
+  const g = guardAsk(res, req)
+  const ctx: GuardrailContext = { facts: req.identity.productFacts, brand: req.brand, language: req.creature.language, mode: 'reply' }
+  const answer = enforceReply(g.data.answer, ctx, () => offlineSpirit.ask(req).answer)
+  if (answer === g.data.answer) return g
+  const guardrail = { blocked: g.guardrail?.blocked ?? true, reasons: g.guardrail?.reasons ?? [] }
+  // the text no longer says what the model said: nothing it cited supports it, and a person should look
+  return { data: { ...g.data, answer, supportingFacts: [], needsHumanReview: true, confidence: Math.min(g.data.confidence ?? 0.2, 0.2), guardrail }, guardrail }
+}
+
 /* ───────────────────────── speak ───────────────────────── */
 
 const cleanReply = (t: string) => t.replace(/^["'“”]+|["'“”]+$/g, '').trim()
@@ -157,7 +234,8 @@ export const speakTask: TaskDef<SpeakRequest, SpeakResponse> = {
   responseSchema: SpeakResponse,
   buildPrompt: buildSpeakPrompt,
   parse: parseSpeak,
-  guard: guardSpeak,
+  guard: guardSpeakLive,
+  untrust: untrustRequestFacts,
   offline: (req) => offlineSpirit.speak(req),
   ttlSec: CACHE_TTL_SEC.speak,
   ...GEN.speak,
@@ -187,7 +265,8 @@ export const askTask: TaskDef<AskRequest, AskResponse> = {
   responseSchema: AskResponse,
   buildPrompt: buildAskPrompt,
   parse: parseAsk,
-  guard: guardAsk,
+  guard: guardAskLive,
+  untrust: untrustRequestFacts,
   offline: (req) => offlineSpirit.ask(req),
   ttlSec: CACHE_TTL_SEC.ask,
   ...GEN.ask,
@@ -231,6 +310,7 @@ export const fuseTask: TaskDef<FuseRequest, FuseResponse> = {
   buildPrompt: buildFusePrompt,
   parse: parseFuse,
   guard: guardFuse,
+  untrust: untrustFuse,
   offline: (req) => offlineSpirit.fuse(req),
   ttlSec: CACHE_TTL_SEC.fuse,
   ...GEN.fuse,
@@ -304,6 +384,7 @@ export const scriptTask: TaskDef<ScriptRequest, ReelScript> = {
   buildPrompt: buildScriptPrompt,
   parse: parseScript,
   guard: guardScript,
+  untrust: untrustScript,
   offline: (req) => offlineSpirit.script(req),
   ttlSec: CACHE_TTL_SEC.script,
   ...GEN.script,

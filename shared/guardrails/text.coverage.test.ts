@@ -69,10 +69,9 @@ describe('normalizeForMatch', () => {
     )
   })
 
-  // Suspected defect (found by reading, confirmed by this test): COMBINING_AFTER_LATIN runs BEFORE the confusable
-  // fold, so an accent placed on a Cyrillic look-alike survives normalisation ("с́ure" -> "c\u0301ure", not "cure").
-  // Expected: 'cure'. Root cause: shared/guardrails/text.ts normalizeForMatch step order. Owner: guardrails.
-  it.fails('BUG: an accent on a Cyrillic look-alike letter is stripped like a Latin accent', () => {
+  // Regression (was pinned as it.fails): COMBINING_AFTER_LATIN used to run BEFORE the confusable fold, so an accent
+  // on a Cyrillic look-alike survived normalisation ("с́ure" -> "c\u0301ure"). Fixed by folding look-alikes first.
+  it('regression: an accent on a Cyrillic look-alike letter is stripped like a Latin accent', () => {
     expect(normalizeForMatch('\u0441\u0301ure')).toBe('cure')
   })
 })
@@ -259,9 +258,9 @@ describe('obfuscation end-to-end through checkText', () => {
   // 'This sauce \u0441\u0301ures diabetes.' (Cyrillic es + U+0301 combining acute), while the same sentence without
   // the accent is blocked as medical_claim (test above). Expected: ok === false, reasons include medical_claim.
   // Root cause: normalizeForMatch strips combining marks only after [A-Za-z] and folds confusables afterwards, so
-  // the mark survives as "c\u0301ures" and the claim regex no longer matches. Owner: shared/guardrails/text.ts.
-  // Kept as it.fails so it turns red (and must be flipped to it) once fixed.
-  it.fails('BUG: an accented Cyrillic look-alike is still caught as a medical claim', () => {
+  // the mark survives as "c\u0301ures" and the claim regex no longer matches. Fixed in normalizeForMatch (look-alikes
+  // are folded before accents are stripped); this was it.fails until then.
+  it('regression: an accented Cyrillic look-alike is still caught as a medical claim', () => {
     const r = checkText('This sauce \u0441\u0301ures diabetes.', ctx)
     expect(r.ok).toBe(false)
   })

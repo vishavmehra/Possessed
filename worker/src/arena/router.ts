@@ -12,7 +12,9 @@
 import { CreateRoomRequest, generateRoomCode, normalizeRoomCode } from '../../../shared/arena/protocol'
 import { SpiritError } from '../errors'
 import { jsonResponse, readJsonBody, zodDetails } from '../http'
-import { clientIp } from '../ratelimit'
+import type { RateSpec } from '../config'
+import { clientIp, hashIp, MemoryBuckets, RateLimiter, type BucketDecision } from '../ratelimit'
+import { ARENA_SOURCE_HEADER } from './ArenaRoom'
 import type { ArenaEnv } from './cf'
 
 const MAX_CREATE_BODY_BYTES = 2048
@@ -46,14 +48,54 @@ function newHostToken(): string {
 
 const INTERNAL = 'https://arena.internal'
 
-export async function handleArena(req: Request, env: ArenaEnv, path: string, cors: Record<string, string> = {}): Promise<Response> {
+/**
+ * Per-address token buckets for the arena routes (SECURITY-REVIEW finding 10). view and ws allow a burst of 60 so a
+ * classroom or party behind one NAT can join together, then 1 per second; that makes scanning the ~8M room codes
+ * from one address impractical.
+ */
+export const ARENA_RATE_LIMITS = {
+  arena_new: { capacity: 10, refillPerSec: 10 / 600 },
+  arena_view: { capacity: 60, refillPerSec: 1 },
+  arena_ws: { capacity: 60, refillPerSec: 1 },
+} as const satisfies Record<string, RateSpec>
+export type ArenaRateClass = keyof typeof ARENA_RATE_LIMITS
+
+export interface ArenaDeps {
+  /**
+   * The Worker's shared limiter (the same shape index.ts already gives the auth routes). Without it the router uses
+   * its own in-memory buckets, which count per isolate only.
+   */
+  rateLimit?: (klass: string, spec: RateSpec) => Promise<BucketDecision>
+}
+
+/** the same fallback worker/src/config.ts uses for RATE_LIMIT_SALT */
+const DEFAULT_SALT = 'possessed-spirit'
+const localBuckets = new MemoryBuckets()
+const saltOf = (env: ArenaEnv) => env.RATE_LIMIT_SALT?.trim() || DEFAULT_SALT
+
+function limiterFor(req: Request, env: ArenaEnv, deps: ArenaDeps): ((klass: ArenaRateClass) => Promise<void>) | null {
+  const disabled = (env.RATE_LIMIT_ENABLED ?? 'true').toLowerCase() === 'false'
+  const check = deps.rateLimit ?? (disabled ? null : (klass: string, spec: RateSpec) => new RateLimiter(localBuckets, Date.now, saltOf(env)).check(clientIp(req), klass, spec))
+  if (!check) return null
+  return async (klass) => {
+    const d = await check(klass, ARENA_RATE_LIMITS[klass])
+    if (!d.allowed) throw new SpiritError('RATE_LIMITED', 'Too many requests. Please slow down.', { headers: { 'retry-after': String(d.retryAfterSec) } })
+  }
+}
+
+/** salted hash of the caller address, domain-separated from the rate-limit bucket ids; the raw IP never reaches the room */
+const sourceOf = (req: Request, env: ArenaEnv) => hashIp(clientIp(req), `arena|${saltOf(env)}`)
+
+export async function handleArena(req: Request, env: ArenaEnv, path: string, cors: Record<string, string> = {}, deps: ArenaDeps = {}): Promise<Response> {
   const ns = env.ARENA_ROOM
   if (!ns) throw new SpiritError('PROVIDER_UNAVAILABLE', 'The Haunted Arena realtime service is not configured on this Worker (ARENA_ROOM binding missing).')
 
   const parts = path.split('/').filter(Boolean) // ['arena', ...]
+  const limit = limiterFor(req, env, deps)
 
   if (parts[1] === 'new') {
     if (req.method !== 'POST') throw new SpiritError('METHOD_NOT_ALLOWED', 'Use POST', { headers: { allow: 'POST, OPTIONS' } })
+    await limit?.('arena_new')
     if (!allowCreate(clientIp(req), Date.now())) throw new SpiritError('RATE_LIMITED', 'Too many arenas opened from this address. Try again in a few minutes.', { headers: { 'retry-after': '120' } })
     const parsed = CreateRoomRequest.safeParse(await readJsonBody(req, MAX_CREATE_BODY_BYTES))
     if (!parsed.success) throw new SpiritError('INVALID_INPUT', 'Request does not match the schema', { details: zodDetails(parsed.error.issues) })
@@ -78,6 +120,7 @@ export async function handleArena(req: Request, env: ArenaEnv, path: string, cor
 
   if (parts.length === 2) {
     if (req.method !== 'GET') throw new SpiritError('METHOD_NOT_ALLOWED', 'Use GET', { headers: { allow: 'GET, OPTIONS' } })
+    await limit?.('arena_view')
     const res = await stub.fetch(`${INTERNAL}/view`)
     if (res.status === 404) throw new SpiritError('NOT_FOUND', 'No such arena. Check the room code.')
     if (!res.ok) throw new SpiritError('INTERNAL_ERROR', 'Arena unavailable')
@@ -86,7 +129,11 @@ export async function handleArena(req: Request, env: ArenaEnv, path: string, cor
 
   if (parts.length === 3 && parts[2] === 'ws') {
     if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket') throw new SpiritError('INVALID_INPUT', 'Expected a WebSocket upgrade')
-    return stub.fetch(new Request(`${INTERNAL}/ws`, req))
+    await limit?.('arena_ws')
+    // rebuild the headers so a client-sent source header can never reach the room (finding 3)
+    const headers = new Headers(req.headers)
+    headers.set(ARENA_SOURCE_HEADER, await sourceOf(req, env))
+    return stub.fetch(new Request(`${INTERNAL}/ws`, { method: 'GET', headers }))
   }
 
   throw new SpiritError('NOT_FOUND', 'Unknown arena route')
