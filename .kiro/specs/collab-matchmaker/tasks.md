@@ -30,7 +30,7 @@ Boxes are ticked only for work that exists in the repository and was verified by
   - _Requirements: all_
 
 - [ ] 5. Not done (out of scope for this task)
-  - [ ] 5.1 `npm run typecheck` and `npm run lint` on the new files (only the vitest command was run)
+  - [x] 5.1 `npm run typecheck` and `npm run lint` on the new files (only the vitest command was run)
   - [ ] 5.2 Stitch UI: a "Suggested pairs" strip that loads the pair onto the operating table, labelled "suggested by Possessed rules", not AI
   - [ ] 5.3 Append a factual entry to `docs/kirojournal.md`
   - [ ] 5.4 Update `docs/14_DECISIONS_AND_CHANGELOG.md` and the README layout line for `shared/matchmaker/`

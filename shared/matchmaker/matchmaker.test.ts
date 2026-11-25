@@ -84,6 +84,9 @@ describe('suggestPairings: demo crypt', () => {
   it('does not simply pick same-category pairs', () => {
     for (const p of result.pairings) {
       const [x, y] = p.productIds.map((id) => DEMO_PRODUCTS.find((q) => q.id === id)!)
+      const [cx, cy] = p.creatureIds.map((id) => DEMO_CREATURES.find((c) => c.id === id)!)
+      expect(productByCreature(cx).id).toBe(x.id)
+      expect(productByCreature(cy).id).toBe(y.id)
       expect(x.category).not.toBe(y.category)
     }
   })
