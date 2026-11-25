@@ -15,6 +15,8 @@ const glArgs =
   process.platform === 'win32'
     ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
     : ['--use-angle=swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+// Journeys never make noise on a shared machine, and camera/mic prompts resolve to Chromium's fake devices (no real camera).
+const mediaArgs = ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -31,11 +33,13 @@ export default defineConfig({
     baseURL,
     screenshot: 'only-on-failure',
     trace: CI ? 'retain-on-failure' : 'off',
-    launchOptions: { args: glArgs },
+    launchOptions: { args: [...glArgs, ...mediaArgs] },
   },
   projects: [
+    // Desktop runs everything: smoke, journeys A to E (tests/e2e/journey-*.spec.ts) and routes.spec.ts, which sets its
+    // own 1440x900 and 390x844 viewports. The Pixel 7 project re-runs only the smoke test, as before.
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testMatch: /smoke\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
   ],
   webServer:
     CI && !process.env.E2E_BASE_URL
