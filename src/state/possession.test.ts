@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 class FakeStorage {
@@ -71,6 +72,27 @@ describe('usePossession store', () => {
     const { usePossession, bumpPossession } = await freshStore()
     bumpPossession('summon')
     expect(usePossession.getState().value).toBe(10)
+  })
+
+  it('for any interaction sequence: value never decreases and each threshold is emitted once', async () => {
+    const { usePossession, possessionEvents, bumpPossession } = await freshStore()
+    const { POSSESSION_EVENTS } = await import('@/engine/possession/meter')
+    const seen: number[] = []
+    possessionEvents.on('threshold', (t) => seen.push(t))
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(...POSSESSION_EVENTS), { maxLength: 120 }), (events) => {
+        usePossession.getState().reset()
+        seen.length = 0
+        let prev = usePossession.getState().value
+        for (const e of events) {
+          bumpPossession(e)
+          const v = usePossession.getState().value
+          expect(v).toBeGreaterThanOrEqual(prev)
+          prev = v
+        }
+        expect(seen).toEqual([50, 80, 100].filter((t) => prev >= t))
+      }),
+    )
   })
 
   it('a throwing listener does not block others; unsubscribe works', async () => {

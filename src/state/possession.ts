@@ -41,18 +41,22 @@ export interface PossessionEventMap {
   /** Emitted by <PossessionEffects/> at 80: the active creature should try to escape the screen. */
   escape: { line: string }
 }
-type Handlers = { [K in keyof PossessionEventMap]?: Set<(payload: PossessionEventMap[K]) => void> }
+type Listener<K extends keyof PossessionEventMap> = (payload: PossessionEventMap[K]) => void
+type Handlers = { [K in keyof PossessionEventMap]: Set<Listener<K>> }
 
-const handlers: Handlers = {}
+// Every key is pre-created, so the generic methods only READ `handlers[event]`. Reading a mapped type
+// with a generic key resolves to `Set<Listener<K>>`; writing to it (the old lazy `??=`) is what TS2322 rejected.
+const handlers: Handlers = { threshold: new Set(), interrupt: new Set(), escape: new Set() }
 export const possessionEvents = {
   /** Subscribe; returns the unsubscribe function. */
-  on<K extends keyof PossessionEventMap>(event: K, fn: (payload: PossessionEventMap[K]) => void): () => void {
-    const set = (handlers[event] ??= new Set()) as Set<(p: PossessionEventMap[K]) => void>
+  on<K extends keyof PossessionEventMap>(event: K, fn: Listener<K>): () => void {
+    const set: Set<Listener<K>> = handlers[event]
     set.add(fn)
     return () => void set.delete(fn)
   },
   emit<K extends keyof PossessionEventMap>(event: K, payload: PossessionEventMap[K]): void {
-    for (const fn of [...((handlers[event] as Set<(p: PossessionEventMap[K]) => void> | undefined) ?? [])]) {
+    const set: Set<Listener<K>> = handlers[event]
+    for (const fn of [...set]) {
       try {
         fn(payload)
       } catch (err) {
