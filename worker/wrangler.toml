@@ -28,8 +28,12 @@ new_sqlite_classes = ["ArenaRoom"]
 # binding = "SPIRIT_KV"
 # id = "<npx wrangler kv namespace create SPIRIT_KV>"
 
-# D1 is reserved for a future Whispers analytics store; the current code does not use it.
-# [[d1_databases]]
-# binding = "SPIRIT_DB"
-# database_name = "possessed"
-# database_id = "<npx wrangler d1 create possessed>"
+# App database (D1): optional Google sign-in users + sessions (worker/src/auth, schema in worker/migrations).
+# Local dev works as is:  npx wrangler d1 migrations apply possessed --local
+# Before deploy: npx wrangler d1 create possessed, paste its id below, then ... migrations apply possessed --remote
+# (docs/_handoff/AUTH.md). Without Google credentials the routes simply report sign-in as unavailable.
+[[d1_databases]]
+binding = "SPIRIT_DB"
+database_name = "possessed"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

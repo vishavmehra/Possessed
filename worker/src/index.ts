@@ -6,6 +6,7 @@
  *   GET  /whispers?productId=                  list (bearer token required in production)
  *   GET  /health                               which providers are configured (booleans only)
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
+ *   /auth/*                                    optional Google sign-in (D1 sessions), see src/auth
  *
  * Every response says how it was produced: header `x-spirit-mode: live | cache | offline` and `meta.mode`.
  * See worker/README.md (run, secrets, deploy) and docs/_handoff/SPIRIT.md.
@@ -14,10 +15,11 @@ import { CONTRACT_VERSION, HealthResponse, SPIRIT_TASKS, WhisperLogRequest } fro
 import type { SpiritMeta, SpiritTask, Whisper } from '../../shared/schemas'
 import { scrubForStorage } from '../../shared/whispers/scrub'
 import { handleArena } from './arena'
+import { handleAuth } from './auth'
 import { KvCache, MemoryLru } from './cache'
 import type { CacheStore } from './cache'
 import { BODY_LIMITS, loadConfig, RATE_LIMITS } from './config'
-import type { Config, RateClass } from './config'
+import type { Config, RateClass, RateSpec } from './config'
 import type { Env, ExecutionContext } from './env'
 import { SpiritError } from './errors'
 import { corsHeaders, errorResponse, isOriginAllowed, jsonResponse, readJsonBody, zodDetails } from './http'
@@ -106,6 +108,13 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
 
       /* Haunted Arena (Durable Object rooms + WebSockets): owned by worker/src/arena, see docs/_handoff/ARENA.md */
       if (path === '/arena' || path.startsWith('/arena/')) return finish(await handleArena(req, env, path, cors))
+
+      /* optional Google sign-in (D1 users + sessions): owned by worker/src/auth, see docs/_handoff/AUTH.md */
+      if (path === '/auth' || path.startsWith('/auth/')) {
+        const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
+        const a = await handleAuth(req, env, path, url, { cors, requestId, now, fetchImpl, rateLimit })
+        return finish(a.res, a.errorCode ? { errorCode: a.errorCode } : {})
+      }
 
       /* health */
       if (path === '/health') {

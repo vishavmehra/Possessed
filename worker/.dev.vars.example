@@ -16,6 +16,12 @@ ANTHROPIC_API_KEY=
 # --- routing override per task: provider:tier[,provider:tier...]  tiers: gemini flash|lite, anthropic sonnet|haiku ---
 # SPIRIT_ROUTE_FUSE=anthropic:sonnet,gemini:flash
 
+# --- optional Google sign-in (docs/_handoff/AUTH.md). Leave empty and sign-in shows as "unavailable"; everything else works ---
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# AUTH_COOKIE_SECRET=            # optional: any long random string (signs the 10-minute OAuth state cookie). Default: GOOGLE_CLIENT_SECRET
+# APP_ORIGIN=                    # rarely needed locally (the app's localhost / 127.0.0.1 origin is detected); required in production if the Worker does not serve the site's own /api
+
 # --- behaviour ---
 # ENVIRONMENT=development        # "production" tightens CORS (no localhost) and closes GET /whispers without a token
 # ALLOWED_ORIGINS=https://possessed.example.com

@@ -16,9 +16,14 @@ export interface KVNamespace {
   }>
 }
 
-/** reserved for a future D1-backed Whispers store (see wrangler.toml); not used yet */
+/** structural subset of Cloudflare D1 (only what worker/src/auth uses) */
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement
+  first<T = Record<string, unknown>>(): Promise<T | null>
+  run(): Promise<unknown>
+}
 export interface D1Database {
-  prepare(query: string): unknown
+  prepare(query: string): D1PreparedStatement
 }
 
 export interface ExecutionContext {
@@ -33,6 +38,14 @@ export interface Env {
   WHISPERS_READ_TOKEN?: string
   /** optional salt for the IP hash used by the rate limiter */
   RATE_LIMIT_SALT?: string
+  /** optional "Sign in with Google" (worker/src/auth): OAuth Web client from Google Cloud Console. Both unset = sign-in unavailable. */
+  GOOGLE_CLIENT_ID?: string
+  GOOGLE_CLIENT_SECRET?: string
+  /** optional HMAC key for the OAuth state cookie; falls back to GOOGLE_CLIENT_SECRET */
+  AUTH_COOKIE_SECRET?: string
+  /** public origin of the site that serves /api (OAuth redirect_uri + cookie host), e.g. https://possessed.example.com.
+   *  Default: the request origin in production, the app page's local origin (or http://127.0.0.1:5173) in development. */
+  APP_ORIGIN?: string
 
   /* model ids (defaults in config.ts; verify against the provider's live model list before production) */
   GEMINI_MODEL_FLASH?: string
@@ -65,6 +78,7 @@ export interface Env {
 
   /* optional bindings (see wrangler.toml) */
   SPIRIT_KV?: KVNamespace
+  /** app database (D1, worker/migrations): Google sign-in users + sessions. Without it sign-in reports unavailable. */
   SPIRIT_DB?: D1Database
   /** Haunted Arena Durable Object namespace (see wrangler.toml); without it /arena/new answers 503 and the browser uses local mode */
   ARENA_ROOM?: DurableObjectNamespaceLike

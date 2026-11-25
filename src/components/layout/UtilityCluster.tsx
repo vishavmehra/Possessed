@@ -1,4 +1,6 @@
+import { useLocation } from 'react-router'
 import { Moon, MoonStar, Volume2, VolumeX, Waves, Pause } from 'lucide-react'
+import { AccountButton } from '@/components/auth/AccountButton'
 import { useMidnight, useReducedMotion, useSession } from '@/state/session'
 import { IconButton } from '@/components/ui/IconButton'
 import { useAudioStatus } from '@/engine/audio'
@@ -33,6 +35,9 @@ export function UtilityCluster({ className, size = 'md' }: { className?: string;
   const t = useShellToggles()
   // Browsers keep audio asleep until the first tap/key; say so instead of looking broken.
   const asleep = useAudioStatus() === 'locked' && !t.muted
+  // Optional Google sign-in is for creators: not on the shopper AR page or an Arena voter's phone.
+  const { pathname } = useLocation()
+  const showAccount = !/^\/(h|arena)\/./.test(pathname)
   return (
     <div role="group" aria-label="Session settings" className={cn('flex items-center gap-1.5', className)}>
       <IconButton
@@ -56,6 +61,7 @@ export function UtilityCluster({ className, size = 'md' }: { className?: string;
         onClick={t.toggleReduced}
         icon={t.reduced ? <Pause strokeWidth={1.75} /> : <Waves strokeWidth={1.75} />}
       />
+      {showAccount && <AccountButton size={size} />}
     </div>
   )
 }
