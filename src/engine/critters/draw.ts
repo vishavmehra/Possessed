@@ -358,8 +358,8 @@ function drawCritter(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalett
   {
     const r = 1.9 * u
     const bl = ctx.createRadialGradient(ox, oy, 0, ox, oy, r)
-    bl.addColorStop(0, rgba(pal.violet, 0.16))
-    bl.addColorStop(0.45, rgba(pal.violet, 0.07))
+    bl.addColorStop(0, rgba(pal.violet, 0.12))
+    bl.addColorStop(0.45, rgba(pal.violet, 0.05))
     bl.addColorStop(1, rgba(pal.violet, 0))
     ctx.fillStyle = bl
     ctx.fillRect(ox - r, oy - r, r * 2, r * 2)

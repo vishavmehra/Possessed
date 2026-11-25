@@ -340,12 +340,18 @@ export function stepSilk(silk: Silk, dt: number, time: number, kx: number, kvx: 
         const len = Math.hypot(t.bx - t.ax, t.by - t.ay) || 1
         const nx = -(t.by - t.ay) / len
         const ny = (t.bx - t.ax) / len
-        const push = (kvx * nx + kvy * ny) * 0.035 * (1 - d / reach)
-        t.swayV += Math.max(-60, Math.min(60, push))
+        const push = (kvx * nx + kvy * ny) * 0.012 * (1 - d / reach)
+        t.swayV += Math.max(-25, Math.min(25, push))
       }
     }
     t.swayV += (-t.sway * 38 - t.swayV * 2.6) * dt
     t.sway += t.swayV * dt
+    // silk is under tension: a pluck bends it a little, it never loops
+    const lim = Math.min(18, 0.05 * Math.hypot(t.bx - t.ax, t.by - t.ay))
+    if (t.sway > lim || t.sway < -lim) {
+      t.sway = Math.max(-lim, Math.min(lim, t.sway))
+      t.swayV *= -0.3
+    }
   }
   for (let i = silk.webs.length - 1; i >= 0; i--) {
     const w = silk.webs[i]
@@ -353,8 +359,8 @@ export function stepSilk(silk: Silk, dt: number, time: number, kx: number, kvx: 
       silk.webs.splice(i, 1)
       continue
     }
-    if (pluck && Math.hypot(kx - w.cx, ky - w.cy) < reach * 2.2) w.swayV += Math.min(0.6, ks / 4000)
+    if (pluck && Math.hypot(kx - w.cx, ky - w.cy) < reach * 2.2) w.swayV += Math.min(0.08, ks / 30000)
     w.swayV += (-w.sway * 45 - w.swayV * 3.2) * dt
-    w.sway += w.swayV * dt
+    w.sway = Math.max(-0.12, Math.min(0.12, w.sway + w.swayV * dt))
   }
 }

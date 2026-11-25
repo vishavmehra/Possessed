@@ -348,7 +348,7 @@ export function stepWorld(w: World) {
   }
 
   // a cursor hovering right over her (slowly) is a threat: she rears up, even mid-web
-  const close = active && pd < m.standoff * u * 0.95 && pSpeed < 6 * u
+  const close = active && pd < m.standoff * u * 0.7 && pSpeed < 6 * u // well inside the standoff she stops at
 
   // ── behaviour ──
   switch (w.mode) {
@@ -585,7 +585,19 @@ export function poseStill(w: World) {
   w.time = 10
   if (w.species.silk && w.silk.maxWebs > 0) {
     const a = makeWeb(b.x, b.y, webRadius(w, 2.1 * u), w.rng, w.anchors, bounds, 0)
-    const c = clampGoal(w, w.width * 0.18, w.height * 0.24, { x: 0, y: 0 })
+    // the second web goes in the corner that keeps clearest of the page content (and of her web)
+    const clear = (x: number, y: number) =>
+      Math.min(
+        Math.hypot(x - b.x, y - b.y) * 0.6,
+        ...w.anchors.map((r) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h))),
+      )
+    const corners = [
+      [0.18, 0.24],
+      [0.84, 0.22],
+      [0.2, 0.78],
+      [0.84, 0.8],
+    ].map(([fx, fy]) => clampGoal(w, w.width * fx, w.height * fy, { x: 0, y: 0 }))
+    const c = corners.reduce((best, p) => (clear(p.x, p.y) > clear(best.x, best.y) ? p : best))
     const b2 = makeWeb(c.x, c.y, webRadius(w, 1.4 * u), w.rng, w.anchors, bounds, 0)
     for (const web of [a, b2]) {
       web.progress = 1
@@ -596,7 +608,8 @@ export function poseStill(w: World) {
     w.silk.webs.length = Math.min(w.silk.webs.length, w.silk.maxWebs)
     const keep = (t: Parameters<typeof addThread>[1]) => addThread(w.silk, { ...t, life: Number.POSITIVE_INFINITY })
     keep({ ax: b.x, ay: -2, bx: b.x, by: b.y - 2.1 * u, slack: 0, born: 0, life: 0, grow: 1, discA: false, discB: false })
-    keep({ ax: c.x, ay: -2, bx: c.x, by: c.y - 1.2 * u, slack: 0, born: 0, life: 0, grow: 1, discA: false, discB: false })
+    const up = c.y < w.height / 2 ? 1 : -1 // hang it from the nearer of the top and bottom edges
+    keep({ ax: c.x, ay: up > 0 ? -2 : w.height + 2, bx: c.x, by: c.y - up * webRadius(w, 1.2 * u), slack: 0, born: 0, life: 0, grow: 1, discA: false, discB: false })
     for (const from of [{ x: b.x - 1.8 * u, y: b.y + 0.9 * u }, { x: c.x + 1.2 * u, y: c.y + 0.6 * u }]) {
       const e = nearestEdge(w.anchors, from.x, from.y, 8 * u, w.rng)
       if (e) keep({ ax: from.x, ay: from.y, bx: e.x, by: e.y, slack: 0.06, born: 0, life: 0, grow: 1, discA: false, discB: true })

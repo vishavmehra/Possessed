@@ -54,15 +54,15 @@ export interface SpiderHeroProps {
   onStats?: (s: SpiderStats) => void
 }
 
+/** Hero size for a stage width: ~2.8 at 1440 px, 0.9 floor on phones. */
+export const heroScale = (width: number) => Math.min(2.8, Math.max(0.9, width / 515))
+
 /**
  * <SpiderHero/> — a living procedural spider on a canvas overlay that fills its positioned parent.
  * She follows the pointer (pointer events are read from the parent; the canvas itself never takes clicks),
  * wanders when ignored, and slings silk between the parent's `[data-silk-anchor]` elements.
  * Reduced motion: one still frame (spider at the hub of her web), no loop, no listeners.
  */
-/** Hero size for a stage width: ~2.8 at 1440 px, 0.9 floor on phones. */
-export const heroScale = (width: number) => Math.min(2.8, Math.max(0.9, width / 515))
-
 export function SpiderHero({
   scale,
   speed = 1,

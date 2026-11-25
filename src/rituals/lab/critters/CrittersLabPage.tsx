@@ -12,7 +12,7 @@ import { SpiderHero, type SpiderStats } from '@/components/critters/SpiderHero'
  * slings silk to; the button proves clicks pass through the canvas. Readout = measured JS cost per frame.
  */
 export default function CrittersLabPage() {
-  const [scale, setScale] = useState(2.6)
+  const [scale, setScale] = useState(() => (window.innerWidth < 768 ? 1 : 2.6))
   const [speed, setSpeed] = useState(1)
   const [density, setDensity] = useState(1)
   const [maxThreads, setMaxThreads] = useState(140)
