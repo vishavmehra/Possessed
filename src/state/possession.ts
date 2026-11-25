@@ -40,13 +40,28 @@ export interface PossessionEventMap {
   interrupt: { line: string }
   /** Emitted by <PossessionEffects/> at 80: the active creature should try to escape the screen. */
   escape: { line: string }
+  /**
+   * Fired by the store on EVERY bump, including bumps that no longer move a full meter, so listeners
+   * (the Judge's Path in state/journey.ts) see each real interaction. `creatureId` is only present when
+   * the caller passed it; listeners must not guess one.
+   */
+  event: PossessionEventPayload
+}
+export interface PossessionEventPayload {
+  kind: PossessionEvent
+  creatureId?: string
+}
+/** Optional context a caller may attach to a bump. */
+export interface BumpMeta {
+  /** The creature the interaction acted on (for example the creature a summon just produced). */
+  creatureId?: string
 }
 type Listener<K extends keyof PossessionEventMap> = (payload: PossessionEventMap[K]) => void
 type Handlers = { [K in keyof PossessionEventMap]: Set<Listener<K>> }
 
 // Every key is pre-created, so the generic methods only READ `handlers[event]`. Reading a mapped type
 // with a generic key resolves to `Set<Listener<K>>`; writing to it (the old lazy `??=`) is what TS2322 rejected.
-const handlers: Handlers = { threshold: new Set(), interrupt: new Set(), escape: new Set() }
+const handlers: Handlers = { threshold: new Set(), interrupt: new Set(), escape: new Set(), event: new Set() }
 export const possessionEvents = {
   /** Subscribe; returns the unsubscribe function. */
   on<K extends keyof PossessionEventMap>(event: K, fn: Listener<K>): () => void {
@@ -69,20 +84,24 @@ export const possessionEvents = {
 // --- store ----------------------------------------------------------------------------------------
 interface PossessionState extends MeterState {
   /** Register an interaction. Returns nothing; thresholds are announced via `possessionEvents`. */
-  bump: (event: PossessionEvent) => void
+  bump: (event: PossessionEvent, meta?: BumpMeta) => void
   /** Explicit new session: back to 0, thresholds can fire again. Never called implicitly. */
   reset: () => void
 }
 
 export const usePossession = create<PossessionState>()((set, get) => ({
   ...readStored(),
-  bump: (event) => {
+  bump: (event, meta) => {
     const { value, fired } = get()
     const step = reduceMeter({ value, fired }, event)
-    if (step.state.value === value) return // already at 100 (nothing changed, nothing fired)
-    set(step.state)
-    writeStored(step.state)
-    for (const t of step.fired) possessionEvents.emit('threshold', t)
+    if (step.state.value !== value) {
+      set(step.state)
+      writeStored(step.state)
+      for (const t of step.fired) possessionEvents.emit('threshold', t)
+    } // else: already at 100 (meter unchanged, nothing fired), but the interaction still happened
+    const payload: PossessionEventPayload = { kind: event }
+    if (typeof meta?.creatureId === 'string' && meta.creatureId.length > 0) payload.creatureId = meta.creatureId
+    possessionEvents.emit('event', payload)
   },
   reset: () => {
     const fresh = initialMeter()
@@ -92,4 +111,4 @@ export const usePossession = create<PossessionState>()((set, get) => ({
 }))
 
 /** Non-hook convenience for event handlers and non-React code: `bumpPossession('chat')`. */
-export const bumpPossession = (event: PossessionEvent): void => usePossession.getState().bump(event)
+export const bumpPossession = (event: PossessionEvent, meta?: BumpMeta): void => usePossession.getState().bump(event, meta)

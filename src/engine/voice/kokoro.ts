@@ -20,6 +20,17 @@ import { defaultKokoroVoice, isKokoroVoice } from './kokoroVoices'
 import { MIDNIGHT, clamp, effectiveVoice, generateImpulseResponse, resolveMidnight, type MidnightShift, type PrepareOptions } from './midnight'
 import type { KokoroDevice } from './kokoroProtocol'
 import { planText, type SpeechPlan } from './visemes'
+import {
+  defaultCreateMonoBuffer,
+  raceAbort,
+  renderReverb,
+  resampleForPlaybackRate,
+  scaleWords,
+  throwIfAborted,
+  wordTimesFromChunks,
+  type CreateMonoBuffer,
+  type RenderedSpeech,
+} from './offlineRender'
 import { normaliseGender } from './voices'
 import type { SpeechSample } from '../contracts'
 
@@ -27,6 +38,14 @@ export interface KokoroPrepareOptions extends PrepareOptions {
   /** Kokoro voice id from the personality preset (e.g. 'af_bella'); validated against kokoroVoices.ts */
   kokoroVoice?: string
   preferGender?: string
+}
+
+export interface RenderToBufferOptions extends KokoroPrepareOptions {
+  signal?: AbortSignal
+  /** test seam: build the output AudioBuffer (default: new AudioBuffer) */
+  createBuffer?: CreateMonoBuffer
+  /** test seam: OfflineAudioContext factory for the Midnight reverb */
+  offlineContext?: (channels: number, length: number, sampleRate: number) => OfflineAudioContext
 }
 
 export interface KokoroEngineOptions {
@@ -267,7 +286,8 @@ export class KokoroEngine implements VoiceEngine {
     return this.hd().optedIn && (this.clientOverride !== undefined || kokoroSupported())
   }
 
-  async prepare(text: string, config: VoiceConfig, opts: KokoroPrepareOptions = {}): Promise<VoiceHandle> {
+  /** Validate, pick the voice, and fetch (or reuse) the generated clip. Shared by live playback and offline render. */
+  private async resolveClip(text: string, config: VoiceConfig, opts: KokoroPrepareOptions, signal?: AbortSignal) {
     const hd = this.hd()
     if (!hd.optedIn) throw new VoiceUnavailableError('HD voice is not enabled (the Kokoro model has not been downloaded)', 'kokoro')
     if (!this.supportsLanguage(config.language)) {
@@ -295,8 +315,8 @@ export class KokoroEngine implements VoiceEngine {
     } else {
       const client = this.clientOverride ?? getKokoroClient()
       if (!this.clientOverride) useHdVoice.getState()._attach(client)
-      const loaded = await client.ensureLoaded(hd.mode)
-      const gen = await client.generate(chunks.map((c) => c.text), voiceId, speed)
+      const loaded = await raceAbort(client.ensureLoaded(hd.mode), signal)
+      const gen = await raceAbort(client.generate(chunks.map((c) => c.text), voiceId, speed), signal)
       if (gen.chunks.length !== chunks.length) throw new VoiceUnavailableError('Kokoro returned an unexpected number of audio chunks', 'kokoro')
       entry = {
         clip: assembleChunks(
@@ -308,7 +328,64 @@ export class KokoroEngine implements VoiceEngine {
     }
     this.clips.set(key, entry)
     while (this.clips.size > CLIP_CACHE_MAX) this.clips.delete(this.clips.keys().next().value as string)
-    const plan = planText(text, 'en')
+    return { entry, voiceId, playbackRate, midnight, plan: planText(text, 'en') }
+  }
+
+  async prepare(text: string, config: VoiceConfig, opts: KokoroPrepareOptions = {}): Promise<VoiceHandle> {
+    const { entry, voiceId, playbackRate, midnight, plan } = await this.resolveClip(text, config, opts)
     return new KokoroHandle(text, plan, entry.clip, voiceId, entry.device, { playbackRate, midnight }, opts.muted === true, this.getCtx)
   }
+
+  /**
+   * Record the line into an AudioBuffer WITHOUT playing it (reel export). Same voice, pitch, speed, cache entry and
+   * Midnight treatment as `prepare`, so the file sounds like the preview. Mute does not apply: it governs playback.
+   * Rejects with VoiceUnavailableError (HD voice off, non-English, no Web Audio) or an AbortError.
+   */
+  async renderToBuffer(text: string, config: VoiceConfig, opts: RenderToBufferOptions = {}): Promise<RenderedSpeech> {
+    throwIfAborted(opts.signal)
+    const { entry, voiceId, playbackRate, midnight, plan } = await this.resolveClip(text, config, opts, opts.signal)
+    throwIfAborted(opts.signal)
+    const { clip } = entry
+    let samples = resampleForPlaybackRate(clip.samples, playbackRate)
+    const k = 1 / playbackRate
+    let reverb: RenderedSpeech['reverb'] = 'none'
+    if (midnight && midnight.reverb > 0) {
+      const wet = await renderReverb(samples, clip.sampleRate, midnight.reverb, generateImpulseResponse(clip.sampleRate, MIDNIGHT.reverbSeconds), opts.offlineContext)
+      throwIfAborted(opts.signal)
+      if (wet) {
+        samples = wet
+        reverb = 'applied'
+      } else reverb = 'skipped'
+    }
+    const buffer = (opts.createBuffer ?? defaultCreateMonoBuffer)(samples, clip.sampleRate)
+    const durationMs = buffer.duration * 1000
+    const speechMs = clip.totalMs * k
+    const eff = scaleClip(clip, k)
+    const words = scaleWords(wordTimesFromChunks(plan, clip.chunks, clip.totalMs), k, durationMs)
+    const visemes = buildChunkedTimeline(plan, eff.chunks, Math.min(speechMs, durationMs))
+    const tailMs = durationMs - Math.min(speechMs, durationMs)
+    const last = visemes[visemes.length - 1]
+    if (last && tailMs > 0) {
+      // reverb tail: the mouth rests while the echo rings out
+      if (last.viseme === 'rest') last.endMs = durationMs
+      else visemes.push({ viseme: 'rest', startMs: last.endMs, endMs: durationMs, wordIndex: -1 })
+    }
+    return {
+      engineId: 'kokoro',
+      buffer,
+      durationMs,
+      sampleRate: clip.sampleRate,
+      text,
+      words,
+      wordTiming: 'audio-sentence-aligned',
+      visemes,
+      voiceId,
+      voiceLabel: `Kokoro ${voiceId}${entry.device ? ` · ${entry.device}` : ''}${midnight ? ' · midnight' : ''}`,
+      reverb,
+    }
+  }
 }
+
+let sharedEngine: KokoroEngine | null = null
+/** App-wide engine so live playback (createSpeech) and reel recording share one clip cache. */
+export const getSharedKokoroEngine = (): KokoroEngine => (sharedEngine ??= new KokoroEngine())

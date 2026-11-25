@@ -150,7 +150,9 @@ export interface OutcomeBatch extends Combination {
  * Throws on an unknown combination, negative or non-integer counts, or more clicks than impressions in the batch.
  */
 export function recordOutcome(state: ReelsLearnState, batch: OutcomeBatch): ReelsLearnState {
-  if (!isKnownCombination(batch)) throw new Error(`reelsLearn: unknown combination ${batch.format}:${batch.hookStyle}`)
+  // read the names first: the type guard narrows `batch` to `never` in its own failure branch
+  const { format, hookStyle } = batch
+  if (!isKnownCombination({ format, hookStyle })) throw new Error(`reelsLearn: unknown combination ${format}:${hookStyle}`)
   const add = CountsSchema.parse({ impressions: batch.impressions, clicks: batch.clicks })
   const replicaId = ReplicaId.parse(batch.replicaId ?? DEFAULT_REPLICA)
   const key = combinationKey(batch)

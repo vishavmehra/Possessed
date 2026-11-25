@@ -4,8 +4,8 @@
  * their scene, and everything derives from (script, fps, options) only.
  */
 import type { ReelScript } from '@shared/schemas'
-import { buildTimeline, planText } from '../voice/visemes'
-import type { VisemeTimeline } from '../contracts'
+import { buildTimeline, finalizeTimeline, planText } from '../voice/visemes'
+import type { VisemeKey, VisemeTimeline } from '../contracts'
 import type {
   CaptionGroup,
   CaptionWord,
@@ -176,6 +176,36 @@ export const groupCaptionWords = (
 const shiftTimeline = (tl: VisemeTimeline, offsetMs: number): VisemeTimeline =>
   tl.map((k) => ({ ...k, startMs: k.startMs + offsetMs, endMs: k.endMs + offsetMs }))
 
+/**
+ * Recorded viseme timeline cut to [0, durMs] (the clip may be trimmed at the scene end). Keeps it ordered,
+ * gap-free and ending exactly at durMs. Returns null when the input does not cover the window from 0.
+ */
+export const clipVisemes = (tl: VisemeTimeline, durMs: number): VisemeTimeline | null => {
+  if (!(durMs > 0) || tl.length === 0 || (tl[0] as VisemeKey).startMs !== 0) return null
+  const out: VisemeKey[] = []
+  for (const k of tl) {
+    if (k.startMs >= durMs) break
+    out.push({ ...k, endMs: Math.min(k.endMs, durMs) })
+  }
+  const last = out[out.length - 1] as VisemeKey
+  if (last.endMs < durMs) {
+    if (last.viseme === 'rest') last.endMs = durMs
+    else out.push({ viseme: 'rest', startMs: last.endMs, endMs: durMs, wordIndex: -1 })
+  }
+  return finalizeTimeline(out)
+}
+
+const sceneVisemes = (
+  dialogue: string,
+  durMs: number,
+  language: ReelScript['language'],
+  measured: number | null,
+  recorded: VisemeTimeline | null | undefined,
+): VisemeTimeline => {
+  const fromAudio = measured && measured > 0 && recorded ? clipVisemes(recorded, durMs) : null
+  return fromAudio ?? buildTimeline(dialogue, durMs, language)
+}
+
 export const buildReelTimeline = (script: ReelScript, fps: number, opts: TimelineOptions = {}): ReelTimeline => {
   const warnings: string[] = []
   const endCardMs = Math.max(1200, Math.round(opts.endCardMs ?? END_CARD_MS))
@@ -235,7 +265,7 @@ export const buildReelTimeline = (script: ReelScript, fps: number, opts: Timelin
       speechTimeSource,
       words,
       groups: groupCaptionWords(words, endMs),
-      visemes: speechDur > 0 ? shiftTimeline(buildTimeline(dialogue, speechDur, script.language), speechStartMs) : [],
+      visemes: speechDur > 0 ? shiftTimeline(sceneVisemes(dialogue, speechDur, script.language, measured, opts.dialogueVisemes?.[i]), speechStartMs) : [],
     })
   })
 

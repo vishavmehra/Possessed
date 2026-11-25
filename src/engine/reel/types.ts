@@ -85,6 +85,8 @@ export interface TimelineOptions {
   dialogueDurationsMs?: (number | null | undefined)[]
   /** per-scene word timings relative to speech start, one entry per whitespace caption token */
   dialogueWordTimings?: (ReadonlyArray<{ startMs: number; endMs: number }> | null | undefined)[]
+  /** per-scene audio-aligned viseme timeline relative to speech start (from the recorded clip); trimmed to the scene */
+  dialogueVisemes?: (VisemeTimeline | null | undefined)[]
 }
 
 /* ───────────────────────── plan ───────────────────────── */
@@ -112,6 +114,10 @@ export interface ReelDialogueClip {
   /** override when the buffer is absent but a duration is known */
   durationMs?: number | null
   wordTimings?: ReadonlyArray<{ startMs: number; endMs: number }> | null
+  /** audio-aligned mouth timeline over the clip (ms from clip start); the reel mouth follows it instead of the text estimate */
+  visemes?: VisemeTimeline | null
+  /** e.g. 'Kokoro af_bella' (for UI/debug) */
+  voiceLabel?: string
 }
 
 export type ReelDialogueMode = 'recorded' | 'partial' | 'none'
@@ -122,6 +128,8 @@ export interface ReelAudioInfo {
   scenesWithDialogue: number
   /** honest, UI-ready sentence describing what the exported file will contain */
   note: string
+  /** why lines have no recorded voice, when known (e.g. HD voice off, language not supported) */
+  reason?: string
 }
 
 export interface FormatTheme {

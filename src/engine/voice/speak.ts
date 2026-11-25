@@ -15,7 +15,7 @@ import type { AudioEngine } from '../audio/engine'
 import { audio } from '../audio/runtime'
 import type { SpeechHandle } from '../contracts'
 import { VoiceUnavailableError, type EngineId, type VoiceHandle } from './handle'
-import { KokoroEngine } from './kokoro'
+import { getSharedKokoroEngine } from './kokoro'
 import { kokoroSupported } from './kokoroClient'
 import { useHdVoice } from './hdVoice'
 import type { PrepareOptions } from './midnight'
@@ -69,7 +69,7 @@ const webspeechSupported = () => typeof window !== 'undefined' && 'speechSynthes
 
 let defaults: Record<EngineId, SpeakEngine> | null = null
 const defaultEngines = (): Record<EngineId, SpeakEngine> =>
-  (defaults ??= { kokoro: new KokoroEngine(), webspeech: new WebSpeechEngine(), silent: new SilentEngine() })
+  (defaults ??= { kokoro: getSharedKokoroEngine(), webspeech: new WebSpeechEngine(), silent: new SilentEngine() })
 
 /** live handles -> release of their ambience duck (no-op when not ducked) */
 const active = new Map<VoiceHandle, () => void>()

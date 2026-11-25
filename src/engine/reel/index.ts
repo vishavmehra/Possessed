@@ -21,6 +21,15 @@ export {
   MAX_REEL_SECONDS,
 } from './timing'
 export { planAudio, planMusic, type AudioSchedule } from './audioPlan'
+export {
+  renderReelDialogue,
+  clipFromSpeech,
+  captionTimingsFromSpeech,
+  type SceneVoice,
+  type ReelDialogueDeps,
+  type ReelDialogueResult,
+  type RenderReelDialogueOptions,
+} from './dialogue'
 export { mixReelAudio, MIX_SAMPLE_RATE, type MixOptions, type ReelMix } from './audio'
 export {
   checkExportSupport,

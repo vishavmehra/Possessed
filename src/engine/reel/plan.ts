@@ -21,6 +21,8 @@ export interface BuildReelPlanOptions {
   brand: ReelBrand
   /** index-aligned with script.scenes; null/undefined = no captured dialogue audio for that scene */
   dialogue?: (ReelDialogueClip | null | undefined)[]
+  /** why some or all lines have no recorded voice (e.g. renderReelDialogue's eason); shown in plan.audio.note */
+  dialogueUnavailableReason?: string | null
   endCardMs?: number
   /** Midnight Mode look */
   cursed?: boolean
@@ -30,15 +32,21 @@ export interface BuildReelPlanOptions {
 export const describeAudio = (
   scenesWithDialogue: number,
   scenesWithDialogueAudio: number,
+  reason?: string | null,
 ): ReelAudioInfo => {
   const dialogueMode = scenesWithDialogue === 0 || scenesWithDialogueAudio === 0 ? 'none' : scenesWithDialogueAudio >= scenesWithDialogue ? 'recorded' : 'partial'
+  const why = reason?.trim().replace(/[.\s]+$/, '')
   const note =
     dialogueMode === 'recorded'
       ? 'Voice track included: every line comes from a recorded voice clip, mixed over an original music bed.'
       : dialogueMode === 'partial'
-        ? `Voice track covers ${scenesWithDialogueAudio} of ${scenesWithDialogue} lines. The rest play as captions only.`
-        : 'No voice audio: the browser speech engine cannot be captured, so the export has captions, music and effects but no spoken dialogue. Use the Kokoro voice to export a spoken reel.'
-  return { dialogueMode, scenesWithDialogueAudio, scenesWithDialogue, note }
+        ? `Voice track covers ${scenesWithDialogueAudio} of ${scenesWithDialogue} lines. The rest play as captions only${why ? ` (${why})` : ''}.`
+        : scenesWithDialogue === 0
+          ? 'No spoken lines in this script: the export has music, effects and on-screen text.'
+          : why
+            ? `No voice audio: ${why}. The export has captions, music and effects but no spoken dialogue.`
+            : 'No voice audio: the browser speech engine cannot be captured, so the export has captions, music and effects but no spoken dialogue. Use the Kokoro voice to export a spoken reel.'
+  return { dialogueMode, scenesWithDialogueAudio, scenesWithDialogue, note, ...(why && dialogueMode !== 'recorded' ? { reason: why } : {}) }
 }
 
 export const buildReelPlan = (script: ReelScript, creatures: ReelCreatureSlot[], options: BuildReelPlanOptions): ReelPlan => {
@@ -51,6 +59,7 @@ export const buildReelPlan = (script: ReelScript, creatures: ReelCreatureSlot[],
     endCardMs: options.endCardMs,
     dialogueDurationsMs: clips.map((c) => (c?.buffer ? c.buffer.duration * 1000 : (c?.durationMs ?? null))),
     dialogueWordTimings: clips.map((c) => c?.wordTimings ?? null),
+    dialogueVisemes: clips.map((c) => (c?.buffer ? (c.visemes ?? null) : null)),
   }
   const timeline = buildReelTimeline(script, fps, tOpts)
 
@@ -69,7 +78,7 @@ export const buildReelPlan = (script: ReelScript, creatures: ReelCreatureSlot[],
     seed: options.seed ?? hashString(`${script.title}|${script.format}|${script.hookStyle}`),
     cursed: options.cursed ?? false,
     dialogueBuffers,
-    audio: describeAudio(withDialogue.length, withAudio.length),
+    audio: describeAudio(withDialogue.length, withAudio.length, options.dialogueUnavailableReason),
   }
 }
 

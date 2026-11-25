@@ -95,6 +95,35 @@ describe('usePossession store', () => {
     )
   })
 
+  it('emits one event per bump, even at 100, with the creature id only when given', async () => {
+    const { usePossession, possessionEvents, bumpPossession } = await freshStore()
+    const seen: unknown[] = []
+    possessionEvents.on('event', (p) => seen.push(p))
+    for (let i = 0; i < 9; i++) bumpPossession('fusion') // 108 -> capped at 100
+    expect(usePossession.getState().value).toBe(100)
+    bumpPossession('poke') // meter unchanged, event still fires
+    bumpPossession('summon', { creatureId: 'cr-1' })
+    bumpPossession('chat', { creatureId: '' })
+    expect(seen).toHaveLength(12)
+    expect(seen.slice(-3)).toEqual([{ kind: 'poke' }, { kind: 'summon', creatureId: 'cr-1' }, { kind: 'chat' }])
+    expect(usePossession.getState().value).toBe(100)
+  })
+
+  it('for any sequence: exactly one event per bump, in order', async () => {
+    const { usePossession, possessionEvents, bumpPossession } = await freshStore()
+    const { POSSESSION_EVENTS } = await import('@/engine/possession/meter')
+    const kinds: string[] = []
+    possessionEvents.on('event', (p) => kinds.push(p.kind))
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(...POSSESSION_EVENTS), { maxLength: 80 }), (events) => {
+        usePossession.getState().reset()
+        kinds.length = 0
+        for (const e of events) bumpPossession(e)
+        expect(kinds).toEqual(events)
+      }),
+    )
+  })
+
   it('a throwing listener does not block others; unsubscribe works', async () => {
     const { possessionEvents, bumpPossession } = await freshStore()
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})

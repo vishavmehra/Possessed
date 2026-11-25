@@ -5,7 +5,17 @@ export { createSpeech, planEngines, stopAllSpeech, type SpeakOptions, type Engin
 export { voiceFor, speakAs, type PersonalityVoice, type VoiceForOptions } from './personalityVoice'
 export { SilentEngine } from './silent'
 export { WebSpeechEngine } from './webspeech'
-export { KokoroEngine, kokoroCacheKey, getSharedAudioContext } from './kokoro'
+export { KokoroEngine, kokoroCacheKey, getSharedAudioContext, getSharedKokoroEngine } from './kokoro'
+export {
+  renderToBuffer,
+  voiceRecordingAvailability,
+  RECORDING_UNAVAILABLE_COPY,
+  type RecordingAvailability,
+  type RecordingUnavailableReason,
+  type RenderedSpeech,
+  type RenderedWord,
+  type RenderToBufferOptions,
+} from './renderToBuffer'
 export { useHdVoice, hdVoiceDownloadCopy, type HdStatus } from './hdVoice'
 export { KOKORO_PLANS, formatMB, type KokoroDevice } from './kokoroProtocol'
 export { KOKORO_VOICES, isKokoroVoice } from './kokoroVoices'

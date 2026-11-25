@@ -95,3 +95,56 @@ describe('decideArMode decision table', () => {
     )
   })
 })
+
+describe('decideArMode: Hold It Up (desktop webcam)', () => {
+  it('a desktop with everything available runs AR on the user-facing webcam', () => {
+    const d = decideArMode({ ...ok, device: 'desktop' })
+    expect(d).toMatchObject({ mode: 'ar', reason: 'desktop-webcam', camera: { facing: 'user', desktopWebcam: true } })
+    expect(d.message).toMatch(/Hold the product label up/)
+  })
+
+  it('handheld (or unknown) devices keep the phone behaviour', () => {
+    expect(decideArMode({ ...ok, device: 'handheld' })).toMatchObject({ mode: 'ar', reason: 'ok', camera: { facing: 'environment', desktopWebcam: false } })
+    expect(decideArMode(ok)).toMatchObject({ reason: 'ok', camera: { facing: 'environment', desktopWebcam: false } })
+  })
+
+  it('every earlier fallback row still wins on a desktop', () => {
+    expect(decideArMode({ ...ok, device: 'desktop', cameraFailure: 'not-found' })).toMatchObject({ mode: 'product-page', reason: 'no-camera-device' })
+    expect(decideArMode({ ...ok, device: 'desktop', cameraPermission: 'denied' })).toMatchObject({ mode: 'product-page', reason: 'permission-denied' })
+    expect(decideArMode({ ...ok, device: 'desktop', hasTrackingTarget: false })).toMatchObject({
+      mode: 'camera-overlay',
+      reason: 'no-tracking-target',
+      camera: { facing: 'user', desktopWebcam: true },
+    })
+    expect(decideArMode({ ...ok, device: 'desktop', userChoice: 'product-page' }).camera.desktopWebcam).toBe(false)
+  })
+
+  it('property: the desktop flag never changes the mode, only the reason, facing and webcam flag', () => {
+    const failure = fc.constantFrom<CameraFailureKind | undefined>(undefined, 'denied', 'dismissed', 'not-found', 'in-use', 'unknown')
+    fc.assert(
+      fc.property(
+        fc.record({
+          secureContext: fc.boolean(),
+          hasCameraApi: fc.boolean(),
+          hasWebGL: fc.boolean(),
+          hasWorkers: fc.boolean(),
+          cameraPermission: fc.constantFrom('granted', 'prompt', 'denied', 'unknown'),
+          hasTrackingTarget: fc.boolean(),
+          cameraFailure: failure,
+          engineFailed: fc.boolean(),
+          userChoice: fc.constantFrom<ArMode | undefined>(undefined, 'ar', 'camera-overlay', 'product-page'),
+        }),
+        (caps) => {
+          const phone = decideArMode({ ...(caps as ArCapabilities), device: 'handheld' })
+          const desk = decideArMode({ ...(caps as ArCapabilities), device: 'desktop' })
+          expect(desk.mode).toBe(phone.mode)
+          expect(desk.alternatives).toEqual(phone.alternatives)
+          expect(desk.camera.facing).toBe('user')
+          expect(desk.camera.desktopWebcam).toBe(desk.mode !== 'product-page')
+          if (desk.reason === 'desktop-webcam') expect(phone.reason).toBe('ok')
+          else expect(desk.reason).toBe(phone.reason)
+        },
+      ),
+    )
+  })
+})

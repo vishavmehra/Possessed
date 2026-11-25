@@ -6,9 +6,13 @@
  *   camera-overlay  camera passthrough with the creature overlaid, NOT tracking. The UI must label it so.
  *   product-page    no camera (or no way to draw): talking-product page, Q&A and QR journey preserved.
  *
+ * Hold It Up: on a 'desktop' device the same 'ar' mode runs on the user-facing webcam (reason 'desktop-webcam'); the
+ * decision's camera field says which camera to open. The preview mirror is resolved once the stream is live
+ * (resolvePreviewMirror in camera.ts) because only the live track reports its facing.
+ *
  * decideArMode() is a pure decision table; detectCapabilities() is the only DOM-touching part.
  */
-import { queryCameraPermission, readCameraEnv, type CameraPermission } from './camera'
+import { classifyDevice, preferredFacing, queryCameraPermission, readCameraEnv, readDeviceEnv, type CameraPermission, type DeviceClass } from './camera'
 import type { ArMode, CameraFailureKind } from './types'
 
 export interface ArCapabilities {
@@ -25,6 +29,8 @@ export interface ArCapabilities {
   engineFailed?: boolean
   /** the user explicitly chose a mode (e.g. "skip AR") */
   userChoice?: ArMode
+  /** classifyDevice(); undefined = treat as handheld (the original phone-first behaviour) */
+  device?: DeviceClass
 }
 
 export type ModeReason =
@@ -40,6 +46,7 @@ export type ModeReason =
   | 'engine-failed'
   | 'no-workers'
   | 'no-tracking-target'
+  | 'desktop-webcam'
 
 export interface ArModeDecision {
   mode: ArMode
@@ -50,6 +57,8 @@ export interface ArModeDecision {
   canRetry: boolean
   /** other modes that are feasible right now, best first */
   alternatives: ArMode[]
+  /** which camera to request, and whether this is the desktop-webcam (Hold It Up) flavour */
+  camera: { facing: 'environment' | 'user'; desktopWebcam: boolean }
 }
 
 const REASON_MESSAGES: Record<ModeReason, string> = {
@@ -65,6 +74,7 @@ const REASON_MESSAGES: Record<ModeReason, string> = {
   'engine-failed': "The tracking engine couldn't start. The creature is shown over the camera, but it is NOT tracking the packaging.",
   'no-workers': 'This browser lacks background workers, so tracking is off. The creature is shown over the camera, NOT tracking the packaging.',
   'no-tracking-target': 'No tracking target has been prepared for this product yet. The creature is shown over the camera, NOT tracking the packaging.',
+  'desktop-webcam': 'Webcam ready. Hold the product label up to the camera (a label on your phone screen works too) and the creature will appear on it.',
 }
 
 const feasibleModes = (c: ArCapabilities): ArMode[] => {
@@ -83,6 +93,7 @@ function decision(c: ArCapabilities, mode: ArMode, reason: ModeReason, canRetry:
     message: REASON_MESSAGES[reason],
     canRetry,
     alternatives: feasibleModes(c).filter((m) => m !== mode),
+    camera: { facing: preferredFacing(c.device ?? 'handheld'), desktopWebcam: c.device === 'desktop' && mode !== 'product-page' },
   }
 }
 
@@ -99,7 +110,8 @@ function decision(c: ArCapabilities, mode: ArMode, reason: ModeReason, canRetry:
  *   9 tracking engine failed earlier                   -> camera-overlay ('engine-failed')
  *  10 no web workers                                   -> camera-overlay ('no-workers')
  *  11 no compiled tracking target                      -> camera-overlay ('no-tracking-target')
- *  12 otherwise                                        -> ar ('ok')
+ *  12 otherwise, desktop device                       -> ar ('desktop-webcam')
+ *  13 otherwise                                        -> ar ('ok')
  * Permission 'prompt'/'unknown' is fine: the browser asks when AR starts.
  */
 export function decideArMode(c: ArCapabilities): ArModeDecision {
@@ -119,6 +131,7 @@ export function decideArMode(c: ArCapabilities): ArModeDecision {
   if (c.engineFailed) return decision(c, 'camera-overlay', 'engine-failed', true)
   if (!c.hasWorkers) return decision(c, 'camera-overlay', 'no-workers', false)
   if (!c.hasTrackingTarget) return decision(c, 'camera-overlay', 'no-tracking-target', false)
+  if (c.device === 'desktop') return decision(c, 'ar', 'desktop-webcam', false)
   return decision(c, 'ar', 'ok', false)
 }
 
@@ -141,6 +154,8 @@ export interface DetectOptions {
   cameraFailure?: CameraFailureKind
   engineFailed?: boolean
   userChoice?: ArMode
+  /** override the probed device class (tests, a "use my webcam" toggle) */
+  device?: DeviceClass
 }
 
 /** Probes the current browser. Does NOT open the camera (no prompt is triggered). */
@@ -156,5 +171,6 @@ export async function detectCapabilities(opts: DetectOptions): Promise<ArCapabil
     cameraFailure: opts.cameraFailure,
     engineFailed: opts.engineFailed,
     userChoice: opts.userChoice,
+    device: opts.device ?? classifyDevice(readDeviceEnv()),
   }
 }
