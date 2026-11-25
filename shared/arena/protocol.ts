@@ -23,10 +23,30 @@ export const ARENA_TALLY_HZ = 5 // docs digest: host tally 5x / second
 export const ARENA_TALLY_INTERVAL_MS = Math.round(1000 / ARENA_TALLY_HZ)
 export const ARENA_MAX_ROUNDS = 8
 export const ARENA_MAX_VOTES_PER_ROUND = 500
+/**
+ * Accepted votes per network source (salted hash of the caller's IP, set by the Worker) per round. Device ids are
+ * client-made, so without this one script could open, vote and close until the round is full. Set high enough
+ * that a family or a small group on shared Wi-Fi is not refused; a large venue behind one NAT will hit it.
+ * Local mode has no source and is never capped.
+ */
+export const ARENA_MAX_VOTES_PER_SOURCE = 32
 /** An idle room (no round open, no activity) is garbage-collected after this long. */
 export const ARENA_ROOM_TTL_MS = 6 * 60 * 60 * 1000
 export const ARENA_MAX_CLIENT_MSG_CHARS = 1024
 export const ARENA_MAX_SERVER_MSG_CHARS = 4096
+
+/**
+ * Midnight Strike (FEATURE-PROPOSALS N5): the host turns every connected screen Cursed at the same SERVER time.
+ * The room stamps `at` this far ahead of its own clock, so a phone that receives the message a little late still
+ * flips together with the rest (it schedules the flip with its measured clock offset, see shared/arena/midnight.ts).
+ */
+export const MIDNIGHT_LEAD_MS = 700
+/** how long a screen stays Cursed */
+export const MIDNIGHT_DURATION_MS = 1000
+/** the room refuses a second strike inside this window (the host button shows the same wait) */
+export const MIDNIGHT_COOLDOWN_MS = 5000
+/** a phone ignores a strike whose flip is further away than this on its own estimate of the server clock */
+export const MIDNIGHT_MAX_AHEAD_MS = 5000
 
 /* ───────────────────────── room codes ───────────────────────── */
 
@@ -151,6 +171,8 @@ export const ClientMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('vote'), deviceId: DeviceId, side: Side }),
   z.object({ t: z.literal('round.start'), durationMs: RoundMs.optional() }),
   z.object({ t: z.literal('round.end') }),
+  /** host only: strike Midnight across the room (rate limited by the room) */
+  z.object({ t: z.literal('midnight') }),
   z.object({ t: z.literal('ping') }),
 ])
 export type ClientMsg = z.infer<typeof ClientMsg>
@@ -176,10 +198,22 @@ export const ServerMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('ack'), ok: z.boolean(), reason: VoteReason.optional(), side: Side.nullable() }),
   z.object({ t: z.literal('error'), code: ArenaErrorCode, message: z.string().max(200) }),
   z.object({ t: z.literal('pong'), serverNow: z.number() }),
+  /**
+   * Midnight Strike. `at` is the SERVER epoch-ms at which every screen turns Cursed, `durationMs` how long it stays so.
+   * `n` is strictly increasing per room (seeded from the clock, like tally `seq`), so a phone drops a repeat.
+   * Carries no device id and nothing about who is connected.
+   */
+  z.object({
+    t: z.literal('midnight'),
+    n: z.number().int().min(0),
+    at: z.number(),
+    durationMs: z.number().int().min(100).max(5000),
+  }),
 ])
 export type ServerMsg = z.infer<typeof ServerMsg>
 export type TallyMsg = Extract<ServerMsg, { t: 'tally' }>
 export type AckMsg = Extract<ServerMsg, { t: 'ack' }>
+export type MidnightMsg = Extract<ServerMsg, { t: 'midnight' }>
 
 /* ───────────────────────── (de)serialisation ───────────────────────── */
 

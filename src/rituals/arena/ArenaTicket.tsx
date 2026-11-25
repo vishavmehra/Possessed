@@ -3,7 +3,6 @@ import { Copy, ExternalLink } from 'lucide-react'
 import { generateQr } from '@/engine/ar/qr'
 import { Chip } from '@/components/ui/Chip'
 import { IconButton } from '@/components/ui/IconButton'
-import { Stamp } from '@/components/ui/Stamp'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { toast } from '@/components/ui/Toaster'
 import { cn } from '@/lib/utils'
@@ -25,10 +24,12 @@ export interface ArenaTicketProps {
   reason?: string | null
   /** local mode only: open the vote page in another tab of this browser */
   onOpenVoterTab?: () => void
+  /** a smaller ticket (QR 128 px, code at title size) so it does not outshine the stage on the host screen */
+  compact?: boolean
   className?: string
 }
 
-export function ArenaTicket({ code, url, mode, audience, connected = true, reason, onOpenVoterTab, className }: ArenaTicketProps) {
+export function ArenaTicket({ code, url, mode, audience, connected = true, reason, onOpenVoterTab, compact = false, className }: ArenaTicketProps) {
   const [qr, setQr] = useState<{ src: string; for: string } | { error: true; for: string } | null>(null)
 
   useEffect(() => {
@@ -61,9 +62,9 @@ export function ArenaTicket({ code, url, mode, audience, connected = true, reaso
             <p className="font-mono text-micro uppercase tracking-label opacity-80">Admit one phone. One vote per round.</p>
           </div>
           {mode === 'local' ? (
-            <Stamp tone="candy" size="sm" rotate={4} className="shrink-0">
+            <Chip tone="candy" variant="solid" size="sm" className="shrink-0">
               Local mode
-            </Stamp>
+            </Chip>
           ) : connected ? (
             <Chip tone="ecto" variant="solid" size="sm" className="shrink-0">
               Live
@@ -76,9 +77,9 @@ export function ArenaTicket({ code, url, mode, audience, connected = true, reaso
         </header>
 
         <div className="grid place-items-center px-5 pb-5 pt-4">
-          <div className="grid size-44 place-items-center rounded-stamp border-2 border-ink bg-bone p-1 shadow-hard-sm">
+          <div className={cn('grid place-items-center rounded-stamp border-2 border-ink bg-bone p-1 shadow-hard-sm', compact ? 'size-36' : 'size-44')}>
             {current && 'src' in current ? (
-              <img src={current.src} alt={`QR code that opens ${url}`} width={160} height={160} className="size-40 [image-rendering:pixelated]" draggable={false} />
+              <img src={current.src} alt={`QR code that opens ${url}`} width={160} height={160} className={cn('[image-rendering:pixelated]', compact ? 'size-32' : 'size-40')} draggable={false} />
             ) : current ? (
               <p className="px-3 text-center font-mono text-label">QR unavailable. Type the code instead.</p>
             ) : (
@@ -98,14 +99,14 @@ export function ArenaTicket({ code, url, mode, audience, connected = true, reaso
 
         <div className="flex flex-col items-center gap-3 px-5 pb-5 pt-4">
           <p className="font-mono text-micro uppercase tracking-label opacity-80">Room code</p>
-          <p className="font-mono text-display font-bold leading-none tracking-[0.14em]" aria-label={code.split('').join(' ')}>
+          <p className={cn('font-mono font-bold leading-none tracking-[0.14em]', compact ? 'text-title' : 'text-display')} aria-label={code.split('').join(' ')}>
             {code}
           </p>
           <div className="flex w-full items-center gap-2 rounded-stamp border-2 border-ink/60 bg-void/[0.06] py-1 pl-3 pr-1">
             <code className="min-w-0 flex-1 truncate font-mono text-label" title={url}>
               {url.replace(/^https?:\/\//, '')}
             </code>
-            <IconButton label="Copy vote link" icon={<Copy />} variant="secondary" size="sm" onClick={copy} />
+            <IconButton label="Copy vote link" icon={<Copy />} variant="secondary" size="md" onClick={copy} />
           </div>
           <p className="font-mono text-label uppercase tracking-label" role="status" aria-live="polite">
             {!connected ? `Last count: ${audience} ${audience === 1 ? 'phone' : 'phones'}` : audience === 0 ? 'No phones in the room yet' : `${audience} ${audience === 1 ? 'phone' : 'phones'} in the room`}
@@ -118,7 +119,7 @@ export function ArenaTicket({ code, url, mode, audience, connected = true, reaso
           <p className="text-small text-ash">
             {reason ?? 'The realtime arena service is offline.'} This QR only works inside this browser. Open a voter tab to play the other side of the table.
           </p>
-          <StickerButton variant="secondary" size="sm" icon={<ExternalLink />} onClick={onOpenVoterTab}>
+          <StickerButton variant="secondary" size="md" icon={<ExternalLink />} onClick={onOpenVoterTab}>
             Open a voter tab
           </StickerButton>
         </div>

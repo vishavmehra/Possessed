@@ -10,7 +10,8 @@
  * screens fall back to LOCAL MODE, saying so.
  */
 import { z } from 'zod'
-import { ARENA_ROOM_TTL_MS, CreateRoomRequest, CreateRoomResponse, RoomCode, RoomView } from '@shared/arena/protocol'
+import { ARENA_ROOM_TTL_MS, CreateRoomRequest, CreateRoomResponse, RoomCode, RoomView, encodeMsg } from '@shared/arena/protocol'
+import { channelName, type LocalEnvelope } from '@/engine/arena/links'
 
 export const ARENA_API = '/api/arena'
 const TIMEOUT_MS = 4000
@@ -143,5 +144,26 @@ export function clearHostSession(store: Store | null = defaultStore()): void {
     store?.removeItem(SESSION_KEY)
   } catch {
     /* ignore */
+  }
+}
+
+/* ───────────────────────── closing a local room ───────────────────────── */
+
+export const ROOM_CLOSED_MESSAGE = 'The host closed this arena.'
+
+/**
+ * Tell the phones of a LOCAL arena (other tabs of this browser) that the host closed it: the protocol's own
+ * `room_gone` error, sent over the room's channel just before the host stops answering. Cloud rooms have no close
+ * endpoint yet (request: the Durable Object should broadcast `room_gone` on close). Returns whether a message was sent.
+ */
+export function announceRoomClosed(code: string, Channel: typeof BroadcastChannel | null = typeof BroadcastChannel === 'undefined' ? null : BroadcastChannel): boolean {
+  if (!Channel) return false
+  try {
+    const ch = new Channel(channelName(code))
+    ch.postMessage({ k: 's2c', to: '*', raw: encodeMsg({ t: 'error', code: 'room_gone', message: ROOM_CLOSED_MESSAGE }) } satisfies LocalEnvelope)
+    ch.close()
+    return true
+  } catch {
+    return false
   }
 }

@@ -2,7 +2,7 @@
  * useArenaVoter: the phone side of the Haunted Arena (`/arena/:room`).
  *
  *   const v = useArenaVoter(params.room)
- *   v.phase           'bad-code' | 'finding' | 'live' | 'not-found' | 'offline'
+ *   v.phase           'bad-code' | 'finding' | 'live' | 'not-found' | 'offline' | 'closed' (the host closed the arena: room_gone)
  *   v.client.view     live RoomView; v.client.yourSide = what THIS phone voted in the current round
  *   v.vote('A')       sends the vote; the ROOM decides (one accepted vote per phone per round). `pending` is true until it answers.
  *
@@ -17,8 +17,9 @@ import { createLocalVoterLink, createWsLink, hasBroadcastChannel, type ArenaLink
 import { probeCloudRoom, wsUrl } from './arenaApi'
 import { clientReducer, initialClient, type ClientState } from './arenaState'
 import type { ArenaMode } from './useArenaHost'
+import { useClockSync } from './useMidnightStrike'
 
-export type VoterPhase = 'bad-code' | 'finding' | 'live' | 'not-found' | 'offline'
+export type VoterPhase = 'bad-code' | 'finding' | 'live' | 'not-found' | 'offline' | 'closed'
 
 export interface ArenaVoter {
   code: string | null
@@ -36,6 +37,8 @@ export interface ArenaVoter {
 /** how long a connection may take to be welcomed before the screen says it cannot reach the arena */
 const CLOUD_PATIENCE_MS = 9000
 const LOCAL_PATIENCE_MS = 4500
+/** how often a connected phone re-introduces itself while the room reports an empty audience */
+const REHELLO_MS = 3000
 
 export function useArenaVoter(rawCode: string | undefined): ArenaVoter {
   const code = useMemo(() => normalizeRoomCode(rawCode), [rawCode])
@@ -112,12 +115,33 @@ export function useArenaVoter(rawCode: string | undefined): ArenaVoter {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
+  // measure this phone's clock against the room's (pong.serverNow) so a Midnight Strike lands together on every phone
+  const sendOnLink = useCallback((msg: Parameters<ArenaLink['send']>[0]) => link.current?.send(msg) ?? false, [])
+  useClockSync(sendOnLink, client.link === 'open', dispatch)
+
   // the link gave up (WebSocket reconnect budget spent) before the room ever welcomed us
   useEffect(() => {
     if (mode && !client.view && client.link === 'closed') setVerdict((v) => (v === 'none' ? 'offline' : v))
   }, [mode, client.view, client.link])
 
-  const phase: VoterPhase = !code ? 'bad-code' : client.view ? 'live' : verdict !== 'none' ? verdict : 'finding'
+  const closed = client.error?.code === 'room_gone'
+  const phase: VoterPhase = !code ? 'bad-code' : closed ? 'closed' : client.view ? 'live' : verdict !== 'none' ? verdict : 'finding'
+
+  // the host said the arena is closed: stop talking to it
+  useEffect(() => {
+    if (closed) link.current?.close()
+  }, [closed])
+
+  // a restored host (reload) starts with an empty audience: say hello again so this phone is counted. Only while the room says nobody is here.
+  const connected = client.link === 'open'
+  const audience = client.view?.audience
+  useEffect(() => {
+    if (!connected || audience !== 0 || closed) return
+    const hello = () => link.current?.send({ t: 'hello.voter', deviceId: device.current })
+    hello()
+    const id = setInterval(hello, REHELLO_MS)
+    return () => clearInterval(id)
+  }, [connected, audience, closed])
 
   return { code, phase, mode, client, pending, vote, retry }
 }

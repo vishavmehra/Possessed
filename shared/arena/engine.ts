@@ -8,11 +8,30 @@
  * the socket attachment so it survives hibernation); the engine reads it through `receive(peerId, role, raw)` and
  * announces changes through `EngineTransport.setRole`.
  */
-import { parseClientMsg, type ArenaErrorCode, type RoomView, type ServerMsg } from './protocol'
+import {
+  MIDNIGHT_COOLDOWN_MS,
+  MIDNIGHT_DURATION_MS,
+  MIDNIGHT_LEAD_MS,
+  parseClientMsg,
+  type ArenaErrorCode,
+  type RoomView,
+  type ServerMsg,
+} from './protocol'
 import { applyEvent, nextAlarm, sideOf, tallyMsgOf, verifyHost, viewOf, type RoomEvent, type RoomState, type RoomStep } from './room'
 import { initialThrottle, newBucket, planTally, takeToken, type Bucket, type ThrottleEvent, type TallyThrottle } from './throttle'
 
 export type PeerRole = 'host' | 'voter' | null
+
+/**
+ * What the transport remembers about a peer besides its role. The Durable Object keeps both in the socket attachment,
+ * so they survive hibernation (SECURITY-REVIEW findings 3 and 8). The local host passes nothing.
+ */
+export interface PeerContext {
+  /** the device id this connection claimed earlier (stored after the engine called `setDevice`) */
+  readonly device?: string
+  /** opaque network-source key (salted IP hash from the Worker); caps accepted votes per source per round */
+  readonly source?: string
+}
 
 export interface EngineTransport {
   /** deliver to one peer (a peer that is gone is silently ignored) */
@@ -21,6 +40,8 @@ export interface EngineTransport {
   broadcast(msg: ServerMsg): void
   /** remember the peer's role (called BEFORE the welcome is sent, so audience() already counts a new voter) */
   setRole(peerId: string, role: 'host' | 'voter'): void
+  /** optional: remember the device id this peer is bound to, and hand it back as `PeerContext.device` */
+  setDevice?(peerId: string, deviceId: string): void
   /** number of connected peers whose role is 'voter' */
   audience(): number
   persist(state: RoomState): void
@@ -38,12 +59,16 @@ export class RoomEngine {
   private throttle: TallyThrottle = initialThrottle()
   private flushScheduled = false
   private seq = 0
+  /** Midnight Strike bookkeeping. In memory only: a Durable Object wake-up forgets the cooldown, never a vote. */
+  private strikeN = 0
+  private lastStrikeAt = Number.NEGATIVE_INFINITY
   private lastAlarm = Number.NaN
   private buckets = new Map<string, Bucket>()
   /**
-   * peer -> the device id that connection first claimed (hello.voter, or its first vote after a Durable Object
-   * wake-up, when this map starts empty). One connection can therefore only ever speak for ONE phone; without this a
-   * single socket could stuff the ballot by putting a fresh device id in every vote frame.
+   * peer -> the device id that connection first claimed (hello.voter or its first vote). The transport stores the claim
+   * (`setDevice`) and hands it back through `PeerContext.device`, so a Durable Object wake-up, when this map starts
+   * empty, does not free the socket to claim a new phone. One connection can therefore only ever speak for ONE phone;
+   * without this a single socket could stuff the ballot by putting a fresh device id in every vote frame.
    */
   private devices = new Map<string, string>()
 
@@ -64,9 +89,10 @@ export class RoomEngine {
     return viewOf(this.st, this.t.audience(), this.clock())
   }
 
-  /** Handle one raw inbound frame from `peerId` whose stored role is `role`. */
-  receive(peerId: string, role: PeerRole, raw: unknown): void {
+  /** Handle one raw inbound frame from `peerId` whose stored role is `role` (and stored device/source, if any). */
+  receive(peerId: string, role: PeerRole, raw: unknown, peer: PeerContext = {}): void {
     const now = this.clock()
+    if (peer.device !== undefined && !this.devices.has(peerId)) this.devices.set(peerId, peer.device)
 
     const taken = takeToken(this.buckets.get(peerId) ?? newBucket(now), now)
     this.buckets.set(peerId, taken.bucket)
@@ -106,6 +132,7 @@ export class RoomEngine {
           return
         }
         this.devices.set(peerId, msg.deviceId)
+        if (claimed === undefined) this.t.setDevice?.(peerId, msg.deviceId)
         this.settle()
         this.t.setRole(peerId, 'voter')
         this.t.send(peerId, { t: 'welcome', role: 'voter', room: this.view(), yourSide: sideOf(this.st, msg.deviceId) })
@@ -121,8 +148,9 @@ export class RoomEngine {
           this.t.send(peerId, { t: 'ack', ok: false, reason: 'invalid_device', side: sideOf(this.st, device) })
           return
         }
+        if (!this.devices.has(peerId)) this.t.setDevice?.(peerId, device)
         this.devices.set(peerId, device)
-        return this.run(peerId, { type: 'vote', deviceId: device, side: msg.side })
+        return this.run(peerId, { type: 'vote', deviceId: device, side: msg.side, ...(peer.source !== undefined && { source: peer.source }) })
       }
 
       case 'round.start':
@@ -132,6 +160,10 @@ export class RoomEngine {
       case 'round.end':
         if (role !== 'host') return this.error(peerId, 'not_host', 'Only the host can do that.')
         return this.run(peerId, { type: 'host.end' })
+
+      case 'midnight':
+        if (role !== 'host') return this.error(peerId, 'not_host', 'Only the host can do that.')
+        return this.strike(peerId, now)
     }
   }
 
@@ -185,6 +217,17 @@ export class RoomEngine {
     } else if (step.dirty) {
       this.pushTally('dirty')
     }
+  }
+
+  /**
+   * Midnight Strike: tell every identified peer (host included) to turn Cursed at `now + MIDNIGHT_LEAD_MS` on THIS clock.
+   * It touches no vote, round or stored state, and one strike per cooldown keeps a held button from strobing the room.
+   */
+  private strike(peerId: string, now: number): void {
+    if (now - this.lastStrikeAt < MIDNIGHT_COOLDOWN_MS) return this.error(peerId, 'rate_limited', 'Midnight is still gathering. Wait a few seconds.')
+    this.lastStrikeAt = now
+    this.strikeN = Math.max(this.strikeN + 1, now) // seeded from the clock, so a restarted room never repeats an old n
+    this.t.broadcast({ t: 'midnight', n: this.strikeN, at: now + MIDNIGHT_LEAD_MS, durationMs: MIDNIGHT_DURATION_MS })
   }
 
   private pushTally(event: ThrottleEvent): void {

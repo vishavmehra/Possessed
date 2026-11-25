@@ -20,6 +20,7 @@ import {
   ARENA_DEFAULT_ROUND_MS,
   ARENA_MAX_ROUNDS,
   ARENA_MAX_VOTES_PER_ROUND,
+  ARENA_MAX_VOTES_PER_SOURCE,
   ARENA_ROOM_TTL_MS,
   ArenaContestant,
   RoomCode,
@@ -33,6 +34,7 @@ import {
   type Side,
   type TallyMsg,
 } from './protocol'
+import { constantTimeEqual, sha256HexSync } from './sha256'
 
 /* ───────────────────────── state ───────────────────────── */
 
@@ -46,6 +48,11 @@ export interface RoomState {
   /** salted hash of the host token; the raw token is never stored */
   readonly hostKey: string
   readonly tally: ArenaTally
+  /**
+   * accepted votes per hashed network source in round `round` (cloud mode only; finding 3 of SECURITY-REVIEW).
+   * Persisted so the cap survives a Durable Object wake-up. Absent in rooms created before it existed.
+   */
+  readonly sourceVotes?: { readonly round: number; readonly counts: Readonly<Record<string, number>> }
 }
 
 const RoundSchema = z.object({
@@ -71,6 +78,7 @@ export const RoomStateSchema = z.object({
     contestants: z.tuple([z.string(), z.string()]),
     rounds: z.array(RoundSchema),
   }),
+  sourceVotes: z.object({ round: z.number().int().min(0), counts: z.record(z.string(), z.number().int().min(0)) }).optional(),
 })
 
 export function parseRoomState(raw: unknown): RoomState | null {
@@ -82,7 +90,13 @@ export function parseRoomState(raw: unknown): RoomState | null {
   return s as RoomState
 }
 
-export const hostKeyFor = (hostToken: string, code: string): string => hashDevice(hostToken, `host:${code}`)
+const HOST_KEY_PREFIX = 'sha256:'
+
+/** SHA-256 of the host token, domain-separated by the room code (SECURITY-REVIEW finding 12). */
+export const hostKeyFor = (hostToken: string, code: string): string => `${HOST_KEY_PREFIX}${sha256HexSync(`host:${code}\u0000${hostToken}`)}`
+
+/** the pre-SHA-256 key format (cyrb53); only read, so rooms persisted before the switch keep their host */
+const legacyHostKeyFor = (hostToken: string, code: string): string => hashDevice(hostToken, `host:${code}`)
 
 export function createRoom(input: { code: string; contestants: readonly [ArenaContestant, ArenaContestant]; roundMs?: number; hostToken: string }, now: number): RoomState {
   return {
@@ -97,7 +111,11 @@ export function createRoom(input: { code: string; contestants: readonly [ArenaCo
   }
 }
 
-export const verifyHost = (s: RoomState, hostToken: unknown): boolean => typeof hostToken === 'string' && hostKeyFor(hostToken, s.code) === s.hostKey
+export function verifyHost(s: RoomState, hostToken: unknown): boolean {
+  if (typeof hostToken !== 'string') return false
+  const expected = s.hostKey.startsWith(HOST_KEY_PREFIX) ? hostKeyFor(hostToken, s.code) : legacyHostKeyFor(hostToken, s.code)
+  return constantTimeEqual(expected, s.hostKey)
+}
 
 /* ───────────────────────── views ───────────────────────── */
 
@@ -177,7 +195,7 @@ export function sideOf(s: RoomState, deviceId: unknown): Side | null {
 export type RoomEvent =
   | { readonly type: 'host.start'; readonly durationMs?: number }
   | { readonly type: 'host.end' }
-  | { readonly type: 'vote'; readonly deviceId: string; readonly side: Side }
+  | { readonly type: 'vote'; readonly deviceId: string; readonly side: Side; readonly source?: string }
   /** alarm / housekeeping: closes an overdue round, flags an idle room as expired */
   | { readonly type: 'settle' }
 
@@ -236,7 +254,16 @@ export function applyEvent(prev: RoomState, event: RoomEvent, now: number): Room
       }
       const res = castVote(state.tally, event.deviceId, sideToId(state, event.side), now)
       if (!res.ok) return { ...base, state, ack: { t: 'ack', ok: false, reason: res.reason, side: sideOf(state, event.deviceId) } }
-      state = { ...state, lastActivityAt: now, tally: res.state }
+      let sourceVotes = state.sourceVotes
+      if (event.source !== undefined && round) {
+        // checked after castVote, so a duplicate or a closed round still reports its own reason and costs no quota
+        const key = hashDevice(event.source, `src:${state.code}`)
+        const counts = sourceVotes?.round === round.index ? sourceVotes.counts : {}
+        const used = Object.hasOwn(counts, key) ? (counts[key] ?? 0) : 0
+        if (used >= ARENA_MAX_VOTES_PER_SOURCE) return { ...base, state, ack: { t: 'ack', ok: false, reason: 'capacity', side: sideOf(state, event.deviceId) } }
+        sourceVotes = { round: round.index, counts: { ...counts, [key]: used + 1 } }
+      }
+      state = { ...state, lastActivityAt: now, tally: res.state, ...(sourceVotes !== undefined && { sourceVotes }) }
       return { ...base, state, persist: true, dirty: true, ack: { t: 'ack', ok: true, side: event.side } }
     }
   }

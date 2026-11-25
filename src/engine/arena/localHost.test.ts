@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LocalRoomHost } from './localHost'
-import type { CreateRoomRequest } from '@shared/arena/protocol'
+import { MIDNIGHT_DURATION_MS, MIDNIGHT_LEAD_MS, type CreateRoomRequest, type ServerMsg } from '@shared/arena/protocol'
 
 describe('LocalRoomHost', () => {
   const mockStorage = () => {
@@ -138,5 +138,28 @@ describe('LocalRoomHost', () => {
         vi.useRealTimers()
       }
     })
+  })
+})
+
+describe('LocalRoomHost: Midnight Strike', () => {
+  it('the host tab is struck too, at the room clock plus the lead, and a ping answers with the room clock', async () => {
+    const store = new Map<string, string>()
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    } as Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+    const { host, hostToken } = LocalRoomHost.create({ contestants: [{ id: 'a', name: 'Zap' }, { id: 'b', name: 'Volt' }] }, { now: () => 777_000, storage })
+    const got: ServerMsg[] = []
+    const link = host.connectSelf({ t: 'hello.host', hostToken }, { onStatus: () => {}, onMessage: (m) => void got.push(m) })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(link.send({ t: 'ping' })).toBe(true)
+    expect(link.send({ t: 'midnight' })).toBe(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(got.find((m) => m.t === 'pong')).toEqual({ t: 'pong', serverNow: 777_000 })
+    expect(got.filter((m) => m.t === 'midnight')).toEqual([{ t: 'midnight', n: expect.any(Number), at: 777_000 + MIDNIGHT_LEAD_MS, durationMs: MIDNIGHT_DURATION_MS }])
+    host.dispose()
   })
 })

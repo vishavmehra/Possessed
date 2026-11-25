@@ -268,9 +268,9 @@ describe('arena display helpers', () => {
     expect(roundPhase(initialClient, 5)).toBe('waiting')
   })
 
-  it('percentA is 50 with no votes and rounds sensibly', () => {
-    expect(percentA(null)).toBe(50)
-    expect(percentA({ a: 0, b: 0 })).toBe(50)
+  it('percentA is null with no votes (there is no share to show) and rounds sensibly', () => {
+    expect(percentA(null)).toBeNull()
+    expect(percentA({ a: 0, b: 0 })).toBeNull()
     expect(percentA({ a: 1, b: 2 })).toBe(33)
     expect(percentA({ a: 3, b: 0 })).toBe(100)
   })

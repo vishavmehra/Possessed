@@ -1,7 +1,6 @@
 import type { Creature, Product } from '@shared/schemas'
 import { getPersonality } from '@shared/personalities'
 import { CreatureThumb } from '@/components/creatures/CreatureThumb'
-import { DemoTag } from '@/components/ui/Stamp'
 import { cn } from '@/lib/utils'
 
 /**
@@ -25,12 +24,12 @@ export interface ContestantPickerProps {
 
 export function ContestantPicker({ entries, chosen, onToggle, disabled }: ContestantPickerProps) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Creatures in your Crypt">
+    <ul className="grid grid-cols-2 gap-x-3 gap-y-5 border-b-4 border-slab pb-4 sm:grid-cols-3 xl:grid-cols-4" aria-label="Creatures in your Crypt">
       {entries.map(({ creature, product }) => {
         const corner = chosen[0] === creature.id ? 'A' : chosen[1] === creature.id ? 'B' : null
         const blocked = disabled
         return (
-          <li key={creature.id}>
+          <li key={creature.id} className="sm:max-xl:nth-[3n+2]:translate-y-3 xl:even:translate-y-3">
             <button
               type="button"
               aria-pressed={corner !== null}
@@ -46,7 +45,7 @@ export function ContestantPicker({ entries, chosen, onToggle, disabled }: Contes
               )}
             >
               <span className="relative block aspect-square w-full bg-void/60">
-                <CreatureThumb creature={creature} product={product} gaze={false} className="absolute inset-0 size-full" />
+                <CreatureThumb creature={creature} product={product} gaze={false} fps={corner ? 24 : 8} className="absolute inset-0 size-full" />
                 {corner && (
                   <span
                     aria-hidden
@@ -58,8 +57,7 @@ export function ContestantPicker({ entries, chosen, onToggle, disabled }: Contes
                     {corner}
                   </span>
                 )}
-                {creature.isDemo && <DemoTag className="absolute right-1.5 top-2" />}
-              </span>
+                              </span>
               <span className="flex flex-col gap-0.5 p-2.5">
                 <span className="truncate font-sans text-small font-semibold text-bone">{creature.name}</span>
                 <span className="truncate font-mono text-micro uppercase tracking-label text-ash">{getPersonality(creature.personalityCardId).name}</span>

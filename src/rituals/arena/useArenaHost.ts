@@ -15,8 +15,9 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { CreateRoomRequest } from '@shared/arena/protocol'
 import { LocalRoomHost } from '@/engine/arena/localHost'
 import { createWsLink, hasBroadcastChannel, type ArenaLink, type LinkHandlers } from '@/engine/arena/links'
-import { clearHostSession, createCloudRoom, loadHostSession, probeCloudRoom, saveHostSession, wsUrl } from './arenaApi'
+import { announceRoomClosed, clearHostSession, createCloudRoom, loadHostSession, probeCloudRoom, saveHostSession, wsUrl } from './arenaApi'
 import { clientReducer, initialClient, type ClientState } from './arenaState'
+import { useClockSync } from './useMidnightStrike'
 
 export type ArenaMode = 'cloud' | 'local'
 export type HostPhase = 'restoring' | 'idle' | 'opening' | 'live' | 'failed'
@@ -33,6 +34,8 @@ export interface ArenaHost {
   open(req: CreateRoomRequest): Promise<void>
   startRound(durationMs?: number): boolean
   endRound(): boolean
+  /** Midnight Strike: ask the room to turn every connected screen Cursed together. false when not connected. */
+  strikeMidnight(): boolean
   /** forget this room (local rooms are deleted, cloud rooms simply expire) and return to setup */
   closeArena(): void
   /** reconnect a dropped cloud link */
@@ -168,8 +171,15 @@ export function useArenaHost(): ArenaHost {
 
   const startRound = useCallback((durationMs?: number) => link.current?.send({ t: 'round.start', ...(durationMs !== undefined && { durationMs }) }) ?? false, [])
   const endRound = useCallback(() => link.current?.send({ t: 'round.end' }) ?? false, [])
+  const strikeMidnight = useCallback(() => link.current?.send({ t: 'midnight' }) ?? false, [])
+
+  // measure this screen's clock against the room's (pong.serverNow) so the host flips with the phones
+  const sendOnLink = useCallback((msg: Parameters<ArenaLink['send']>[0]) => link.current?.send(msg) ?? false, [])
+  useClockSync(sendOnLink, client.link === 'open', dispatch)
 
   const closeArena = useCallback(() => {
+    // local rooms: tell the phones first, so they say "closed" instead of waiting for a host that is gone
+    if (local.current && session.current) announceRoomClosed(session.current.code)
     teardown(true)
     clearHostSession()
     session.current = null
@@ -204,5 +214,5 @@ export function useArenaHost(): ArenaHost {
     return true
   }, [attachLocal, teardown, view])
 
-  return { phase, mode, localReason, failure, code, client, open, startRound, endRound, closeArena, retryLink, switchToLocal }
+  return { phase, mode, localReason, failure, code, client, open, startRound, endRound, strikeMidnight, closeArena, retryLink, switchToLocal }
 }
