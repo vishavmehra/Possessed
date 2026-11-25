@@ -3,12 +3,30 @@
  * Screens read from this store; only this store writes products/creatures to IndexedDB.
  *
  * Storage goes through a small `CryptStorage` adapter so the store logic is testable in node without IndexedDB
- * (`createCryptStore(memoryStorage)` in crypt.test.ts). The app uses `dexieStorage`.
+ * (`createCryptStore(memoryStorage)` in crypt.test.ts). The app uses `dexieStorage`, which imports
+ * `@/services/db` (and so Dexie) lazily on first use, so importing this store is cheap on the startup path.
  */
 import { create } from 'zustand'
 import type { Creature, Product } from '@shared/schemas'
-import { isCursedUnlocked } from '@shared/personalities'
-import { db, nowIso } from '@/services/db'
+import { isCursedUnlocked } from '@shared/cursed'
+
+type DbModule = typeof import('@/services/db')
+type Db = DbModule['db']
+
+const nowIso = () => new Date().toISOString()
+
+let dbModule: DbModule | undefined
+let dbLoading: Promise<DbModule> | undefined
+
+/**
+ * Runs `fn` with the Dexie db, importing it on first use. Once loaded, `fn` runs synchronously (no `await` before the
+ * Dexie call), so calls made inside `db.transaction` stay inside the transaction zone.
+ */
+function withDb<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+  if (dbModule) return fn(dbModule.db)
+  dbLoading ??= import('@/services/db').then((m) => (dbModule = m))
+  return dbLoading.then((m) => fn(m.db))
+}
 
 /** db.settings key of the monotonic "creatures ever created" counter owned by this store. */
 export const CREATED_COUNT_KEY = 'crypt.createdCreatureCount'
@@ -36,18 +54,18 @@ export interface CryptStorage {
 }
 
 export const dexieStorage: CryptStorage = {
-  transaction: (fn) => db.transaction('rw', [db.products, db.creatures, db.settings], fn),
-  allProducts: () => db.products.toArray(),
-  allCreatures: () => db.creatures.orderBy('createdAt').toArray(),
-  hasCreature: async (id) => (await db.creatures.get(id)) !== undefined,
-  creatureIdsForProduct: async (productId) =>
-    (await db.creatures.where('productId').equals(productId).primaryKeys()) as string[],
-  putProducts: async (products) => void (await db.products.bulkPut(products)),
-  putCreatures: async (creatures) => void (await db.creatures.bulkPut(creatures)),
-  deleteProduct: (id) => db.products.delete(id),
-  deleteCreatures: (ids) => db.creatures.bulkDelete(ids),
-  getSetting: async (key) => (await db.settings.get(key))?.value,
-  putSetting: async (key, value) => void (await db.settings.put({ key, value })),
+  transaction: (fn) => withDb((db) => db.transaction('rw', [db.products, db.creatures, db.settings], fn)),
+  allProducts: () => withDb((db) => db.products.toArray()),
+  allCreatures: () => withDb((db) => db.creatures.orderBy('createdAt').toArray()),
+  hasCreature: (id) => withDb(async (db) => (await db.creatures.get(id)) !== undefined),
+  creatureIdsForProduct: (productId) =>
+    withDb(async (db) => (await db.creatures.where('productId').equals(productId).primaryKeys()) as string[]),
+  putProducts: (products) => withDb(async (db) => void (await db.products.bulkPut(products))),
+  putCreatures: (creatures) => withDb(async (db) => void (await db.creatures.bulkPut(creatures))),
+  deleteProduct: (id) => withDb((db) => db.products.delete(id)),
+  deleteCreatures: (ids) => withDb((db) => db.creatures.bulkDelete(ids)),
+  getSetting: (key) => withDb(async (db) => (await db.settings.get(key))?.value),
+  putSetting: (key, value) => withDb(async (db) => void (await db.settings.put({ key, value }))),
 }
 
 /** A stored counter value as a non-negative integer (anything unusable reads as 0). */
@@ -81,7 +99,7 @@ export interface CryptState {
 }
 
 export const selectCreatedCreatureCount = (s: CryptState) => s.createdCreatureCount
-/** Cursed variants unlock (shared/personalities isCursedUnlocked) from the persisted counter. */
+/** Cursed variants unlock (shared/cursed isCursedUnlocked) from the persisted counter. */
 export const selectCursedUnlocked = (s: CryptState) => isCursedUnlocked(s.createdCreatureCount)
 
 export function createCryptStore(storage: CryptStorage) {

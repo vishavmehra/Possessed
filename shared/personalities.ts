@@ -19,7 +19,8 @@
 import { PERSONALITY_IDS } from './schemas'
 import type { CreatureAppearance, EyeStyle, Language, MouthStyle, PersonalityId, Sliders, VoiceConfig } from './schemas'
 
-export const CURSED_UNLOCK_COUNT = 10
+// The unlock rule lives in ./cursed (no zod/schemas import) so cheap callers can skip this module.
+export { CURSED_UNLOCK_COUNT, isCursedUnlocked, cursedUnlockProgress, cursedLockedReason } from './cursed'
 
 /** The 28 voice ids kokoro-js@1.2.1 will accept (American + British English). */
 export const KOKORO_JS_VOICES = [
@@ -1676,16 +1677,7 @@ export const hashString = fnv1a
 
 /* ───────────────────────── Cursed variants (F12) ───────────────────────── */
 
-/** Cursed variants unlock after the player has CREATED `CURSED_UNLOCK_COUNT` creatures (CLAUDE.md §3.2). Pure; persist the count yourself. */
-export function isCursedUnlocked(createdCreatureCount: number): boolean {
-  return Number.isFinite(createdCreatureCount) && Math.floor(createdCreatureCount) >= CURSED_UNLOCK_COUNT
-}
-
-/** Progress toward the unlock for UI ("3 / 10"). `have` is clamped to 0..need. */
-export function cursedUnlockProgress(createdCreatureCount: number): { have: number; need: number; unlocked: boolean } {
-  const have = Number.isFinite(createdCreatureCount) ? clamp(Math.floor(createdCreatureCount), 0, CURSED_UNLOCK_COUNT) : 0
-  return { have, need: CURSED_UNLOCK_COUNT, unlocked: have >= CURSED_UNLOCK_COUNT }
-}
+/* CURSED_UNLOCK_COUNT, isCursedUnlocked, cursedUnlockProgress, cursedLockedReason: see ./cursed (re-exported above). */
 
 /** Apply the card's Cursed look to an appearance: cursed eyes/mouth/accent, accessories ADDED (max 4, user's first). */
 export function applyCursedAppearance(p: PersonalityPreset, appearance: CreatureAppearance): CreatureAppearance {
@@ -1695,12 +1687,6 @@ export function applyCursedAppearance(p: PersonalityPreset, appearance: Creature
     accent: p.cursed.appearance.accent,
     accessories: [...new Set([...appearance.accessories, ...p.cursed.appearance.addAccessories])].slice(0, 4),
   }
-}
-
-/** Text for a locked Cursed card, e.g. "Unlocks after 10 creatures (3 / 10)". */
-export function cursedLockedReason(createdCreatureCount: number): string {
-  const { have, need } = cursedUnlockProgress(createdCreatureCount)
-  return `Unlocks after ${need} creatures (${have} / ${need})`
 }
 
 /**

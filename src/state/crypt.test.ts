@@ -1,12 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Creature, Product } from '@shared/schemas'
-import { CURSED_UNLOCK_COUNT } from '@shared/personalities'
+import { CURSED_UNLOCK_COUNT } from '@shared/cursed'
 import { DEMO_CREATURES, DEMO_PRODUCTS } from '@/data/demoCrypt'
 
 // No IndexedDB in node (fake-indexeddb is not installed): keep Dexie out and test through an in-memory adapter.
-vi.mock('@/services/db', () => ({ db: {}, nowIso: () => '2026-11-25T00:00:00.000Z' }))
+// The fake db only backs the dexieStorage lazy-import test; `dbImports` counts how often the module is evaluated.
+const dbMock = vi.hoisted(() => {
+  const settings = new Map<string, unknown>([['k', 7]])
+  const db = {
+    products: {},
+    creatures: {},
+    settings: {
+      get: async (key: string) => (settings.has(key) ? { key, value: settings.get(key) } : undefined),
+      put: async (r: { key: string; value: unknown }) => void settings.set(r.key, r.value),
+    },
+    transaction: (_mode: string, _tables: unknown[], fn: () => Promise<unknown>) => fn(),
+  }
+  return { db, settings, imports: 0 }
+})
+vi.mock('@/services/db', () => {
+  dbMock.imports++
+  return { db: dbMock.db, nowIso: () => '2026-11-25T00:00:00.000Z' }
+})
 
-const { createCryptStore, readCount, selectCursedUnlocked, CREATED_COUNT_KEY } = await import('./crypt')
+const { createCryptStore, dexieStorage, readCount, selectCursedUnlocked, CREATED_COUNT_KEY } = await import('./crypt')
 type CryptStorage = import('./crypt').CryptStorage
 
 /** In-memory CryptStorage. `transaction` snapshots and restores on throw, like a Dexie rw transaction. */
@@ -59,6 +76,21 @@ async function loadedStore(mem = memoryStorage()) {
   await store.getState().load()
   return { store, mem }
 }
+
+describe('dexieStorage (lazy db)', () => {
+  it('importing the store does not load @/services/db; first use loads it once', async () => {
+    // runs first: no earlier test touches dexieStorage, and createCryptStore(memoryStorage) never imports db
+    expect(dbMock.imports).toBe(0)
+    expect(await dexieStorage.getSetting('k')).toBe(7)
+    expect(dbMock.imports).toBe(1)
+    await dexieStorage.transaction(async () => {
+      await dexieStorage.putSetting('k2', 3)
+      return dexieStorage.getSetting('k2')
+    })
+    expect(dbMock.settings.get('k2')).toBe(3)
+    expect(dbMock.imports).toBe(1)
+  })
+})
 
 describe('readCount', () => {
   it('accepts non-negative finite numbers only', () => {
