@@ -1,0 +1,112 @@
+# CI for Possessed. Gates on every push and pull request: install, typecheck (app + worker + tests), lint, secret scan,
+# unit and property tests, tooling script tests, production build, bundle budget.
+# Requires these package.json scripts (see docs/_handoff/TOOLING.md): typecheck, typecheck:worker, typecheck:tests, lint,
+# secret-scan, test, test:scripts, build, budget, e2e.
+# NOT run here on purpose: scripts/golden-frames.mjs (baselines are GPU/driver specific, local tool) and Blender/Kiro hooks.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+  NODE_VERSION: 24 # react-router 8 needs >=22.22, vitest 5 needs ^22.12 || ^24; local dev runs 24
+
+jobs:
+  verify:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck (app + shared)
+        run: npm run typecheck
+
+      - name: Typecheck (worker)
+        run: npm run typecheck:worker
+
+      - name: Typecheck (e2e tests + playwright config)
+        run: npm run typecheck:tests
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Secret scan
+        run: npm run secret-scan
+
+      - name: Unit and property tests (vitest)
+        run: npm test
+
+      - name: Tooling script tests (node:test)
+        run: npm run test:scripts
+
+      - name: Build
+        run: npm run build
+
+      # Budgets in scripts/budgets.json are PROPOSED (the project docs define none) and no real build has been measured yet.
+      # Advisory until the first CI run gives a baseline: then set the real numbers and delete `continue-on-error`.
+      - name: Bundle budget (advisory)
+        run: npm run budget
+        continue-on-error: true
+
+      - name: Upload dist for e2e
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 3
+
+  e2e:
+    name: e2e smoke (Chromium, advisory)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # UNVERIFIED on Linux: the smoke journey has only been run on the Windows dev machine against the dev server.
+    # WebGL runs on SwiftShader here. Make this blocking (delete `continue-on-error`) after it has passed in CI.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Smoke journey (Entrance, Crypt)
+        run: npm run e2e -- --project=chromium
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 3
