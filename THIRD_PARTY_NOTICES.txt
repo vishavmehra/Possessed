@@ -1,0 +1,126 @@
+THIRD-PARTY NOTICES - Possessed
+===============================
+
+Scope: every package in package.json "dependencies" (direct runtime dependencies only; transitive
+dependencies and devDependencies are NOT covered), plus the third-party files vendored under public/.
+Project-made assets under public/assets/ are listed at the end.
+
+Method (2026-11-25): name, version and licence were read from node_modules/<pkg>/package.json; the
+copyright line was read from the package's own LICENSE / NOTICE file (or README where no licence
+file ships). Vendored files were checked against public/mindar/v1.2.5/LICENSE-mind-ar.txt,
+PROVENANCE.txt, licence headers inside the files, and SHA-256 comparison with node_modules.
+"UNKNOWN" means the value could not be verified from files on disk. This file is not legal advice.
+
+
+FLAGGED: LICENCES OTHER THAN MIT / BSD / Apache-2.0 / ISC
+---------------------------------------------------------
+
+1. gsap 3.15.1 and @gsap/react 2.1.2
+   Licence: GreenSock Standard "no charge" licence (proprietary, not open source),
+   https://gsap.com/standard-license. No licence file ships in either package; the terms are only
+   linked from package.json / README. Review the linked terms for this use.
+
+2. mediabunny 1.66.0
+   Licence: MPL-2.0 (file-level weak copyleft). Using it unmodified is fine; if any Mediabunny
+   source file is modified and distributed, that file's source must be published under MPL-2.0.
+
+3. @fontsource-variable/space-grotesk 5.3.0, @fontsource-variable/unbounded 5.3.0,
+   @fontsource/space-mono 5.3.0
+   Licence: OFL-1.1 (SIL Open Font License). Fonts may be bundled and shipped; they may not be sold
+   on their own, and renamed modified versions are restricted by Reserved Font Name rules.
+
+4. postprocessing 6.39.6
+   Licence: Zlib. Permissive, flagged only because it is outside the list above.
+
+5. kokoro-js 1.2.1 -> phonemizer 1.2.1 (transitive, NEEDS REVIEW)
+   phonemizer's package.json and LICENSE say Apache-2.0, but its README describes it as using
+   "eSpeak NG", and node_modules/phonemizer/dist/phonemizer.js contains an Emscripten module that
+   loads "/usr/share/espeak-ng-data". The eSpeak NG licence is not shipped in the package:
+   UNKNOWN from files on disk. eSpeak NG upstream is believed to be GPL-3.0-or-later; this is NOT
+   verified here and must be checked before distribution.
+
+6. public/models/magic_touch.tflite
+   Licence: UNKNOWN. No licence file is stored with the model (see section B).
+
+
+A. RUNTIME DEPENDENCIES (package.json "dependencies")
+-----------------------------------------------------
+
+Name                                 | Version  | Licence     | Copyright line (source)
+-------------------------------------|----------|-------------|-----------------------------------------------
+@fontsource-variable/space-grotesk   | 5.3.0    | OFL-1.1     | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) (LICENSE)
+@fontsource-variable/unbounded       | 5.3.0    | OFL-1.1     | Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded) (LICENSE)
+@fontsource/space-mono               | 5.3.0    | OFL-1.1     | Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono) (LICENSE)
+@gsap/react                          | 2.1.2    | GreenSock Standard "no charge" (see flag 1) | Copyright (c) 2008-2025, GreenSock. All rights reserved. (README.md; no licence file)
+@mediapipe/tasks-vision              | 1.2.3    | Apache-2.0  | UNKNOWN (no LICENSE/NOTICE file in package; package.json author: mediapipe@google.com)
+@react-three/drei                    | 10.7.9   | MIT         | Copyright (c) 2020 react-spring (LICENSE)
+@react-three/fiber                   | 9.8.2    | MIT         | UNKNOWN (no LICENSE file in package; package.json author: Paul Henschel)
+@react-three/postprocessing          | 3.2.2    | MIT         | Copyright (c) 2020 react-spring (LICENSE)
+class-variance-authority             | 0.7.1    | Apache-2.0  | Copyright 2022 Joe Bell (LICENSE appendix)
+clsx                                 | 2.1.1    | MIT         | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) (license)
+dexie                                | 4.4.7    | Apache-2.0  | Copyright (c) 2014-2017 David Fahlander (NOTICE)
+gsap                                 | 3.15.1   | GreenSock Standard "no charge" (see flag 1) | Copyright (c) 2008-2026, GreenSock. All rights reserved. (README.md; no licence file)
+kokoro-js                            | 1.2.1    | Apache-2.0  | UNKNOWN (LICENSE appendix is the unfilled template "Copyright [yyyy] [name of copyright owner]"; package.json author: hexgrad)
+lucide-react                         | 1.74.0   | ISC         | Copyright (c) 2026 Lucide Icons and Contributors; icons derived from Feather: MIT, Copyright (c) 2013-present Cole Bemis (LICENSE)
+mediabunny                           | 1.66.0   | MPL-2.0     | UNKNOWN (no copyright line in LICENSE or README; package.json author: Vanilagy)
+motion                               | 14.14.0  | MIT         | Copyright (c) 2024 Motion (https://motion.dev) B.V. (LICENSE.md)
+postprocessing                       | 6.39.6   | Zlib        | Copyright © 2015 Raoul van Rüschen (LICENSE.md)
+qrcode                               | 1.5.4    | MIT         | Copyright (c) 2012 Ryan Day (license)
+radix-ui                             | 1.8.1    | MIT         | Copyright (c) 2022 WorkOS (LICENSE)
+react                                | 19.3.1   | MIT         | Copyright (c) Meta Platforms, Inc. and affiliates. (LICENSE)
+react-dom                            | 19.3.1   | MIT         | Copyright (c) Meta Platforms, Inc. and affiliates. (LICENSE)
+react-router                         | 8.5.1    | MIT         | Copyright (c) React Training LLC 2015-2019; Copyright (c) Remix Software Inc. 2020-2021; Copyright (c) Shopify Inc. 2022-2023 (LICENSE.md)
+sonner                               | 2.0.8    | MIT         | Copyright (c) 2023 Emil Kowalski (LICENSE.md)
+tailwind-merge                       | 3.7.0    | MIT         | Copyright (c) 2021 Dany Castillo (LICENSE.md)
+three                                | 0.187.0  | MIT         | Copyright © 2010-2026 three.js authors (LICENSE)
+zod                                  | 4.6.7    | MIT         | Copyright (c) 2025 Colin McDonnell (LICENSE)
+zustand                              | 5.1.0    | MIT         | Copyright (c) 2019 Paul Henschel (LICENSE)
+
+Notes:
+- kokoro-js direct dependencies (transitive, recorded because of flag 5):
+  @huggingface/transformers 3.8.1 Apache-2.0 (LICENSE present); phonemizer 1.2.1 Apache-2.0 (LICENSE present).
+- kokoro-js downloads model weights at runtime from the Hugging Face repo
+  onnx-community/Kokoro-82M-v1.0-ONNX (src/engine/voice/kokoroProtocol.ts). The weights are not stored
+  in this repository. Their licence: UNKNOWN from files on disk.
+
+
+B. VENDORED FILES UNDER public/
+-------------------------------
+
+public/mindar/v1.2.5/  (mindar-image.prod.js, controller-mGt1s8dJ.js, ui-fBadYuor.js)
+  Name      : mind-ar (MindAR image tracking), https://github.com/hiukim/mind-ar-js
+  Version   : 1.2.5 (PROVENANCE.txt; copied unmodified from the npm package dist/)
+  Licence   : MIT (public/mindar/v1.2.5/LICENSE-mind-ar.txt)
+  Copyright : Copyright (c) 2020 hiukim
+  Bundled inside controller-mGt1s8dJ.js (licence headers preserved in the file):
+    - TensorFlow.js (version string "4.16.0" present): Apache-2.0 headers,
+      "Copyright 2017-2023 Google LLC. All Rights Reserved." (several years) and
+      "Copyright 2020 / 2022 Google Inc. All Rights Reserved."
+    - TensorFlow.js layers code: MIT-style headers, "Copyright 2018 Google LLC",
+      "Copyright 2022 CodeSmith LLC", "Copyright 2023 CodeSmith LLC".
+    - One header reads only "@license See the LICENSE file." (exact licence: UNKNOWN).
+
+public/mediapipe/  (vision_wasm_internal.js, vision_wasm_internal.wasm)
+  Name      : MediaPipe Tasks Vision wasm runtime
+  Version   : 1.2.3 (both files are byte-identical, SHA-256, to node_modules/@mediapipe/tasks-vision/wasm/;
+              copied by scripts/copy-mediapipe.mjs)
+  Licence   : Apache-2.0 (from @mediapipe/tasks-vision package.json; no licence header in the files)
+  Copyright : UNKNOWN (no licence file or copyright header found)
+
+public/models/magic_touch.tflite
+  Name      : MediaPipe interactive segmenter "magic_touch" model (float32, version 1)
+  Source    : https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
+              (scripts/copy-mediapipe.mjs)
+  SHA-256   : e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25
+  Version   : float32/1 (from the source URL)
+  Licence   : UNKNOWN (no licence file stored with the model; check Google's model card)
+  Copyright : UNKNOWN
+
+
+C. PROJECT-MADE ASSETS (not third-party)
+----------------------------------------
+
+public/assets/models/lab/*.glb   generated by scripts/blender/lab/build_lab.py + build_lab2.py in
+                                 Blender 5.2.1 (public/assets/models/lab/manifest.json)
+public/assets/demo/*.png         described in README.md as original demo product renders
+These are covered by the project LICENSE unless stated otherwise.
