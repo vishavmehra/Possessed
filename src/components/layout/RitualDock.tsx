@@ -21,7 +21,8 @@ export function RitualDock({ pathname, creatureId }: { pathname: string; creatur
       aria-label="Rituals"
       className="fixed inset-x-0 bottom-0 z-(--z-shell) border-t-2 border-bone/85 bg-crypt pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_0_0_var(--color-ink)] lg:hidden"
     >
-      <ul className="mx-auto grid h-(--dock-h) max-w-xl grid-cols-6">
+      {/* the 2px top border is part of --dock-h, so the dock is exactly --shell-inset-bottom tall (sticky bars sit flush) */}
+      <ul className="mx-auto grid h-[calc(var(--dock-h)-2px)] max-w-xl grid-cols-6">
         {RITUALS.map((r) => {
           const current = pathname.startsWith(r.match)
           return (
@@ -84,7 +85,7 @@ function MoreSheetBody({ pathname, onNavigate }: { pathname: string; onNavigate:
   return (
     <div className="flex flex-col gap-6 overflow-y-auto px-5 pb-6">
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {[...ROOMS, { id: 'lab', label: 'The Lab', hint: 'Style guide and engine sandboxes', sigil: 'lab' as const, to: '/lab' }].map((room) => {
+        {[...ROOMS, ...(import.meta.env.DEV ? [{ id: 'lab', label: 'The Lab', hint: 'Style guide and engine sandboxes', sigil: 'lab' as const, to: '/lab' }] : [])].map((room) => {
           const current = pathname.startsWith(room.to)
           return (
             <li key={room.id}>

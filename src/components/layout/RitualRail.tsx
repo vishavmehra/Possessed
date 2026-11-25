@@ -31,6 +31,8 @@ export function RitualRail({ pathname, creatureId }: { pathname: string; creatur
         ))}
       </ol>
 
+      {/* Engine test benches exist only in development builds (see src/app/routes.tsx). */}
+      {import.meta.env.DEV && (
       <div className="mt-auto mb-5 flex flex-col items-center gap-2">
         <WithTooltip label="The Lab: style guide and engine sandboxes" side="right">
           <Link
@@ -43,6 +45,7 @@ export function RitualRail({ pathname, creatureId }: { pathname: string; creatur
           </Link>
         </WithTooltip>
       </div>
+      )}
     </nav>
   )
 }

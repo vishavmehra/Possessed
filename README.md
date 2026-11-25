@@ -11,7 +11,7 @@ Built for **Kiroween 2026**, Frankenstein category: computer vision, a 3D creatu
 encoding, AR and realtime multiplayer stitched into one browser app.
 
 > Status: work in progress. The engines (vision, creature rig, voice, fusion, reels, AR, Spirit Router) are written and
-> unit-tested, with sandbox pages under `/lab/*`. Every screen in the tables below has a page in `src/rituals/`, and some
+> unit-tested, with local-only sandbox pages under `/lab/*` (development builds only). Every screen in the tables below has a page in `src/rituals/`, and some
 > are further along than others. See [What is verified and what is not](#what-is-verified-and-what-is-not) before
 > relying on any feature.
 
@@ -38,7 +38,7 @@ encoding, AR and realtime multiplayer stitched into one browser app.
 | **Whispers** | `/whispers` | Shopper questions from Haunt, anonymised, grouped into topics, repeated questions and information gaps, with CSV export. The seeded sample set is labelled as demo data. |
 | **Brand** | `/brand` | A brand profile (banned words, rules, restrictions) that the guardrails apply to every line a creature says. |
 | **Arena** | `/arena`, `/arena/:room` | A roast battle between two creatures. Phones join with a room code or QR and vote, and the tally updates live on the host screen. |
-| **Labs** | `/lab`, `/lab/*` | Developer benches for each engine: creature, voice, vision, fusion, reel, AR, effects, interactions, sound, critters. |
+| **Labs** (local only) | `/lab`, `/lab/*` | Developer test benches for each engine (creature, voice, vision, fusion, reel, AR, effects, interactions, sound, critters). Available only with `npm run dev`; production builds do not include them. |
 
 ## How it works
 
@@ -128,12 +128,10 @@ The repository carries a full Kiro project setup. Everything below exists on dis
 | Custom agents | [`.kiro/agents/`](.kiro/agents) | `animator` (rig, shaders, particles), `copywriter` (personalities, dialogue, prompts), `fusion-scientist` (fusion concepts and cut-plan geometry) and `qa-exorcist` (tests and regressions, no production edits). Each has owned paths, rules, verification commands and steering resources. |
 | MCP server | [`mcp/`](mcp), registered in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) | `possessed-mcp`, a stdio server over the real engines. Eight read-only, deterministic tools (Demo Crypt, personality config, offline fusion, reel scripts, claim checks, Whispers, viseme timelines) and three browser-backed tools that screenshot the live creature stage, inspect a route and compare golden frames. See [`mcp/README.md`](mcp/README.md). |
 
-Most of this configuration, and most of the engine code, was written with Claude Code before Kiro sessions began in the
-repository. The table lists what exists; a file in `.kiro/` is not by itself evidence that Kiro ran it. Hook payload
-details that the Kiro docs do not specify (for example the stdin key for a saved file path) are marked UNVERIFIED in
-each hook's `description`. Work done through Kiro is recorded per session in a development journal, attributed
-separately from Claude Code work; the `collab-matchmaker` spec states that its logic and tests came from a Kiro CLI
-session.
+The table lists what exists; a file in `.kiro/` is not by itself evidence that Kiro ran it. Hook payload details that the
+Kiro docs do not specify (for example the stdin key for a saved file path) are marked UNVERIFIED in each hook's
+`description`. The work Kiro did is recorded job by job in [`.kiro/JOURNAL.md`](.kiro/JOURNAL.md) (model, files changed,
+real test results and review outcome), and only the work listed there is claimed as Kiro's.
 
 ## Privacy
 
