@@ -1,4 +1,7 @@
-# Static assets with weekly revalidation (more specific paths first)
+# Cloudflare Pages applies the headers of EVERY rule whose path matches a request (rules are merged,
+# not first-match), so rule order here is for readability only.
+
+# Static assets copied from public/ (not content-hashed): weekly revalidation
 /assets/demo/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
@@ -14,13 +17,9 @@
 /mindar/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
-# Hashed Vite build output - immutable forever
-# Pattern matches files like /assets/index-abc123.js (content-hashed filenames)
-# This comes AFTER /assets/demo/* and /assets/models/* so those take precedence
-/assets/*.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/*.css
+# Hashed Vite build output (build.assetsDir = '_app' in vite.config.ts): immutable forever.
+# Nothing in public/ may live under /_app/, because everything there is cached for a year.
+/_app/*
   Cache-Control: public, max-age=31536000, immutable
 
 # Security headers for all routes

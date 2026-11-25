@@ -27,6 +27,9 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     target: 'es2022',
+    // Hashed build output goes to /_app/ so it never shares a folder with the non-hashed files copied
+    // from public/assets/ (demo, models). public/_headers marks /_app/* immutable.
+    assetsDir: '_app',
     chunkSizeWarningLimit: 900,
     rolldownOptions: {
       output: {

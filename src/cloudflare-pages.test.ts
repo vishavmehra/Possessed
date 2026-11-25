@@ -3,7 +3,7 @@
  * These are static files in public/, so we read them from there
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 
 const publicDir = join(__dirname, '..', 'public')
@@ -18,10 +18,20 @@ describe('Cloudflare Pages _headers', () => {
     expect(headersContent).toContain('Permissions-Policy: camera=(self), microphone=(self)')
   })
 
-  it('has immutable caching for hashed Vite build output', () => {
-    expect(headersContent).toContain('/assets/*.js')
-    expect(headersContent).toContain('/assets/*.css')
-    expect(headersContent).toContain('max-age=31536000, immutable')
+  it('has immutable caching for hashed Vite build output under /_app/*', () => {
+    const rule = ruleHeaders(headersContent, '/_app/*')
+    expect(rule).toContain('Cache-Control: public, max-age=31536000, immutable')
+  })
+
+  it('does not use extension splats like /assets/*.js', () => {
+    expect(headersContent).not.toMatch(/^\/assets\/\*\.\w+\s*$/m)
+  })
+
+  it('never marks the non-hashed public /assets/ files immutable', () => {
+    for (const path of ['/assets/demo/*', '/assets/models/*']) {
+      expect(ruleHeaders(headersContent, path)).not.toContain('immutable')
+    }
+    expect(ruleHeaders(headersContent, '/assets/*')).toBeUndefined()
   })
 
   it('has weekly revalidation for static assets', () => {
@@ -33,18 +43,31 @@ describe('Cloudflare Pages _headers', () => {
     expect(headersContent).toContain('max-age=604800, stale-while-revalidate=86400')
   })
 
-  it('places specific /assets/demo/* before general /assets/*.js', () => {
-    const demoIndex = headersContent.indexOf('/assets/demo/*')
-    const jsIndex = headersContent.indexOf('/assets/*.js')
-    expect(demoIndex).toBeLessThan(jsIndex)
+})
+
+describe('Vite build output location', () => {
+  it('emits hashed files to _app/ (matches the /_app/* rule)', () => {
+    const config = readFileSync(join(__dirname, '..', 'vite.config.ts'), 'utf-8')
+    expect(config).toMatch(/assetsDir:\s*'_app'/)
   })
 
-  it('places specific /assets/models/* before general /assets/*.js', () => {
-    const modelsIndex = headersContent.indexOf('/assets/models/*')
-    const jsIndex = headersContent.indexOf('/assets/*.js')
-    expect(modelsIndex).toBeLessThan(jsIndex)
+  it('has no public/_app folder that would be cached as immutable', () => {
+    expect(existsSync(join(publicDir, '_app'))).toBe(false)
   })
 })
+
+/** Header lines of the rule whose path line is exactly `path`, or undefined if there is no such rule. */
+function ruleHeaders(content: string, path: string): string | undefined {
+  const lines = content.split(/\r?\n/)
+  const start = lines.findIndex((l) => l.trim() === path)
+  if (start < 0) return undefined
+  const out: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (!/^\s+\S/.test(line)) break
+    out.push(line.trim())
+  }
+  return out.join('\n')
+}
 
 describe('Cloudflare Pages _redirects', () => {
   const redirectsPath = join(publicDir, '_redirects')
