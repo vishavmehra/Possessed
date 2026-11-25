@@ -5,28 +5,7 @@
       "args": ["mcp/bin/possessed-mcp.mjs"],
       "env": {},
       "disabled": false,
-      "autoApprove": [
-        "list_creatures",
-        "creature_config",
-        "run_fusion",
-        "write_script",
-        "check_claims",
-        "list_whispers",
-        "whisper_insights",
-        "viseme_timeline"
-      ]
-    },
-    "context7": {
-      "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"],
-      "env": {},
-      "disabled": true
-    },
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
-      "env": {},
-      "disabled": true
+      "autoApprove": ["list_creatures", "creature_config", "run_fusion", "write_script", "check_claims", "list_whispers", "whisper_insights", "viseme_timeline"]
     }
   }
 }

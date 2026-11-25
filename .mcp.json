@@ -1,0 +1,1 @@
+{ "mcpServers": { "possessed": { "command": "node", "args": ["mcp/bin/possessed-mcp.mjs"] } } }
