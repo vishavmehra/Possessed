@@ -40,6 +40,20 @@ export const ROOMS: RoomNav[] = [
   { id: 'brand', label: 'Brand', hint: 'Rules every creature obeys', sigil: 'brand', to: '/brand' },
 ]
 
+/** The Lab: internal style guide + engine benches. Development builds only (routes.tsx registers /lab only in DEV). */
+export interface LabNav {
+  id: 'lab'
+  label: string
+  hint: string
+  sigil: SigilName
+  to: string
+}
+
+/** null in production builds: the shell must not render a Lab link then. `import.meta.env.DEV` is a build-time constant. */
+export const LAB_NAV: LabNav | null = import.meta.env.DEV
+  ? { id: 'lab', label: 'The Lab', hint: 'Style guide and engine sandboxes', sigil: 'lab', to: '/lab' }
+  : null
+
 /** Routes rendered full-bleed with no rail/dock/HUD: the Entrance, the shopper AR link, the voter phone. */
 export const isBareRoute = (pathname: string) => pathname === '/' || /^\/h\//.test(pathname) || /^\/arena\/[^/]+/.test(pathname)
 
@@ -56,7 +70,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/whispers/, 'Whispers'],
   [/^\/brand/, 'Brand Possession'],
   [/^\/arena/, 'Haunted Arena'],
-  [/^\/lab/, 'The Lab'],
+  ...(LAB_NAV ? [[/^\/lab/, LAB_NAV.label] as [RegExp, string]] : []),
 ]
 
 /** Default document title per route; screens may refine it after mount. */

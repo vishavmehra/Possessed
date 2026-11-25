@@ -1,0 +1,40 @@
+/*
+ * Rite story styles (Entrance beats). Tokens only; no z-index numbers.
+ * Each beat gets an environment light pool in its ritual accent (src/styles/tokens.ts `ritualAccent` primary):
+ * a soft radial wash behind the exhibit, not a border glow. Beat children are `relative` in the markup, so they
+ * paint after this pseudo-element in tree order without any z-index.
+ */
+.beat[data-ritual] {
+  --beat-accent: var(--color-violet);
+  --beat-pool-x: 32%;
+  --beat-pool-mix: 12%;
+}
+.beat[data-ritual='summon'] { --beat-accent: var(--color-violet); }
+.beat[data-ritual='possess'] { --beat-accent: var(--color-ecto); --beat-pool-mix: 10%; }
+.beat[data-ritual='stitch'] { --beat-accent: var(--color-violet); --beat-pool-mix: 14%; }
+.beat[data-ritual='unleash'] { --beat-accent: var(--color-blood); --beat-pool-mix: 10%; }
+.beat[data-ritual='haunt'] { --beat-accent: var(--color-ecto); --beat-pool-mix: 10%; }
+
+/* the pool sits under the exhibit: left for normal beats, right for flipped ones, centre-left for wide ones */
+.beat[data-flip='true'] { --beat-pool-x: 68%; }
+.beat[data-wide='true'] { --beat-pool-x: 46%; }
+
+.beat[data-ritual]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 58% 52% at var(--beat-pool-x) 55%,
+    color-mix(in oklab, var(--beat-accent) var(--beat-pool-mix), transparent) 0%,
+    color-mix(in oklab, var(--beat-accent) calc(var(--beat-pool-mix) / 3), transparent) 45%,
+    transparent 72%
+  );
+}
+
+/* final band shelf: the creature that is awake at rest is not dimmed (entrance.css dims sleeping thumbs) */
+.shelf-item[data-awake='true'] .shelf-thumb {
+  opacity: 1;
+  filter: none;
+}
+

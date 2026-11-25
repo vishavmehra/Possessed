@@ -1,0 +1,22 @@
+/* Judge's Path ticket: one-shot ring when a rite ticks (state change, not decoration).
+   Rest state = invisible, so reduced motion (which collapses keyframes to their end frame) shows nothing moving. */
+.journey-pulse {
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--color-ecto);
+  border-radius: 10px;
+  pointer-events: none;
+  opacity: 0;
+  animation: journey-ring 900ms var(--ease-out, ease-out) 1;
+}
+
+@keyframes journey-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}

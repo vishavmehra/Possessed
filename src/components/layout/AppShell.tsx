@@ -5,6 +5,7 @@ import '@/styles/fonts'
 import { useMidnight, useReducedMotion } from '@/state/session'
 import { useCrypt } from '@/state/crypt'
 import { possessionEvents } from '@/state/possession'
+import { useJourney } from '@/state/journey'
 import { playMeterThreshold, SoundUnlock } from '@/engine/audio'
 import { PossessionMeter } from '@/components/possession/PossessionMeter'
 import { PossessionEffects } from '@/components/possession/PossessionEffects'
@@ -20,6 +21,7 @@ import { RitualRail } from './RitualRail'
 import { RitualDock } from './RitualDock'
 import { SpecimenChip, useActiveSpecimen } from './SpecimenChip'
 import { UtilityCluster } from './UtilityCluster'
+import { JourneyTicket } from './JourneyTicket'
 
 /**
  * The Possession Lab shell. Desktop: ritual rail (left) + HUD (rooms, Possession Meter, session toggles).
@@ -33,6 +35,7 @@ export function AppShell() {
   const midnight = useMidnight()
   const specimen = useActiveSpecimen()
   const mainRef = useRef<HTMLElement>(null)
+  const scrolled = useScrolled()
 
   // Mirror session state onto <html> so CSS (tokens, motion-off:, midnight:) can follow it.
   useLayoutEffect(() => {
@@ -56,6 +59,13 @@ export function AppShell() {
   // Each Possession Meter threshold (fires once per session) gets its sting; the engine no-ops while muted/locked.
   useEffect(() => possessionEvents.on('threshold', (t) => void playMeterThreshold(t)), [])
 
+  // Judge's Path: the creature named by the route is the one the next-rite link carries (no-op while the path is off).
+  const routeCreatureId = specimen.routeCreatureId
+  useEffect(() => {
+    if (routeCreatureId) useJourney.getState().setCreature(routeCreatureId)
+  }, [routeCreatureId])
+  const pathActive = useJourney((s) => s.status === 'active')
+
   const showChip = Boolean(specimen.creature) && (Boolean(specimen.routeCreatureId) || pathname.startsWith('/unleash'))
 
   return (
@@ -68,28 +78,37 @@ export function AppShell() {
         {!bare && <RitualRail pathname={pathname} creatureId={specimen.creature?.id ?? null} />}
 
         {!bare ? (
-          <header className="pointer-events-none fixed top-0 right-0 left-(--shell-inset-left) z-(--z-shell) flex h-(--shell-inset-top) items-center gap-3 px-3 lg:px-6">
+          <header
+            data-scrolled={scrolled || undefined}
+            className={cn(
+              'pointer-events-none fixed top-0 right-0 left-(--shell-inset-left) z-(--z-shell) flex h-(--shell-inset-top) items-center gap-3 px-3 transition-colors duration-200 lg:px-6',
+              // below lg the page scrolls under a narrow HUD: once scrolled it gets a solid crypt band so the mark,
+              // meter and account sticker stay legible over creature art (desktop keeps the transparent HUD)
+              'border-b border-transparent max-lg:data-scrolled:border-slab max-lg:data-scrolled:bg-void',
+            )}
+          >
             <Link to="/" aria-label="Possessed, back to the Entrance" className="pointer-events-auto grid size-10 shrink-0 place-items-center text-ecto lg:hidden">
               <Sigil name="mark" size={28} strokeWidth={1.6} />
             </Link>
-            <div className="pointer-events-auto min-w-0">
+            <div className="pointer-events-auto flex min-w-0 items-center gap-2">
               {showChip && specimen.creature && (
                 <>
-                  <span className="hidden sm:inline-flex">
+                  <span className={pathActive ? 'hidden 2xl:inline-flex' : 'hidden sm:inline-flex'}>
                     <SpecimenChip creature={specimen.creature} product={specimen.product} />
                   </span>
-                  <span className="inline-flex sm:hidden">
+                  {/* while the path is on, the ticket shares the HUD's free left space: the chip goes thumbnail-only below 2xl, and on phones the ticket takes its slot */}
+                  <span className={pathActive ? 'hidden sm:inline-flex 2xl:hidden' : 'inline-flex sm:hidden'}>
                     <SpecimenChip creature={specimen.creature} product={specimen.product} compact />
                   </span>
                 </>
               )}
+              <JourneyTicket />
             </div>
             <div className="pointer-events-auto ml-auto flex items-center gap-3 lg:gap-4">
               <RoomsNav pathname={pathname} />
               <PossessionMeter />
-              <span className="hidden lg:block">
-                <UtilityCluster size="sm" />
-              </span>
+              {/* below md only the account sticker shows (the toggles live in the dock's More sheet there) */}
+              <UtilityCluster size="sm" compact />
             </div>
           </header>
         ) : (
@@ -104,7 +123,11 @@ export function AppShell() {
           id="possession-shake"
           ref={mainRef}
           tabIndex={-1}
-          className="relative min-h-dvh pt-(--shell-inset-top) pb-(--shell-inset-bottom) pl-(--shell-inset-left) outline-none"
+          className={cn(
+            'relative min-h-dvh pt-(--shell-inset-top) pb-(--shell-inset-bottom) pl-(--shell-inset-left) outline-none',
+            // phones/tablets: breathing room above the dock (its ink shadow overhangs 4px), so no page ends under it
+            !bare && 'max-lg:pb-[calc(var(--shell-inset-bottom)+--spacing(6))]',
+          )}
         >
           <RouteStage mainRef={mainRef}>
             <Suspense fallback={<RitualLoader fullscreen label="Opening the next chamber…" />}>
@@ -201,6 +224,18 @@ function RouteStage({ children, mainRef }: { children: ReactNode; mainRef: React
       {enter === 'wipe' && <div key={`scan-${routeId}`} aria-hidden className="route-scan" />}
     </>
   )
+}
+
+/** True once the window has scrolled past the first few pixels (passive listener, state flips only on change). */
+function useScrolled(threshold = 8) {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > threshold)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [threshold])
+  return scrolled
 }
 
 function SkipLink({ target }: { target: React.RefObject<HTMLElement | null> }) {

@@ -1,0 +1,483 @@
+/*
+ * Entrance-only styles (door, hero atmosphere, rite exhibits). Tokens only: every colour is a var(--color-*) so
+ * Midnight Mode re-themes it. End frame of every keyframe = rest state (reduced motion collapses to it).
+ */
+
+/* ───────────── hero atmosphere ───────────── */
+.entrance-hero {
+  background:
+    radial-gradient(60% 70% at 66% 62%, color-mix(in oklab, var(--color-violet) 16%, transparent) 0%, transparent 70%),
+    radial-gradient(40% 30% at 66% 96%, color-mix(in oklab, var(--color-violet) 12%, transparent) 0%, transparent 80%);
+}
+@media (max-width: 1023.98px) {
+  .entrance-hero {
+    background: radial-gradient(90% 50% at 50% 32%, color-mix(in oklab, var(--color-violet) 16%, transparent) 0%, transparent 72%);
+  }
+}
+
+/* gentle stage drift on scroll (CSS scroll-driven, fine pointers, motion allowed). The taped specimen label (aside)
+   stays put: it is a silk anchor for the spider, which measures anchors on resize only. */
+@supports (animation-timeline: scroll()) {
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :root[data-motion='full'] .entrance-hero__stage > :not(aside) {
+      animation: entrance-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100vh;
+    }
+  }
+}
+@keyframes entrance-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -8%, 0); }
+}
+
+/* primary CTA idle ring: three pulses after the door settles */
+.entrance-cta-ring {
+  position: relative;
+}
+.entrance-cta-ring::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius-sticker) + 4px);
+  border: 2px solid var(--color-ecto);
+  opacity: 0;
+  pointer-events: none;
+}
+[data-intro='done'] .entrance-cta-ring::after {
+  animation: entrance-ring 1.6s var(--ease-out) 0.2s 3 forwards;
+}
+@keyframes entrance-ring {
+  0% { opacity: 0.7; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+/* ───────────── the CSS door ───────────── */
+.door {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.door__opening {
+  position: absolute;
+  left: 50%;
+  bottom: var(--door-bottom);
+  height: var(--door-h);
+  aspect-ratio: var(--door-aspect);
+  transform: translateX(-50%);
+}
+.door__portal {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50% 50% 0 0 / 29% 29% 0 0;
+  background: var(--color-ink);
+}
+.door__glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0.32;
+  background:
+    radial-gradient(55% 40% at 50% 74%, color-mix(in oklab, var(--color-bone) 55%, var(--color-violet)) 0%, transparent 70%),
+    radial-gradient(90% 75% at 50% 62%, var(--color-violet) 0%, color-mix(in oklab, var(--color-violet) 45%, var(--color-ink)) 48%, var(--color-ink) 100%);
+  transition: opacity 1.4s var(--ease-out);
+}
+.door[data-open] .door__glow {
+  opacity: 1;
+}
+.door__spill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--door-bottom) - 7%);
+  width: calc(var(--door-h) * 0.9);
+  aspect-ratio: 3 / 1;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 40%, color-mix(in oklab, var(--color-violet) 55%, transparent) 0%, transparent 70%);
+  opacity: 0.25;
+  transition: opacity 1.4s var(--ease-out);
+}
+@media (max-width: 1023.98px) {
+  .door__spill {
+    width: 90%;
+  }
+}
+.door[data-open] .door__spill {
+  opacity: 0.9;
+}
+
+.door__frame {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  top: -11.63%;
+  height: 111.63%;
+  overflow: visible;
+}
+.door__frame-stone {
+  fill: color-mix(in oklab, var(--color-bone) 78%, var(--color-slab));
+  stroke: var(--color-ink);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.door__frame-joints {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 10;
+  stroke-dasharray: 0.9 11.6;
+  opacity: 0.55;
+}
+.door__frame-jamb {
+  stroke: var(--color-ink);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.6;
+}
+.door__keystone {
+  fill: var(--color-bone);
+  stroke: var(--color-ink);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.door__keystone-eye {
+  fill: none;
+  stroke: var(--color-violet);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.6s var(--ease-out);
+}
+.door__keystone-pupil {
+  fill: var(--color-violet);
+  transition: fill 0.6s var(--ease-out);
+}
+.door[data-open] .door__keystone-eye {
+  stroke: var(--color-ecto);
+}
+.door[data-open] .door__keystone-pupil {
+  fill: var(--color-ecto);
+}
+
+.door__slot {
+  position: absolute;
+  inset: 0;
+}
+
+.door__leaves {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
+  perspective-origin: 50% 45%;
+}
+/* the seam of light between the closed leaves */
+.door__leaves::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 3%;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in oklab, var(--color-violet) 70%, var(--color-bone));
+  box-shadow: 0 0 14px 3px color-mix(in oklab, var(--color-violet) 70%, transparent);
+  opacity: 0.85;
+  transition: opacity 0.3s var(--ease-out);
+}
+.door[data-open] .door__leaves::after {
+  opacity: 0;
+}
+.door__leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+  border: 2px solid var(--color-ink);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), color-mix(in oklab, var(--color-ink) 70%, transparent) calc(25% - 2px) 25%),
+    linear-gradient(180deg, var(--color-tomb) 0%, color-mix(in oklab, var(--color-tomb) 70%, var(--color-ink)) 100%);
+  box-shadow: inset 0 0 40px color-mix(in oklab, var(--color-ink) 45%, transparent);
+  transition: transform 1.7s cubic-bezier(0.5, 0, 0.2, 1);
+  will-change: transform;
+}
+.door__leaf--l {
+  left: 0;
+  transform-origin: 0 50%;
+  border-radius: 100% 0 0 0 / 29% 0 0 0;
+}
+.door__leaf--r {
+  right: 0;
+  transform-origin: 100% 50%;
+  border-radius: 0 100% 0 0 / 0 29% 0 0;
+}
+.door[data-open] .door__leaf--l {
+  transform: rotateY(78deg);
+}
+.door[data-open] .door__leaf--r {
+  transform: rotateY(-78deg);
+}
+:root[data-motion='reduced'] .door__leaf,
+:root[data-motion='reduced'] .door__glow,
+:root[data-motion='reduced'] .door__spill {
+  transition: none;
+}
+.door__strap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4.5%;
+  min-height: 6px;
+  background: linear-gradient(180deg, var(--color-rune), var(--color-slab));
+  border-block: 1.5px solid var(--color-ink);
+}
+.door__strap::before,
+.door__strap::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-ash);
+  transform: translateY(-50%);
+}
+.door__strap::before {
+  left: 14%;
+}
+.door__strap::after {
+  right: 14%;
+}
+.door__sigil {
+  position: absolute;
+  top: 31%;
+  width: 140%;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+.door__sigil--l {
+  left: 30%;
+}
+.door__sigil--r {
+  left: -70%;
+}
+.door__sigil-ring {
+  fill: none;
+  stroke: var(--color-ecto);
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--color-ecto) 70%, transparent));
+}
+.door__sigil-ring--thin {
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+.door__sigil-eye {
+  fill: color-mix(in oklab, var(--color-ecto) 14%, transparent);
+  stroke: var(--color-ecto);
+  stroke-width: 2.6;
+}
+.door__sigil-pupil {
+  fill: var(--color-ecto);
+}
+.door__handle {
+  position: absolute;
+  top: 58%;
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid var(--color-candy);
+  opacity: 0.85;
+}
+.door__leaf--l .door__handle {
+  right: 8%;
+}
+.door__leaf--r .door__handle {
+  left: 8%;
+}
+.door__lamp {
+  position: absolute;
+  top: 34%;
+  width: 4.5%;
+  min-width: 7px;
+  aspect-ratio: 0.62;
+  border-radius: 40% 40% 30% 30%;
+  border: 1.5px solid var(--color-ink);
+  background: color-mix(in oklab, var(--color-candy) 80%, var(--color-bone));
+  box-shadow: 0 0 18px 6px color-mix(in oklab, var(--color-candy) 45%, transparent);
+  opacity: 0.35;
+}
+.door__lamp--l {
+  left: -19%;
+}
+.door__lamp--r {
+  right: -19%;
+}
+.door[data-open] .door__lamp {
+  opacity: 1;
+  animation: lamp-flicker 5.2s steps(1, end) infinite;
+}
+@keyframes lamp-flicker {
+  0%, 18%, 22%, 61%, 64%, 100% { opacity: 1; }
+  20%, 62% { opacity: 0.45; }
+}
+.door__step {
+  position: absolute;
+  left: 50%;
+  bottom: -4.2%;
+  height: 4.2%;
+  width: 132%;
+  transform: translateX(-50%);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-bone) 78%, var(--color-slab)), color-mix(in oklab, var(--color-bone) 45%, var(--color-slab)));
+}
+
+/* GLB door renders the doorway: keep only the creature slot */
+.door[data-mode='glb'] :is(.door__portal, .door__frame, .door__leaves, .door__lamp, .door__spill, .door__step) {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.5s var(--ease-out);
+}
+
+/* reduced motion: the GLB door and the CSS door never crossfade (one keystone, one doorway, at once) */
+:root[data-motion='reduced'] .door[data-mode='glb'] * {
+  transition: none;
+}
+
+/* mobile: the shell's utility cluster owns the top 56px, so the arch and its keystone eye start below it */
+@media (max-width: 1023.98px) {
+  .entrance-hero__stage .door {
+    top: 3.5rem;
+  }
+}
+
+/* GLB door canvas melts into the page on every edge (the h1 sits over its left side) */
+.entrance-door-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black 24%, black 90%, transparent), linear-gradient(180deg, transparent 0, black 8%, black 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0, black 24%, black 90%, transparent), linear-gradient(180deg, transparent 0, black 8%, black 88%, transparent);
+  mask-composite: intersect;
+}
+
+/* ───────────── hero creature + caption ───────────── */
+.hero-creature {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: 0;
+  height: 84%;
+}
+.hero-portrait {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  /* the live creature's camera frames the cutout with headroom (CreatureStage frameBox + padding): about 71% of
+     this box. The portrait matches it, so the portrait to live crossfade never shows two bottles of different sizes */
+  height: 71%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  object-fit: contain;
+  transition: opacity 0.15s var(--ease-out);
+}
+.hero-caption {
+  position: absolute;
+  left: 84%;
+  top: 13%;
+  width: max-content;
+  max-width: min(16.5rem, 24vw);
+}
+.hero-caption__bubble {
+  position: relative;
+}
+.hero-caption__bubble::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  bottom: 14px;
+  width: 16px;
+  height: 16px;
+  background: var(--color-bone);
+  border-left: 2px solid var(--color-ink);
+  border-bottom: 2px solid var(--color-ink);
+  transform: rotate(45deg) skew(10deg, 10deg);
+}
+@media (max-width: 1023.98px) {
+  .hero-caption__bubble::before {
+    left: auto;
+    right: 30%;
+    bottom: -9px;
+    transform: rotate(-45deg) skew(10deg, 10deg);
+  }
+}
+@keyframes caption-pop {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.92); }
+  100% { opacity: 1; transform: none; }
+}
+.caption-pop {
+  animation: caption-pop 0.32s var(--ease-spring) both;
+  transform-origin: 0 100%;
+}
+
+/* ───────────── rite: summon exhibit ───────────── */
+.summon-photo {
+  background:
+    linear-gradient(180deg, transparent 62%, color-mix(in oklab, var(--color-dust) 30%, var(--color-tomb)) 62%),
+    linear-gradient(180deg, color-mix(in oklab, var(--color-dust) 22%, var(--color-crypt)), color-mix(in oklab, var(--color-dust) 10%, var(--color-crypt)));
+}
+.summon-hole {
+  background: color-mix(in oklab, var(--color-ink) 82%, var(--color-violet));
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center bottom;
+  mask-position: center bottom;
+}
+.summon-smoke {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-violet) 70%, transparent) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.summon-scan {
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--color-ecto) 70%, transparent) 70%, var(--color-ecto) 100%);
+  box-shadow: 0 2px 12px color-mix(in oklab, var(--color-ecto) 60%, transparent);
+}
+
+/* ───────────── rite: stitch exhibit ───────────── */
+.stitch-table {
+  background:
+    linear-gradient(180deg, transparent 0 calc(100% - 22px), var(--color-slab) calc(100% - 22px) calc(100% - 18px), var(--color-tomb) calc(100% - 18px));
+}
+.stitch-flash {
+  background: color-mix(in oklab, var(--color-candy) 55%, var(--color-bone));
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+}
+.stitch-seam {
+  fill: none;
+  stroke: var(--color-bone);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--color-ecto) 80%, transparent));
+}
+
+/* ───────────── rite: unleash reel frame ───────────── */
+.reel-frame {
+  background:
+    radial-gradient(70% 45% at 50% 38%, color-mix(in oklab, var(--color-violet) 35%, transparent) 0%, transparent 75%),
+    linear-gradient(180deg, var(--color-tomb), var(--color-ink));
+}
+
+/* ───────────── shelf (final band) ───────────── */
+.shelf-item .shelf-thumb {
+  opacity: 0.55;
+  filter: saturate(0.55) brightness(0.8);
+  transition: opacity 0.3s var(--ease-out), filter 0.3s var(--ease-out), transform 0.3s var(--ease-out);
+}
+.shelf-item:hover .shelf-thumb,
+.shelf-item:focus-visible .shelf-thumb {
+  opacity: 1;
+  filter: none;
+  transform: translateY(-4px);
+}
