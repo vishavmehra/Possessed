@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Example host page: Sauce Boss Tomato Ketchup</title>
+    <!--
+      A stand-in brand product page. Its CSS is deliberately hostile (global resets, !important colours and fonts)
+      to show that the widget is not restyled by the host and does not restyle it.
+      Run: build the widget (node widget/scripts/build.mjs), keep the Possessed app on http://127.0.0.1:5173,
+      then serve this folder from ANOTHER origin (the widget refuses to run on the Possessed origin itself).
+    -->
+    <style>
+      * { font-family: Georgia, serif !important; color: #222 !important; box-sizing: content-box !important; }
+      body { margin: 0; background: #fbf7f0; line-height: 1.6; }
+      button { background: hotpink !important; border: 4px dashed #000 !important; padding: 20px !important; }
+      svg { display: none !important; }
+      div { border: 1px solid #c00; }
+      main { max-width: 62ch; margin: 0 auto; padding: 48px 24px 160px; }
+      h1 { font-size: 40px; margin: 0 0 8px; }
+      .price { font-size: 24px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sauce Boss Tomato Ketchup</h1>
+      <p class="price">Squeeze bottle (example page, not a real listing)</p>
+      <p>
+        This is an example product page. It is not a real shop. The round creature in the corner is the Possessed
+        widget: press it (or Tab to it and press Enter) to ask the product a question.
+      </p>
+      <p><button type="button">A host button the widget must not affect</button></p>
+    </main>
+
+    <!-- The one line a brand pastes. In production the src is the Possessed origin and data-origin is not needed. -->
+    <script
+      async
+      src="./dist/possessed-widget.js"
+      data-creature="demo_creature_sauce-boss"
+      data-position="bottom-right"
+      data-accent="ecto"
+      data-origin="http://127.0.0.1:5173"
+    ></script>
+  </body>
+</html>

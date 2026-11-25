@@ -1,0 +1,12 @@
+{
+  "name": "@possessed/widget",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One script tag that puts a possessed creature bubble on a brand's product page (F57). Uses the root node_modules; no dependencies of its own.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node ../node_modules/vitest/vitest.mjs run --config vitest.config.ts",
+    "typecheck": "node ../node_modules/typescript/bin/tsc -p tsconfig.json"
+  }
+}
