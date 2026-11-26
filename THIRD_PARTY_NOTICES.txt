@@ -21,7 +21,14 @@ The project LICENSE is MIT ("Copyright (c) 2026 The Possessed authors"). MIT cov
 project's own code. Third-party code keeps its own licence. The items below need action or a
 decision before public release.
 
-RISK 1 (HIGH, action needed): eSpeak NG is GPL-3.0-or-later and IS bundled into our build output.
+RISK 1 (HIGH, RESOLVED 2026-11-26 by keeping Kokoro and complying): eSpeak NG is GPL-3.0-or-later and IS bundled
+into our build output (the Kokoro HD-voice worker chunk only).
+  - Decision: option (1) below. The Kokoro worker chunk is distributed under GPL-3.0-or-later terms.
+  - GPL-3.0 licence text: https://www.gnu.org/licenses/gpl-3.0.txt
+  - Corresponding Source: eSpeak NG https://github.com/espeak-ng/espeak-ng and the Emscripten build used,
+    phonemizer 1.2.1 https://github.com/xenova/phonemizer.js (as bundled by kokoro-js 1.2.1). Our own code in that
+    chunk is MIT, which is GPL-3-compatible, and is published in this repository.
+  - This file is served with every deployment at /third-party-notices.txt.
   - Licence source: https://github.com/espeak-ng/espeak-ng (README "License Information": "eSpeak NG
     Text-to-Speech is released under the GPL version 3 or later license"; licence text:
     https://github.com/espeak-ng/espeak-ng/blob/master/COPYING).

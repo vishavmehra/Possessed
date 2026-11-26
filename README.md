@@ -227,6 +227,9 @@ Third-party packages and vendored files keep their own licences, listed in
 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt). Two points matter when you deploy or fork:
 
 - The optional HD voice uses `kokoro-js`, whose phonemiser bundles **eSpeak NG under GPL-3.0-or-later**. That code is
-  built into the separate Kokoro worker chunk, which loads only when the HD voice is switched on. A deployment that
-  serves this chunk must follow the GPL-3.0 terms for it. See RISK 1 in the notices.
+  built into the separate Kokoro worker chunk, which loads only when the HD voice is switched on. We keep the HD voice
+  and comply with GPL-3.0 for that chunk: the licence text is at <https://www.gnu.org/licenses/gpl-3.0.txt>, and the
+  Corresponding Source is the upstream code at <https://github.com/espeak-ng/espeak-ng> and
+  <https://github.com/xenova/phonemizer.js> (phonemizer 1.2.1, the exact build bundled by kokoro-js 1.2.1). Every
+  deployment serves these notices at `/third-party-notices.txt`. See RISK 1 in the notices.
 - GSAP is used under Webflow's no-charge GSAP Standard License, which is not an open-source licence. See RISK 2 in the notices.

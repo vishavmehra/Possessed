@@ -28,3 +28,8 @@ playwright-report
 # Kiroween requires .kiro to be committed: its specs and steering are the one .md exception
 !.kiro/**/*.md
 __pycache__/
+
+.dev.vars*
+!.dev.vars.example
+# generated from THIRD_PARTY_NOTICES.txt by the prebuild script
+/public/third-party-notices.txt
