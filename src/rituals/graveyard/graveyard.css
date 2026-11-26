@@ -1,0 +1,668 @@
+/*
+ * The Graveyard. Motion explains state: a ghost bobs = it sleeps, it rises = it was chosen, eyes open = it is awake,
+ * the mouth moves = it is speaking. Everything loops on transform/opacity only.
+ * Reduced motion: the page sets data-reduced on the stage (OS setting OR the in-app toggle); every loop stops and
+ * the rise becomes a short fade. Layout units: cqw/cqh are the stage's own width and height.
+ */
+.gy-stage {
+  container: gy / size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(450px, 58dvh, 560px);
+  border: 2px solid var(--color-ink);
+  border-radius: 20px;
+  background: var(--color-void);
+  box-shadow: 6px 6px 0 0 var(--color-ink);
+}
+@media (min-width: 1024px) {
+  .gy-stage {
+    height: clamp(560px, calc(100dvh - var(--shell-inset-top) - 3rem), 820px);
+  }
+}
+
+/* ------------------------------------------------------------ scene */
+.gy-scene,
+.gy-atmos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gy-scene {
+  z-index: 0;
+}
+.gy-atmos {
+  z-index: 8;
+}
+.gy-moon,
+.gy-moon-halo,
+.gy-appar {
+  --ax: 66cqw;
+  --ay: 47cqh;
+  --my: 36cqh;
+}
+.gy-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62cqw 56cqh at 66cqw 34cqh, color-mix(in oklab, var(--color-bone) 9%, transparent), transparent 72%),
+    linear-gradient(to bottom, var(--color-void) 0%, color-mix(in oklab, var(--color-crypt) 70%, var(--color-void)) 58%, var(--color-crypt) 100%);
+}
+.gy-star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--color-bone);
+  opacity: 0.5;
+}
+.gy-star[data-twinkle] {
+  animation: gy-twinkle 4.5s ease-in-out infinite;
+}
+.gy-moon-halo {
+  position: absolute;
+  left: var(--ax);
+  top: var(--my);
+  width: calc(var(--moon) * 2.6);
+  height: calc(var(--moon) * 2.6);
+  --moon: clamp(150px, 27cqw, 250px);
+  transform: translate(-50%, -54%);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bone) 15%, transparent), transparent 70%);
+}
+.gy-moon {
+  --moon: clamp(150px, 27cqw, 250px);
+  position: absolute;
+  left: var(--ax);
+  top: var(--my);
+  width: var(--moon);
+  height: var(--moon);
+  transform: translate(-50%, -54%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 63% 28%, color-mix(in oklab, var(--color-ash) 38%, transparent) 0 7%, transparent 8%),
+    radial-gradient(circle at 34% 58%, color-mix(in oklab, var(--color-ash) 34%, transparent) 0 11%, transparent 12%),
+    radial-gradient(circle at 70% 66%, color-mix(in oklab, var(--color-ash) 30%, transparent) 0 6%, transparent 7%),
+    radial-gradient(circle at 40% 30%, color-mix(in oklab, var(--color-bone) 82%, var(--color-ash)), color-mix(in oklab, var(--color-bone) 62%, var(--color-ash)) 62%, color-mix(in oklab, var(--color-bone) 46%, var(--color-ash)));
+  box-shadow: 0 0 60px 8px color-mix(in oklab, var(--color-bone) 22%, transparent);
+}
+.gy-tree {
+  position: absolute;
+  right: -2cqw;
+  bottom: 27cqh;
+  width: 30cqw;
+  height: 56cqh;
+  opacity: 0.96;
+}
+.gy-ridge {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.gy-ridge--far {
+  bottom: 24cqh;
+  height: 32cqh;
+}
+.gy-ridge--near {
+  bottom: 12cqh;
+  height: 24cqh;
+}
+.gy-fence {
+  position: absolute;
+  left: 0;
+  bottom: 25cqh;
+  width: 100%;
+  height: 64px;
+}
+.gy-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 31cqh;
+  background: linear-gradient(to bottom, var(--color-tomb) 0%, color-mix(in oklab, var(--color-crypt) 80%, var(--color-void)) 38%, var(--color-void) 100%);
+}
+.gy-fog {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  background-repeat: repeat-x;
+  background-size: 50% 100%;
+  background-image:
+    radial-gradient(ellipse 22% 46% at 10% 56%, color-mix(in oklab, var(--color-bone) 11%, transparent), transparent),
+    radial-gradient(ellipse 18% 40% at 34% 40%, color-mix(in oklab, var(--color-bone) 8%, transparent), transparent),
+    radial-gradient(ellipse 24% 50% at 60% 60%, color-mix(in oklab, var(--color-bone) 11%, transparent), transparent),
+    radial-gradient(ellipse 18% 42% at 86% 46%, color-mix(in oklab, var(--color-bone) 8%, transparent), transparent);
+}
+.gy-fog--back {
+  bottom: 28cqh;
+  height: 20cqh;
+  animation: gy-drift 110s linear infinite;
+}
+.gy-fog--front {
+  bottom: -2cqh;
+  height: 18cqh;
+  opacity: 0.7;
+  animation: gy-drift 80s linear infinite reverse;
+}
+.gy-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 52% 42%, transparent 58%, color-mix(in oklab, var(--color-ink) 62%, transparent) 100%);
+}
+
+/* ------------------------------------------------------------ title */
+.gy-title {
+  position: absolute;
+  z-index: 6;
+  left: 20px;
+  top: 16px;
+  display: flex;
+  max-width: min(25rem, 56cqw);
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.gy-title__intro {
+  max-width: 34ch;
+}
+.gy-title__invented {
+  max-width: 38ch;
+  line-height: 1.4;
+}
+.gy-short {
+  display: none;
+}
+
+/* ------------------------------------------------------------ graves */
+.gy-plots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gy-plot {
+  --sw: clamp(112px, 15.5cqw, 164px);
+  --k: 1;
+  position: absolute;
+  left: calc(var(--x) * 1cqw);
+  bottom: 3.5cqh;
+  width: calc(var(--sw) * var(--k));
+  transform: translateX(-50%);
+}
+.gy-plot[data-row='back'] {
+  --k: 0.9;
+  bottom: calc(3.5cqh + var(--sw) * 0.62);
+  z-index: 0;
+}
+.gy-plot__btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 120 / 168;
+  padding: 0;
+  color: var(--color-bone);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  transform: rotate(var(--lean, 0deg));
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.24s var(--ease-out, ease-out),
+    filter 0.24s var(--ease-out, ease-out);
+}
+.gy-plot[data-row='back'] .gy-plot__btn {
+  filter: brightness(0.8);
+}
+.gy-plot[data-selected] .gy-plot__btn {
+  filter: none;
+}
+.gy-plot__btn:is(:hover, :focus-visible) {
+  filter: brightness(1.12);
+  transform: rotate(var(--lean, 0deg)) translateY(-3px);
+}
+.gy-stone {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(3px 4px 0 var(--color-ink));
+}
+.gy-plot[data-selected] .gy-stone path:nth-child(2) {
+  stroke: var(--color-violet);
+  stroke-width: 3.2;
+}
+.gy-plot[data-selected] .gy-stone {
+  filter: drop-shadow(3px 4px 0 var(--color-ink)) drop-shadow(0 0 9px color-mix(in oklab, var(--color-violet) 60%, transparent));
+}
+.gy-plot__earth {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -9px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in oklab, var(--color-ink) 85%, transparent), transparent 72%);
+}
+.gy-plot__earth::after {
+  content: '';
+  position: absolute;
+  inset: -2px 6%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in oklab, var(--color-violet) 75%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out, ease-out);
+}
+.gy-plot[data-selected] .gy-plot__earth::after {
+  opacity: 1;
+  animation: gy-pulse 3.2s ease-in-out infinite;
+}
+.gy-plot__text {
+  position: absolute;
+  inset: 33% 11% 8% 11%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  pointer-events: none;
+}
+.gy-plot__name {
+  font-family: var(--font-sans);
+  font-size: clamp(11px, 1.5cqw, 13px);
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  color: var(--color-bone);
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.75),
+    0 -1px 0 rgb(255 255 255 / 0.1);
+}
+.gy-plot__era {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--color-ash);
+}
+.gy-plot__never {
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+.gy-plot__badge {
+  position: absolute;
+  top: 5%;
+  right: 4%;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-violet);
+  color: var(--color-void);
+}
+
+/* the sleeping ghost above each stone */
+.gy-plot__ghost {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 10px);
+  width: 64%;
+  opacity: 0.4;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition:
+    opacity 0.3s var(--ease-out, ease-out),
+    transform 0.7s var(--ease-out, ease-out);
+}
+.gy-plot__ghost-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: gy-bob 6.5s ease-in-out infinite;
+  animation-delay: calc(var(--x) * -0.17s);
+}
+.gy-plot__btn:is(:hover, :focus-visible) .gy-plot__ghost {
+  opacity: 0.78;
+}
+.gy-plot[data-selected] .gy-plot__ghost {
+  opacity: 0;
+  transform: translate(-50%, -70%) scale(0.8);
+}
+.gy-plot__ghost .gy-mouth {
+  display: none;
+}
+
+/* ------------------------------------------------------------ the ghost */
+.gy-ghost .gy-open {
+  opacity: 0;
+}
+.gy-ghost .gy-shut {
+  opacity: 1;
+}
+.gy-ghost[data-awake] .gy-open {
+  opacity: 1;
+  transition: opacity 0.25s var(--ease-out, ease-out) 0.85s;
+}
+.gy-ghost[data-awake] .gy-shut {
+  opacity: 0;
+  transition: opacity 0.1s linear 0.85s;
+}
+.gy-mouth {
+  transform: scaleY(var(--mouth, 0));
+}
+
+.gy-appar {
+  --aw: clamp(150px, 25cqw, 250px);
+  position: absolute;
+  z-index: 4;
+  left: var(--ax);
+  top: var(--ay);
+  width: var(--aw);
+  aspect-ratio: 120 / 160;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.gy-appar__rise {
+  --dx: var(--dxw);
+  --dy: var(--dyw);
+  position: absolute;
+  inset: 0;
+  animation: gy-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.gy-appar__aura {
+  position: absolute;
+  inset: -28%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-violet) 34%, transparent), transparent 72%);
+  animation: gy-aura 1.6s ease-out 0.3s both;
+}
+.gy-appar__float {
+  position: absolute;
+  inset: 0;
+  animation: gy-float 5.5s ease-in-out 1.2s infinite;
+}
+.gy-appar__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* a dark rim keeps the pale body readable where it crosses the moon */
+  filter: drop-shadow(0 0 1.5px var(--color-ink)) drop-shadow(0 0 5px color-mix(in oklab, var(--color-ink) 70%, transparent));
+}
+
+/* ------------------------------------------------------------ headstone panel */
+.gy-headstone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 2.8rem 1.5rem 1.6rem;
+  text-align: center;
+  border: 2px solid var(--color-ink);
+  border-radius: 10rem 10rem 12px 12px / 7rem 7rem 12px 12px;
+  background: linear-gradient(to bottom, var(--color-rune), var(--color-tomb) 42%, var(--color-crypt));
+  box-shadow:
+    6px 6px 0 0 var(--color-ink),
+    inset 0 2px 0 color-mix(in oklab, var(--color-bone) 30%, transparent);
+}
+.gy-headstone__name,
+.gy-headstone__epitaph {
+  text-wrap: balance;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 0.55),
+    0 -1px 0 rgb(255 255 255 / 0.1);
+}
+.gy-headstone__rule {
+  width: 3.5rem;
+  height: 2px;
+  background: color-mix(in oklab, var(--color-bone) 28%, transparent);
+}
+.gy-headstone__epitaph {
+  max-width: 28ch;
+  padding-bottom: 0.4rem;
+}
+.gy-headstone__nav {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-bone) 14%, transparent);
+  padding-top: 0.4rem;
+}
+
+/* the caption slip taped to the sky, beside the ghost that is speaking */
+.gy-slip {
+  position: absolute;
+  z-index: 9;
+  left: 20px;
+  top: 47cqh;
+  width: min(21rem, 40cqw);
+  rotate: -1.4deg;
+  animation: gy-slip 0.3s var(--ease-out, ease-out) both;
+  pointer-events: none;
+}
+.gy-slip__line {
+  font-size: 1.125rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+@container gy (max-width: 639px) {
+  .gy-slip {
+    display: none;
+  }
+}
+.gy-stage[data-reduced] .gy-slip {
+  animation: none;
+}
+@keyframes gy-slip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ captions */
+.gy-caption {
+  font-size: 1.0625rem;
+  line-height: 1.42;
+  min-height: 4.2em;
+  text-wrap: pretty;
+}
+@media (min-width: 1024px) {
+  .gy-caption {
+    font-size: 1.25rem;
+    min-height: 4.3em;
+  }
+}
+
+/* ------------------------------------------------------------ narrow stage: a rail of graves */
+@container gy (max-width: 639px) {
+  .gy-moon,
+  .gy-moon-halo,
+  .gy-appar {
+    --ax: 58cqw;
+    --ay: 45cqh;
+    --my: 36cqh;
+  }
+  .gy-appar {
+    --aw: clamp(130px, 40cqw, 190px);
+  }
+  .gy-appar__rise {
+    --dx: 0;
+    --dy: 30;
+  }
+  .gy-title {
+    max-width: none;
+    left: 16px;
+    top: 12px;
+  }
+  .gy-title__intro {
+    display: none;
+  }
+  .gy-long {
+    display: none;
+  }
+  .gy-short {
+    display: inline;
+  }
+  .gy-title__invented {
+    max-width: none;
+  }
+  .gy-tree {
+    width: 44cqw;
+    height: 46cqh;
+    bottom: 36cqh;
+  }
+  .gy-fence {
+    bottom: 36cqh;
+  }
+  .gy-ridge--far {
+    bottom: 34cqh;
+  }
+  .gy-ridge--near {
+    bottom: 22cqh;
+  }
+  .gy-fog--back {
+    bottom: 34cqh;
+  }
+  .gy-ground {
+    height: 40cqh;
+  }
+  .gy-plots {
+    inset: auto 0 0 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 76px 18px 16px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .gy-plots::-webkit-scrollbar {
+    display: none;
+  }
+  .gy-plot,
+  .gy-plot[data-row='back'] {
+    --k: 1;
+    position: relative;
+    left: auto;
+    bottom: auto;
+    flex: 0 0 auto;
+    width: 112px;
+    transform: none;
+    scroll-snap-align: center;
+  }
+  .gy-plot[data-row='back'] .gy-plot__btn {
+    filter: none;
+  }
+}
+
+/* ------------------------------------------------------------ keyframes */
+@keyframes gy-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes gy-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes gy-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.2deg);
+  }
+  50% {
+    transform: translateY(-6%) rotate(1.2deg);
+  }
+}
+@keyframes gy-float {
+  0%,
+  100% {
+    transform: translateY(1.5%);
+  }
+  50% {
+    transform: translateY(-2.5%);
+  }
+}
+@keyframes gy-rise {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1cqw), calc(var(--dy) * 1cqh)) scale(0.3);
+  }
+  45% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes gy-aura {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes gy-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes gy-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------ reduced motion */
+.gy-stage[data-reduced] :is(.gy-star, .gy-fog, .gy-plot__ghost-art, .gy-appar__float, .gy-appar__aura),
+.gy-stage[data-reduced] .gy-plot__earth::after {
+  animation: none;
+}
+.gy-stage[data-reduced] .gy-appar__rise {
+  animation: gy-fade 0.3s ease-out both;
+}
+.gy-stage[data-reduced] :is(.gy-plot__btn, .gy-plot__ghost, .gy-ghost .gy-open, .gy-ghost .gy-shut),
+.gy-stage[data-reduced] .gy-plot__earth::after {
+  transition-duration: 0.01ms;
+  transition-delay: 0s;
+}
+.gy-stage[data-reduced] .gy-plot__btn:is(:hover, :focus-visible) {
+  transform: rotate(var(--lean, 0deg));
+}

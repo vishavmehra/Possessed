@@ -29,6 +29,7 @@ export const router = createBrowserRouter([
       { path: 'brand', lazy: page(() => import('@/rituals/brand/BrandPage')) },
       { path: 'arena', lazy: page(() => import('@/rituals/arena/ArenaPage')) },
       { path: 'arena/:room', lazy: page(() => import('@/rituals/arena/ArenaVotePage')) },
+      { path: 'graveyard', lazy: page(() => import('@/rituals/graveyard/GraveyardPage')) },
       // Engine test benches: development builds only. `import.meta.env.DEV` is a build-time constant, so in
       // production this branch is dead code and none of the lab chunks are emitted (/lab falls through to '*').
       ...(import.meta.env.DEV
