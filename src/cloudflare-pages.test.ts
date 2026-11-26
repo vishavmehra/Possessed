@@ -69,18 +69,20 @@ function ruleHeaders(content: string, path: string): string | undefined {
   return out.join('\n')
 }
 
-describe('Cloudflare Pages _redirects', () => {
-  const redirectsPath = join(publicDir, '_redirects')
-  const redirectsContent = readFileSync(redirectsPath, 'utf-8')
+describe('Single-page-app fallback (Cloudflare Workers static assets)', () => {
+  // Deep links like /possess/abc are served index.html by the Worker's assets config, not by a _redirects rule:
+  // on Workers a catch-all `/* /index.html 200` rewrite would also catch JS and CSS requests.
+  const wrangler = readFileSync(join(publicDir, '..', 'wrangler.jsonc'), 'utf-8')
 
-  it('has SPA fallback rule for all routes', () => {
-    expect(redirectsContent).toContain('/* /index.html 200')
+  it('uses not_found_handling single-page-application', () => {
+    expect(wrangler).toMatch(/"not_found_handling":\s*"single-page-application"/)
   })
 
-  it('uses 200 status (not 301/302) to preserve URL in browser', () => {
-    const line = redirectsContent.split('\n').find(l => l.includes('/index.html'))
-    expect(line).toContain(' 200')
-    expect(line).not.toContain(' 301')
-    expect(line).not.toContain(' 302')
+  it('runs the edge script first only for /api/*', () => {
+    expect(wrangler).toMatch(/"run_worker_first":\s*\[\s*"\/api\/\*"\s*\]/)
+  })
+
+  it('ships no catch-all _redirects rewrite', () => {
+    expect(existsSync(join(publicDir, '_redirects'))).toBe(false)
   })
 })

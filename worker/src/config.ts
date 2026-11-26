@@ -155,8 +155,10 @@ function isProduction(value: string | undefined): boolean {
 
 /** public salt for local development only (finding 11) */
 const DEV_RATE_SALT = 'possessed-spirit'
-/** last resort for a production isolate with no secret at all: random, stable for this isolate only */
-const ISOLATE_RATE_SALT = `isolate|${crypto.randomUUID()}`
+/** last resort for a production isolate with no secret at all: random, stable for this isolate only.
+ *  Created on first use: Workers forbid generating random values in global scope (deploy fails with error 10021). */
+let isolateRateSalt: string | undefined
+const ISOLATE_RATE_SALT = (): string => (isolateRateSalt ??= `isolate|${crypto.randomUUID()}`)
 
 /**
  * Salt for the IP hash behind every rate-limit bucket (finding 11). RATE_LIMIT_SALT wins. Production never uses the
@@ -170,7 +172,7 @@ export function resolveRateSalt(env: Env): string {
   if (!isProduction(env.ENVIRONMENT)) return DEV_RATE_SALT
   const secrets = [env.ANTHROPIC_API_KEY, env.GEMINI_API_KEY, env.WHISPERS_READ_TOKEN, env.AUTH_COOKIE_SECRET, env.GOOGLE_CLIENT_SECRET]
     .map((s) => s?.trim() ?? '')
-  return secrets.some(Boolean) ? `derived|${secrets.join('|')}` : ISOLATE_RATE_SALT
+  return secrets.some(Boolean) ? `derived|${secrets.join('|')}` : ISOLATE_RATE_SALT()
 }
 
 export function loadConfig(env: Env): Config {

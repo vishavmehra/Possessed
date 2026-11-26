@@ -10,6 +10,9 @@ compatibility_date = "2026-11-01"
 # Local dev opts out: put  ENVIRONMENT=development  in worker/.dev.vars (it overrides [vars] in `wrangler dev`),
 # or run  npx wrangler dev --var ENVIRONMENT:development
 ENVIRONMENT = "production"
+APP_ORIGIN = "https://app.possessed.workers.dev"
+ALLOWED_ORIGINS = "https://app.possessed.workers.dev"
+AI_DAILY_CALL_BUDGET = "1500"
 
 # Secrets are NEVER put here. Set them with:
 #   npx wrangler secret put GEMINI_API_KEY
@@ -39,5 +42,9 @@ new_sqlite_classes = ["ArenaRoom"]
 [[d1_databases]]
 binding = "SPIRIT_DB"
 database_name = "possessed"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "23a92848-25c1-4137-a988-a8fb2bdb92ed"
 migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "SPIRIT_KV"
+id = "171e3f9cb6a84baa9c4850aacf1eb0a1"
