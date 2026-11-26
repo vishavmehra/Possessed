@@ -3,7 +3,7 @@
  * instruments right, conversation strip with captions under the stage. Mobile: stage + Tabs (Spirit, Voice, Talk).
  * Plan + acceptance criteria: docs/_screens/possess.md. Exactly one CreatureStage (one WebGL context) is mounted.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { gsap } from 'gsap'
 import { getPersonality, defaultPersonalityForCategory, pickSampleLine } from '@shared/personalities'
 import { PersonalityId, type Creature, type Emotion, type Language, type Product } from '@shared/schemas'
@@ -24,13 +24,13 @@ import { useConversation, useCreatedCount, useDraft, useLanguageSupport, useVoic
 import { EMOTE_MS, LANGUAGE_LABEL, applyPersonality, changeLanguage, liveCaptionTurnId, presetLine, restorePreset, retune, setVoiceTrim, toggleAccessory, type Emote } from './logic'
 import { FacePanel, OnwardBar, SaveChip, TemperamentPanel, VoicePanel } from './Panels'
 import { Captions, EmoteRow, StageView, VoiceControls, VoiceTruth } from './Stage'
-import { Composer, ConversationStarters, SpeechPrivacyNote, SpiritLine, TranscriptLog } from './Talk'
+import { Composer, ConversationStarters, ReplyMode, SpeechPrivacyNote, SpiritLine, TranscriptLog } from './Talk'
 
 /** how long a sealed Cursed card possesses the stage in preview */
 const PREVIEW_MS = 4000
 /** B2: crop in so the product (and its face) is the biggest living thing on screen; the cap may leave the frame */
 const STAGE_FRAMING = { align: 0.32, zoom: 1.6 }
-const MOBILE_FRAMING = { align: 0.55, zoom: 1.15 }
+const MOBILE_FRAMING = { align: 0.45, zoom: 1.35 }
 
 interface Override {
   key: string
@@ -48,6 +48,10 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
   const desk3 = useMediaQuery('(min-width: 1400px)')
   const desk = useMediaQuery('(min-width: 1024px)')
   const tablet = useMediaQuery('(min-width: 768px)')
+  // the expressions ride on the stage edge on every desktop (labelled stack when tall, icon pad when short),
+  // so the stage takes the row they used to fill
+  const tall = useMediaQuery('(min-height: 800px)')
+  const emotesOnStage = desk
 
   const productAccent = product.identity.colors[0] ?? initial.appearance.accent
   const recommended = useMemo<PersonalityId>(() => {
@@ -65,7 +69,8 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
   const [pendingLang, setPendingLang] = useState<Language | null>(null)
   const [tab, setTab] = useState('talk')
   const [sideTab, setSideTab] = useState('spirit')
-  const tabsRef = useRef<HTMLDivElement>(null)
+  const [typing, setTyping] = useState(false)
+  const [spiritSection, setSpiritSection] = useState('deck')
   const [preview, setPreview] = useState<{ id: PersonalityId; creature: Creature } | null>(null)
   const previewTimer = useRef(0)
   const glitchTimer = useRef(0)
@@ -290,7 +295,7 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
   const liveId = liveCaptionTurnId(talk.turns, voice.line?.text, voice.state)
   const title = (
     <div ref={titleRef} className="relative z-10 -mb-[0.42em] flex flex-col pl-4 will-change-transform md:pl-6 data-[glitching]:[filter:drop-shadow(4px_0_0_var(--color-blood))_drop-shadow(-4px_0_0_var(--color-ecto))]">
-      <h1 className="font-display text-display leading-[0.92] text-balance text-bone [text-shadow:4px_4px_0_var(--color-void)]">{draft.name}</h1>
+      <h1 className="font-display text-display leading-[0.92] text-balance text-bone max-md:truncate max-md:text-title [text-shadow:4px_4px_0_var(--color-void)]">{draft.name}</h1>
     </div>
   )
   const stageLine = (
@@ -322,11 +327,36 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
       previewing={preview !== null}
       framing={tablet ? STAGE_FRAMING : MOBILE_FRAMING}
       quality={tablet ? 'high' : 'low'}
-      stageClassName={cn('w-full', desk3 ? 'h-[clamp(240px,calc(100dvh-470px),600px)]' : desk ? 'h-[clamp(220px,calc(100dvh-520px),600px)]' : tablet ? 'h-[54dvh]' : 'h-[46dvh]')}
+      stageClassName={cn(
+        'w-full',
+        // desktop: the stage takes every pixel the talk strip does not need (shell + title 123, talk strip about 250)
+        desk
+          ? 'h-[clamp(220px,calc(100dvh-436px),680px)]'
+          : tablet
+              ? 'h-[54dvh]'
+              : // mobile: the stage never leaves the screen; it gives room to the panel while you tune
+                tab === 'talk'
+                ? 'h-[38dvh]'
+                : 'h-[30dvh]',
+      )}
       overlay={
         <>
           {stageLine}
-          {tablet && <VoiceControls voice={voice} className="absolute bottom-3 left-3 z-[2] max-w-[34%] flex-col items-start" />}
+          {emotesOnStage && (
+            <EmoteRow
+              stack
+              iconOnly={!tall}
+              active={override && override.key !== 'swap' ? override.key : null}
+              onEmote={onEmote}
+              className={cn('absolute left-3 z-[2]', tall ? 'top-16' : 'top-14')}
+            />
+          )}
+          {tablet && (
+            <VoiceControls
+              voice={voice}
+              className={cn('absolute bottom-3 z-[2] max-w-[34%] flex-col', emotesOnStage ? 'right-3 items-end' : 'left-3 items-start')}
+            />
+          )}
         </>
       }
     />
@@ -349,7 +379,7 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
   const asked = talk.turns.some((t) => t.role === 'user')
   const starters = (className?: string, row = false) =>
     asked ? null : (
-      <ConversationStarters language={draft.voiceConfig.language} creatureName={draft.name} onAsk={(q) => void talk.send(q)} disabled={talk.thinking} row={row} className={className} />
+      <ConversationStarters language={draft.voiceConfig.language} creatureName={draft.name} onAsk={(q) => void talk.send(q)} disabled={talk.thinking} row={row} lead={!typing} className={className} />
     )
   const composer = (compact: boolean, privacyNote: boolean, className?: string) => (
     <Composer
@@ -360,11 +390,13 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
       inputRef={inputRef}
       compact={compact}
       privacyNote={privacyNote}
+      onTyping={setTyping}
       className={className}
     />
   )
-  const deck = (layout: 'rail' | 'carousel', className?: string) => (
+  const deck = (layout: 'rail' | 'carousel', className?: string, quietTitle = false) => (
     <SpiritDeck
+      quietTitle={quietTitle}
       draft={draft}
       recommended={recommended}
       showCursed={showCursed}
@@ -413,7 +445,21 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
       onAccessory={(a) => patch((d) => toggleAccessory(d, a))}
     />
   )
+  const previewNote = preview && (
+    <p role="note" className="rounded-control border border-blood/40 bg-blood/8 px-3 py-2 text-small text-bone">
+      Previewing {getPersonality(preview.id).cursed.name}. These settings belong to {draft.name}'s own spirit and wait until the preview ends.
+    </p>
+  )
+  // during a Cursed preview the instruments still show the saved spirit: dim and freeze them so they never look like the preview's values
+  const frozen = (node: ReactNode) => (
+    <div inert={preview !== null} className={cn('transition-opacity', preview && 'opacity-40')}>
+      {node}
+    </div>
+  )
   const instruments = (
+    <div className="flex flex-col gap-3">
+    {previewNote}
+    {frozen(
     <Accordion type="multiple" defaultValue={['temperament', 'voice']} className="flex flex-col">
       <AccordionItem value="temperament">
         <AccordionTrigger>Temperament</AccordionTrigger>
@@ -427,7 +473,9 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
         <AccordionTrigger>Face</AccordionTrigger>
         <AccordionContent>{face}</AccordionContent>
       </AccordionItem>
-    </Accordion>
+    </Accordion>,
+    )}
+    </div>
   )
   const onward = (
     <div className={cn('flex flex-wrap items-center gap-3', tablet && 'justify-between')}>
@@ -435,11 +483,15 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
       <SaveChip state={save} onRetry={retry} />
     </div>
   )
-  // under the stage: what it is saying (big caption, full width) and the one-line voice truth; the controls sit in the stage corner
+  const liveTurn = liveId === null ? undefined : talk.turns.find((t) => t.id === liveId)
+  // under the stage: what it is saying (big caption, full width), where the reply came from and the one-line voice truth
   const speechRow = (
     <div className="flex flex-col gap-1.5">
-      <Captions voice={voice} className={cn(desk && 'relative min-h-[1lh] max-h-[2lh] overflow-y-auto overscroll-contain [scrollbar-width:thin]')} />
-      <VoiceTruth voice={voice} />
+      <Captions voice={voice} className={cn(desk && 'relative h-[2lh] min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]')} />
+      <div className="flex min-w-0 items-center gap-3">
+        <ReplyMode turn={liveTurn} />
+        <VoiceTruth voice={voice} className="min-w-0 flex-1" />
+      </div>
     </div>
   )
   const columnH = 'h-[calc(100dvh-var(--shell-inset-top)-var(--shell-inset-bottom)-2rem)]'
@@ -451,12 +503,13 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
         {title}
         {stage}
       </div>
-      <div className="shrink-0">{emotes}</div>
+      {!emotesOnStage && <div className="shrink-0">{emotes}</div>}
       <div className="shrink-0">{speechRow}</div>
       <section aria-label="Talk" className="flex min-h-0 flex-1 flex-col gap-2">
-        {log(asked ? 'min-h-[88px] flex-1' : 'shrink-0')}
+        {/* a swap or preview line can fill the log before the visitor asks anything: then the log shrinks, never the composer */}
+        {log(asked ? 'min-h-[88px] flex-1' : talk.turns.length > 0 ? 'min-h-0 flex-1' : 'shrink-0')}
+        {talk.turns.length === 0 && <div className="min-h-0 flex-1" />}
         {starters('shrink-0', true)}
-        {!asked && <div className="min-h-0 flex-1" />}
         {composer(true, true, 'shrink-0')}
       </section>
     </div>
@@ -524,24 +577,18 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
       </div>
     )
   } else {
+    // R2: the mobile column IS the viewport (minus the shell and the dock gap). The stage and the caption strip never
+    // scroll away; only the active tab panel scrolls, and the composer sits at the bottom on the Talk tab.
+    const panel = '-mx-(--gutter) min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--gutter) pb-4 [scrollbar-width:thin] [&>*]:shrink-0'
     body = (
-      <div className="flex flex-col gap-3 px-(--gutter) pt-3">
-        <div>
+      <div className="flex h-[calc(100dvh-var(--shell-inset-top)-var(--shell-inset-bottom)-1.5rem)] flex-col gap-2 px-(--gutter) pt-2">
+        <div className="shrink-0">
           {title}
           {stage}
         </div>
-        {mobileSpeech}
-        {emotes}
-        <Tabs
-          value={tab}
-          onValueChange={(v) => {
-            setTab(v)
-            // the panel would start under the dock: bring the tabs to the top so the change is visible
-            if (v !== 'talk') requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }))
-          }}
-          className="mt-1 gap-5"
-        >
-          <TabsList ref={tabsRef} className="h-auto w-full scroll-mt-[calc(var(--shell-inset-top)+8px)]">
+        <div className="shrink-0">{mobileSpeech}</div>
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-3">
+          <TabsList className="h-auto w-full shrink-0">
             <TabsTrigger value="spirit" className={trigger}>
               Spirit
             </TabsTrigger>
@@ -552,46 +599,72 @@ export function PossessStudio({ initial, product }: { initial: Creature; product
               Talk
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="spirit" className="flex flex-col gap-8">
-            {deck('carousel')}
-            <section aria-labelledby="m-temperament" className="flex flex-col gap-4">
-              <h2 id="m-temperament" className="font-sans text-heading text-bone">
-                Temperament
-              </h2>
-              {temperament}
-            </section>
-            <section aria-labelledby="m-face" className="flex flex-col gap-4">
-              <h2 id="m-face" className="font-sans text-heading text-bone">
-                Face
-              </h2>
-              {face}
-            </section>
+          <TabsContent value="spirit" className={cn(panel, 'flex flex-col gap-4')}>
+            {/* one section open at a time, so the window under the stage never holds a 1800 px scroll */}
+            <Accordion type="single" collapsible value={spiritSection} onValueChange={setSpiritSection} className="flex flex-col">
+              <AccordionItem value="deck">
+                <AccordionTrigger>Personality</AccordionTrigger>
+                <AccordionContent>{deck('carousel', undefined, true)}</AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="expressions">
+                <AccordionTrigger>Expressions</AccordionTrigger>
+                <AccordionContent>
+                  <EmoteRow active={override && override.key !== 'swap' ? override.key : null} onEmote={onEmote} grid className="grid-cols-2" />
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="temperament">
+                <AccordionTrigger>Temperament</AccordionTrigger>
+                <AccordionContent>
+                  {previewNote}
+                  {frozen(temperament)}
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="face">
+                <AccordionTrigger>Face</AccordionTrigger>
+                <AccordionContent>{frozen(face)}</AccordionContent>
+              </AccordionItem>
+            </Accordion>
+            {onward}
           </TabsContent>
-          <TabsContent value="voice" className="flex flex-col gap-5">
+          <TabsContent value="voice" className={cn(panel, 'flex flex-col gap-5')}>
             <VoiceTruth voice={voice} />
-            {voicePanel}
+            {previewNote}
+            {frozen(voicePanel)}
+            <SpeechPrivacyNote />
+            {onward}
           </TabsContent>
-          <TabsContent value="talk">
-            <section aria-label="Talk" className="flex flex-col gap-3">
-              <SpiritLine />
-              {log('max-h-[40dvh]')}
-              {starters()}
-              <SpeechPrivacyNote />
+          <TabsContent value="talk" className="flex min-h-0 flex-1 flex-col gap-2">
+            <section aria-label="Talk" className="flex min-h-0 flex-1 flex-col gap-2 pb-2">
+              <SpiritLine compact />
+              {log(talk.turns.length > 0 ? 'min-h-0 flex-1' : 'shrink-0')}
+              {talk.turns.length === 0 && <div className="min-h-0 flex-1" />}
+              {starters('shrink-0')}
+              {/* the speech disclosure is read before the first message; it stays in the Voice tab afterwards */}
+              {!asked && <SpeechPrivacyNote className="shrink-0 text-micro leading-snug" />}
             </section>
           </TabsContent>
         </Tabs>
-        {/* B3: a direct child of the page column, so it can stick above the dock from the first paint */}
-        {tab === 'talk' &&
-          composer(true, false, 'sticky bottom-(--shell-inset-bottom) z-(--z-hud) -mx-(--gutter) border-t border-slab bg-void px-(--gutter) pt-3 pb-3')}
-        <div className="pt-3 pb-6">{onward}</div>
+        {tab === 'talk' && composer(true, false, 'shrink-0 -mx-(--gutter) border-t border-slab bg-void px-(--gutter) pt-2')}
       </div>
     )
   }
 
   return (
     <div
-      className="relative min-h-[calc(100dvh-var(--shell-inset-top)-var(--shell-inset-bottom))] [overflow-x:clip]"
+      className="relative [overflow-x:clip] md:min-h-[calc(100dvh-var(--shell-inset-top)-var(--shell-inset-bottom))] lg:overflow-clip"
       data-possess-studio={draft.id} data-layout={desk3 ? 'wide' : desk ? 'desk' : tablet ? 'tablet' : 'mobile'}>
+      {/* keyboard path: the deck holds twelve cards, so the conversation is one Tab away from the top of the studio */}
+      <a
+        href="#possess-message"
+        onClick={(e) => {
+          e.preventDefault()
+          if (!tablet) setTab('talk')
+          requestAnimationFrame(() => requestAnimationFrame(() => inputRef.current?.focus()))
+        }}
+        className="sr-only rounded-control bg-bone px-3 py-2 text-small font-semibold text-void focus:not-sr-only focus:absolute focus:top-2 focus:left-(--gutter) focus:z-(--z-hud) focus:inline-flex focus:min-h-11 focus:items-center"
+      >
+        Skip to conversation
+      </a>
       {body}
       <p className="sr-only" aria-live="polite">
         {announce}

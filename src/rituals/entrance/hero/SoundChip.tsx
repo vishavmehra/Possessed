@@ -10,7 +10,7 @@ import { COPY } from '../copy'
 export function SoundChip({ className }: { className?: string }) {
   const status = useAudioStatus()
   const base =
-    'inline-flex min-h-11 items-center gap-2 rounded-pill border-2 px-4 font-mono text-label font-bold uppercase tracking-label'
+    'inline-flex min-h-11 items-center gap-2 rounded-pill border-2 px-4 font-sans text-small font-bold uppercase tracking-[0.04em]'
 
   if (status === 'locked') {
     return (

@@ -12,6 +12,7 @@ import { useQualityTier } from '@/components/fx3d/quality'
 import { RitualLoader } from '@/components/ui/RitualLoader'
 import { useMediaQuery } from '@/components/ui/hooks'
 import { useSfx } from '@/engine/audio'
+import { cn } from '@/lib/utils'
 import { bumpPossession } from '@/state/possession'
 import { useReducedMotion } from '@/state/session'
 import { getPersonality, renderLine } from '@shared/personalities'
@@ -311,7 +312,7 @@ function Caption({ line, name, side }: { line: string; name: string; side: 'desk
   return (
     <div className={side === 'desktop' ? 'hero-caption' : ''} data-side={side}>
       <div role="status" aria-live="polite">
-        <p key={line} className="caption-pop hero-caption__bubble paper rounded-sticker border-2 border-ink px-4 py-3 text-small leading-snug font-medium text-void shadow-hard">
+        <p key={line} className={cn('caption-pop hero-caption__bubble paper rounded-sticker border-2 border-ink px-4 py-3 text-small leading-snug font-medium text-void shadow-hard', side === 'mobile' && 'px-3 py-2 text-[0.8125rem] leading-tight')}>
           <span className="mb-1 block font-mono text-micro font-bold text-void/60 uppercase tracking-label">{name}</span>
           {line}
         </p>

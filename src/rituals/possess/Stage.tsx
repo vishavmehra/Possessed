@@ -146,14 +146,49 @@ const EMOTE_ICON: Record<string, ReactNode> = {
   excited: <Laugh strokeWidth={1.75} />,
 }
 
-export function EmoteRow({ active, onEmote, grid, className }: { active: string | null; onEmote: (e: Emote) => void; grid?: boolean; className?: string }) {
+export function EmoteRow({
+  active,
+  onEmote,
+  grid,
+  stack,
+  iconOnly,
+  className,
+}: {
+  active: string | null
+  onEmote: (e: Emote) => void
+  grid?: boolean
+  stack?: boolean
+  /** short stages: a 2-column pad of icon chips, the name in a tooltip and for screen readers */
+  iconOnly?: boolean
+  className?: string
+}) {
   return (
-    <div role="group" aria-label="Expressions" className={cn(grid ? 'grid grid-cols-3 gap-1.5' : 'flex gap-1.5', className)}>
-      {EMOTES.map((e) => (
-        <Chip key={e.id} size="md" pressed={active === e.id} icon={EMOTE_ICON[e.id]} onClick={() => onEmote(e)} className={cn('min-h-11 shrink-0 px-2.5', grid && 'justify-center')}>
-          {e.label}
+    <div
+      role="group"
+      aria-label="Expressions"
+      className={cn(grid ? 'grid grid-cols-3 gap-1.5' : stack ? (iconOnly ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col items-start gap-1.5') : 'flex gap-1.5', className)}
+    >
+      {EMOTES.map((e) => {
+        const chip = (
+        <Chip
+          key={e.id}
+          size="md"
+          pressed={active === e.id}
+          icon={EMOTE_ICON[e.id]}
+          onClick={() => onEmote(e)}
+          className={cn('min-h-11 shrink-0 px-2.5', grid && 'justify-center', stack && active !== e.id && 'bg-void/80', iconOnly && 'min-w-11 justify-center px-0')}
+        >
+          {iconOnly ? <span className="sr-only">{e.label}</span> : e.label}
         </Chip>
-      ))}
+        )
+        return iconOnly ? (
+          <WithTooltip key={e.id} label={e.label}>
+            <span className="inline-flex">{chip}</span>
+          </WithTooltip>
+        ) : (
+          chip
+        )
+      })}
     </div>
   )
 }
@@ -168,7 +203,8 @@ export function VoiceControls({ voice, compact = false, className }: { voice: Vo
   const tone = state === 'playing' ? 'ecto' : state === 'error' ? 'candy' : state === 'generating' || state === 'paused' ? 'violet' : 'neutral'
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      <Chip tone={tone} role="status" data-voice-state={state} aria-live="polite" className="min-h-9">
+      {/* compact (mobile strip): while it speaks, the Stop button stands in for the chip so the strip stays one row high */}
+      <Chip tone={tone} role="status" data-voice-state={state} aria-live="polite" className={cn('min-h-9', compact && live && 'sr-only')}>
         {VOICE_STATE_COPY[state]}
         {muted && state !== 'idle' ? '. Muted' : ''}
       </Chip>
@@ -185,15 +221,16 @@ export function VoiceControls({ voice, compact = false, className }: { voice: Vo
       {/* only while something is speaking (Esc always works); a dead button would sit on the stage */}
       {live && (
       <StickerButton
-        size="sm"
+        size={compact ? 'md' : 'sm'}
         variant="danger"
         icon={<Square size={14} strokeWidth={2} />}
         disabled={!live}
         disabledReason="Nothing is speaking"
         onClick={voice.stop}
         aria-keyshortcuts="Escape"
+        aria-label={compact ? 'Stop speaking' : undefined}
       >
-        Stop speaking
+        {compact ? 'Stop' : 'Stop speaking'}
       </StickerButton>
       )}
       {!compact && handle && (state === 'ended' || state === 'stopped') && voice.line && (
@@ -287,7 +324,7 @@ function CaptionLine({ line, handle, playing, compact }: { line: SpokenLine; han
   return (
     <p ref={box} lang={line.language === 'hi' ? 'hi' : 'en'} className={compact ? 'relative max-h-[3lh] overflow-hidden' : 'text-balance'}>
       {!compact && (
-        <span aria-hidden className="mr-2 font-display text-title leading-none text-violet">
+        <span aria-hidden className="mr-2 font-display text-title leading-[0] text-violet">
           “
         </span>
       )}

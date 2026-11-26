@@ -1,7 +1,9 @@
 /**
- * /haunt/:id, the owner's side: the shopper experience running live inside a phone frame (focal point), the QR seal
- * that goes on the package, the tracking target, where the creature sits on the label, and what shoppers ask.
+ * /haunt/:id, the owner's side. One focal point: the shopper experience running live inside a phone frame that stands
+ * on a candle-lit shop shelf, the title taped against its bezel. Every control (QR seal, label kit, tracking target,
+ * placement, whispers) lives in a tabbed rail beside the stage.
  */
+import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Copy, Download } from 'lucide-react'
 import type { BrandProfile, Creature, Product } from '@shared/schemas'
@@ -10,11 +12,24 @@ import { SectionHeading } from '@/components/ui/SectionHeading'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { useMediaQuery } from '@/components/ui/hooks'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 import { duration, ease, stagger } from '@/styles/motion'
 import { LabelKitPanel } from './LabelKitPanel'
 import { OwnerIdentity, PlacementPanel, QrSeal, TargetPanel, WhisperPeek, useQrSeal } from './OwnerPanels'
 import { ShopperExperience } from './ShopperExperience'
 import { usePlacement, useStoredTarget } from './useHauntData'
+
+const DESCRIPTION = 'Print the seal on the package. A shopper scans it, the creature climbs onto the label and answers only from its facts.'
+const SHORT_DESCRIPTION = 'Print the seal. A shopper scans it and the creature answers from its label.'
+
+/** Environment behind the phone: one candle pool around its base. Decoration only. */
+function ShelfScene() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute top-1/3 -right-8 -bottom-6 -left-8">
+      <div className="absolute inset-x-0 bottom-[12%] h-full bg-[radial-gradient(ellipse_50%_46%_at_50%_100%,color-mix(in_oklab,var(--color-candy)_20%,transparent),transparent_72%)] midnight:opacity-60" />
+    </div>
+  )
+}
 
 export function OwnerView({ creature, product, brand }: { creature: Creature; product: Product; brand: BrandProfile | null }) {
   const lg = useMediaQuery('(min-width: 1024px)')
@@ -44,9 +59,9 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
   const heading = (
     <SectionHeading
       level={1}
-      size={lg ? 'title' : 'display'}
+      size={md ? 'display' : 'title'}
       title={`Haunt ${creature.name}`}
-      description="Print the seal on the package. A shopper scans it, the creature climbs onto the label and answers only from its facts."
+      description={<span className="block max-w-[40ch]">{md ? DESCRIPTION : SHORT_DESCRIPTION}</span>}
     />
   )
 
@@ -56,7 +71,7 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
       <div data-placement-scale={pl.placement.scale.toFixed(2)} className="space-y-5 px-(--gutter) pt-3 pb-28">
         {heading}
         <Panel variant="inset" padding="none" className="overflow-hidden">
-          {experience('h-[64dvh] min-h-[32rem]')}
+          {experience('h-[62dvh] min-h-[34rem]')}
         </Panel>
         <Tabs defaultValue="seal">
           <TabsList aria-label="Haunt settings" className="w-full">
@@ -114,22 +129,63 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
     )
   }
 
-  const qr = <QrSeal product={product} seal={seal} />
-
-  // the specimen tag is taped to the phone's top-right corner and hangs out past the frame, off the creature
-  const phone = (
-    <div className="relative mx-auto w-full max-w-[400px] lg:mx-0 lg:max-w-[420px] 2xl:max-w-[460px]">
-      <div className="rounded-dialog border-3 border-bone bg-ink p-2.5 shadow-hard-lg">
-        <div className="relative overflow-hidden rounded-card border border-slab">
-          {experience('h-[min(780px,calc(100dvh-var(--shell-inset-top)-3rem))] min-h-[36rem]')}
-        </div>
+  // the specimen tag is taped to the phone's lower-left edge and hangs out into the gap under the title, off the creature
+  const phone = (className: string, screen: string) => (
+    <div className={cn('relative', className)}>
+      <ShelfScene />
+      <div className="relative rounded-dialog border-3 border-bone bg-ink p-2.5 shadow-hard-lg">
+        <div className="relative overflow-hidden rounded-card border border-slab">{experience(screen)}</div>
       </div>
-      <Panel variant="specimen" padding="none" tape="top" className="absolute top-16 left-full w-44 -translate-x-12 rotate-3 px-3 pt-3 pb-2">
+      <Panel variant="specimen" padding="none" tape="top" className="absolute right-full bottom-28 w-44 translate-x-3 -rotate-3 px-3 pt-3 pb-2">
         <p className="truncate font-mono text-label font-bold uppercase tracking-label text-void">{creature.name}</p>
         <p className="font-mono text-micro uppercase tracking-label text-void/70">Shopper view · test mode</p>
       </Panel>
     </div>
   )
+
+  // the controls: one rail, three tabs. `split` lays a tab's two panels side by side (tablet width)
+  const rail = (split: boolean) => {
+    const pane = cn('pt-4', split ? 'grid grid-cols-2 items-start gap-6' : 'space-y-6')
+    const tabs: Array<{ value: string; label: string; body: ReactNode }> = [
+      {
+        value: 'seal',
+        label: 'Seal',
+        body: (
+          <>
+            <QrSeal product={product} seal={seal} />
+            {labelKit}
+          </>
+        ),
+      },
+      {
+        value: 'fit',
+        label: 'Fit',
+        body: (
+          <>
+            {targetPanel}
+            {placement}
+          </>
+        ),
+      },
+      { value: 'whispers', label: 'Whispers', body: peek },
+    ]
+    return (
+      <Tabs defaultValue="seal">
+        <TabsList aria-label="Haunt settings" className="w-full">
+          {tabs.map((t) => (
+            <TabsTrigger key={t.value} value={t.value} className="min-h-11 flex-1">
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {tabs.map((t) => (
+          <TabsContent key={t.value} value={t.value} className={t.value === 'whispers' ? 'pt-4' : pane}>
+            {t.body}
+          </TabsContent>
+        ))}
+      </Tabs>
+    )
+  }
 
   const col = (i: number) => ({
     initial: { opacity: 0, y: 14 },
@@ -140,43 +196,38 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
   if (!lg) {
     return (
       <div data-placement-scale={pl.placement.scale.toFixed(2)} className="space-y-8 px-(--gutter) pt-4 pb-12">
-        {heading}
-        {phone}
-        <div className="grid grid-cols-2 gap-6">
-          <div className="space-y-6">
-            {qr}
-            {labelKit}
-            {peek}
-          </div>
-          <div className="space-y-6">
-            {identity}
-            {targetPanel}
-            {placement}
-          </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-6">
+          {heading}
+          {identity}
         </div>
+        <div className="relative flex justify-center pt-2 pb-10">
+          {phone('w-full max-w-[400px]', 'h-[min(760px,calc(100dvh-var(--shell-inset-top)-var(--shell-inset-bottom)-4rem))] min-h-[36rem]')}
+        </div>
+        {rail(true)}
       </div>
     )
   }
 
-  // lg: narrow left rail, the phone hugs it (left of centre) and the tag hangs into the gap on its right
+  // lg: the stage zone (title overlapping the phone's top-left bezel, phone on the lit shelf) and the tabbed rail
   return (
     <div
       data-placement-scale={pl.placement.scale.toFixed(2)}
-      className="grid grid-cols-[minmax(240px,290px)_minmax(0,1fr)_minmax(300px,360px)] items-start gap-6 px-(--gutter) pt-6 pb-12 2xl:grid-cols-[minmax(260px,320px)_minmax(0,1fr)_minmax(320px,380px)] 2xl:gap-10"
+      className="grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-8 px-(--gutter) pt-4 pb-12 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,420px)]"
     >
-      <motion.div {...col(1)} className="space-y-6">
-        {heading}
-        {identity}
-        {placement}
-      </motion.div>
-      <motion.div {...col(0)} className="sticky top-[calc(var(--shell-inset-top)+1rem)] min-w-0">
-        {phone}
-      </motion.div>
-      <motion.div {...col(2)} className="space-y-6">
-        {qr}
-        {labelKit}
-        {targetPanel}
-        {peek}
+      <motion.section {...col(0)} aria-label="Shopper preview" className="sticky top-[calc(var(--shell-inset-top)+1rem)] min-w-0">
+        <div className="relative flex items-start pb-8">
+          <div className="relative w-[42%] shrink-0 space-y-6 pt-6 pr-6 pl-2">
+            {heading}
+            {identity}
+          </div>
+          {phone(
+            'w-full max-w-[420px] 2xl:max-w-[480px] mr-auto',
+            'h-[min(780px,calc(100dvh-var(--shell-inset-top)-5rem))] min-h-[34rem]',
+          )}
+        </div>
+      </motion.section>
+      <motion.div {...col(1)} className="min-w-0">
+        {rail(false)}
       </motion.div>
     </div>
   )

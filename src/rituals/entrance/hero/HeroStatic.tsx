@@ -78,7 +78,7 @@ export function HeroStatic({
 
       {/* COPY: the huge line overlaps the stage edge; the creature stays pokeable through it */}
       <div className="pointer-events-none relative z-(--z-hud) -mt-16 flex flex-col px-(--gutter) pb-10 lg:mt-0 lg:min-h-dvh lg:max-w-[62rem] lg:justify-center lg:pt-24 lg:pb-24 [&>:not(h1)]:pointer-events-auto">
-        <h1 id="entrance-title" data-silk-anchor className="pointer-events-none font-display text-[clamp(2.6rem,11.2vw,3.25rem)] leading-[0.94] font-[760] tracking-[-0.035em] text-bone lg:text-[clamp(3rem,min(1.15rem+6.4vw,12.5vh),6.25rem)]">
+        <h1 id="entrance-title" data-silk-anchor className="pointer-events-none font-display text-[clamp(2.6rem,11.2vw,3.25rem)] leading-[0.94] font-[760] tracking-[-0.035em] text-bone lg:text-[clamp(3rem,min(1.15rem+6.4vw,12.5vh),5.25rem)]">
           {COPY.h1Lines.map((line, i) => (
             <span key={line} className={cn('block', i === 2 && 'text-violet')}>
               {line}
@@ -115,19 +115,19 @@ export function HeroStatic({
             {COPY.secondaryCta}
           </StickerLink>
         </div>
-        <p id="entrance-crypt-hint" className="mt-3 font-mono text-label text-dust uppercase tracking-label">
+        <p id="entrance-crypt-hint" className="mt-3 font-mono text-label text-ash uppercase tracking-label">
           {COPY.secondaryHint}
         </p>
         {/* opt-in guided run: desktop only here (the phone fold is spoken for); the closing band offers it everywhere */}
-        <JudgesPathLink className="mt-6 hidden lg:flex" />
-        {/* sound chip: under the hint on phones (closer to the fold), bottom left of the hero on desktop */}
-        <div className="mt-4 lg:absolute lg:bottom-7 lg:left-(--gutter) lg:mt-0">
+        {/* the ticket link and the sound chip share one quiet row on desktop; on phones only the chip is shown (closer to the fold) */}
+        <div className="mt-4 flex flex-wrap items-center gap-3 lg:mt-7">
+          <JudgesPathLink className="hidden lg:flex" hintVisible={false} />
           <SoundChip />
         </div>
       </div>
 
       {/* STAGE: the doorway and the creature in it */}
-      <div className="entrance-hero__stage relative order-first h-[52dvh] min-h-[360px] w-full lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[64%] xl:w-[62%]">
+      <div className="entrance-hero__stage relative order-first h-[44dvh] min-h-[340px] w-full lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[64%] xl:w-[62%]">
         <div
           ref={(el) => {
             s.backdrop = el

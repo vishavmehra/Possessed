@@ -90,13 +90,13 @@ export default function RiteStory() {
             <BeatFrame id="summon" title={R.summon.title} lead={R.summon.lead} fact={R.summon.fact} link={R.summon.link} to="/summon" sectionRef={ref('summon')}>
               <SummonBeat />
             </BeatFrame>
-            <BeatFrame id="possess" flip title={R.possess.title} lead={R.possess.lead} fact={R.possess.fact} link={R.possess.link} to={`/possess/${possessId}`} sectionRef={ref('possess')}>
+            <BeatFrame id="possess" flip center title={R.possess.title} lead={R.possess.lead} fact={R.possess.fact} link={R.possess.link} to={`/possess/${possessId}`} sectionRef={ref('possess')}>
               <PossessBeat crypt={crypt} onChange={setPossessId} />
             </BeatFrame>
             <BeatFrame id="stitch" wide title={R.stitch.title} lead={R.stitch.lead} fact={R.stitch.fact} link={R.stitch.link} to="/stitch" sectionRef={ref('stitch')}>
               <StitchBeat crypt={crypt} />
             </BeatFrame>
-            <BeatFrame id="unleash" flip title={R.unleash.title} lead={R.unleash.lead} fact={R.unleash.fact} link={R.unleash.link} to="/unleash" sectionRef={ref('unleash')}>
+            <BeatFrame id="unleash" flip center title={R.unleash.title} lead={R.unleash.lead} fact={R.unleash.fact} link={R.unleash.link} to="/unleash" sectionRef={ref('unleash')}>
               <UnleashBeat crypt={crypt} />
             </BeatFrame>
             <BeatFrame id="haunt" title={R.haunt.title} lead={R.haunt.lead} fact={R.haunt.fact} link={R.haunt.link} to={`/haunt/${HERO.creatureId}`} sectionRef={ref('haunt')}>

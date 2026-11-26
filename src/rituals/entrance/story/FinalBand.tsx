@@ -46,7 +46,7 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
           {COPY.secondaryCta}
         </StickerLink>
       </div>
-      <p id="entrance-final-hint" className="mt-3 font-mono text-label text-dust uppercase tracking-label">
+      <p id="entrance-final-hint" className="mt-3 font-mono text-label text-ash uppercase tracking-label">
         {COPY.secondaryHint}
       </p>
       <JudgesPathLink className="mt-6" />
@@ -96,6 +96,7 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
           </ul>
         </div>
       )}
+      <p className="mt-16 max-w-[62ch] border-t border-slab pt-5 text-small text-dust">{COPY.final.colophon}</p>
     </section>
   )
 }

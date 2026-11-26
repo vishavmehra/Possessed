@@ -39,10 +39,17 @@ export function sampleFeedPose(tMs: number, reducedMotion: boolean): FeedPose {
   }
 }
 
-/** Feed size for a stage: portrait stages (phones) get a portrait feed, so the label is not cover-cropped off the sides. */
+/**
+ * Feed size for a stage: the feed takes the stage's own shape (long side 1280 px, aspect clamped to 9:16..16:9), so the
+ * cover-fitted video is not cropped and the whole label stays in view. Unknown stage: 16:9.
+ */
 export function sampleFeedSize(stage: { width: number; height: number } | null): { width: number; height: number } {
-  if (stage && stage.height > stage.width) return { width: SAMPLE_FEED_SIZE.height, height: SAMPLE_FEED_SIZE.width }
-  return { ...SAMPLE_FEED_SIZE }
+  const long = SAMPLE_FEED_SIZE.width
+  if (!stage || !(stage.width > 0) || !(stage.height > 0)) return { ...SAMPLE_FEED_SIZE }
+  const min = SAMPLE_FEED_SIZE.height / SAMPLE_FEED_SIZE.width
+  const aspect = Math.min(1 / min, Math.max(min, stage.width / stage.height))
+  const even = (n: number) => 2 * Math.round(n / 2) // video encoders and some trackers prefer even sizes
+  return aspect >= 1 ? { width: long, height: even(long / aspect) } : { width: even(long * aspect), height: long }
 }
 
 /**

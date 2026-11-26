@@ -471,8 +471,8 @@
 
 /* ───────────── shelf (final band) ───────────── */
 .shelf-item .shelf-thumb {
-  opacity: 0.55;
-  filter: saturate(0.55) brightness(0.8);
+  opacity: 0.8;
+  filter: saturate(0.8) brightness(0.95);
   transition: opacity 0.3s var(--ease-out), filter 0.3s var(--ease-out), transform 0.3s var(--ease-out);
 }
 .shelf-item:hover .shelf-thumb,

@@ -109,6 +109,7 @@ export const COPY = {
   final: {
     title: 'Every product on Earth just got a soul.',
     shelf: 'Asleep in the Demo Crypt. Wake one.',
+    colophon: 'Possessed, a Kiroween 2026 entry in the Frankenstein category. Everything marked Demo is authored sample data.',
   },
   lost: {
     title: 'This chamber does not exist.',

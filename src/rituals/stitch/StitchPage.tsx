@@ -27,6 +27,7 @@ import {
   failureCopy,
   missingFor,
   pairLine,
+  otherSlot,
   placeInSlot,
   placedLine,
   resultView,
@@ -306,8 +307,17 @@ export default function StitchPage() {
     focusSoon('[data-slot-well="A"] button')
   }, [another])
 
+  /** selector to focus once the picker sheet has closed: the lever when both slots are full, else the empty slot (never BODY) */
+  const focusAfterPicker = useRef<string | null>(null)
+  const handlePickerClosed = useCallback((e: Event) => {
+    const target = focusAfterPicker.current
+    if (!target) return
+    focusAfterPicker.current = null
+    e.preventDefault()
+    focusSoon(target)
+  }, [])
   const placeAt = useCallback(
-    (id: string, slot: SlotId, from?: 'shelf') => {
+    (id: string, slot: SlotId, from?: 'shelf' | 'picker') => {
       const base = phase.kind === 'revealed' ? EMPTY_SLOTS : slots
       if (phase.kind === 'revealed') another()
       const r = placeInSlot(base, slot, id, {
@@ -331,7 +341,11 @@ export default function StitchPage() {
       if (name) setAnnounce(placedLine(name, slot))
       play('poke', { intensity: 0.5 })
       // from the shelf, the next action is the lever: do not make a keyboard user tab back across the page
-      if (from === 'shelf' && r.slots.A && r.slots.B) focusSoon('[data-stitch-cta]')
+      // from the picker sheet, focus is handed over when the sheet has closed (see onCloseAutoFocus below)
+      const full = !!(r.slots.A && r.slots.B)
+      if (from === 'shelf' && full) focusSoon('[data-stitch-cta]')
+      else if (from === 'picker') focusAfterPicker.current = full ? '[data-stitch-cta]' : `[data-slot-well="${otherSlot(slot)}"] button`
+
     },
     [another, busy, byId, phase.kind, play, resetRun, slots, statusOf],
   )
@@ -468,7 +482,16 @@ export default function StitchPage() {
   /* ── derived view ── */
   const revealed = phase.kind === 'revealed' && result && a && b
   const view = revealed ? resultView(result, a, b) : null
-  if (view && nameOverride) view.name = nameOverride
+  if (view && nameOverride) {
+    // the generated lines were written around the first name: show the new one in them too (display only, the saved concept is untouched)
+    const from = view.name
+    const swap = (t: string) => t.split(from).join(nameOverride)
+    view.tagline = swap(view.tagline)
+    view.pitch = swap(view.pitch)
+    view.features = view.features.map(swap)
+    view.collaboration = swap(view.collaboration)
+    view.name = nameOverride
+  }
   const describe = (s: Specimen | null) => (s ? `${s.creature.name}, ${getPersonality(s.creature.personalityCardId).name}, from ${s.product.name}` : 'empty')
   const stageLabel = view ? `Fused creature: ${view.name}. ${view.tagline} Stitched from ${view.parents[0]} and ${view.parents[1]}.` : `Operating table. Slot A: ${describe(a)}. Slot B: ${describe(b)}.`
   const imgOf = (s: Specimen | null) => {
@@ -682,7 +705,7 @@ export default function StitchPage() {
 
   const overlays = (
     <>
-      <SpecimenPicker slot={picker} side={phone ? 'bottom' : 'right'} list={shelfList} status={statusOf} slotOf={slotOf} onPick={(id, slot) => (placeAt(id, slot), setPicker(null))} onClose={() => setPicker(null)} />
+      <SpecimenPicker slot={picker} side={phone ? 'bottom' : 'right'} list={shelfList} status={statusOf} slotOf={slotOf} onPick={(id, slot) => (placeAt(id, slot, 'picker'), setPicker(null))} onClose={() => setPicker(null)} onCloseAutoFocus={handlePickerClosed} />
       {result && (
         <RenameDialog
           open={renameOpen}
@@ -692,7 +715,7 @@ export default function StitchPage() {
             const current = useCrypt.getState().getCreature(result.creature.id)?.creature ?? result.creature
             await useCrypt.getState().upsertCreature({ ...current, name })
             setNameOverride(name)
-            toast.success(`Renamed to ${name}`)
+            setAnnounce(`Renamed to ${name}.`)
           }}
         />
       )}

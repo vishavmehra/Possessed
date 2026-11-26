@@ -41,7 +41,7 @@ export function TranscriptLog({
     if (el) el.scrollTop = el.scrollHeight
   }, [turns.length, thinking])
   return (
-    <ol ref={box} role="log" aria-label="Conversation" aria-live="polite" className={cn('relative flex flex-col gap-2.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]', className)}>
+    <ol ref={box} role="log" aria-label="Conversation" aria-live="polite" className={cn('relative flex flex-col gap-2.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]', turns.length > 0 && 'pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_16px)]', className)}>
       {turns.map((t) =>
         t.role === 'notice' ? (
           <li key={t.id} className="self-center rounded-pill border border-slab px-3 py-1 font-mono text-micro uppercase tracking-label text-ash">
@@ -86,25 +86,39 @@ export function TranscriptLog({
   )
 }
 
-/** Router health in words. Before the first reply nothing is claimed. */
-export function SpiritLine() {
+/** Where the reply that is being spoken came from, shown beside the live caption (the log row is hidden meanwhile). */
+export function ReplyMode({ turn, className }: { turn: Turn | undefined; className?: string }) {
+  if (!turn || turn.role !== 'creature' || !turn.mode) return null
+  return (
+    <span className={cn('flex shrink-0 items-center gap-2 font-mono text-micro uppercase tracking-label text-dust', className)}>
+      <Chip size="sm" tone={MODE[turn.mode].tone} data-spirit-mode={turn.mode}>
+        {MODE[turn.mode].label}
+      </Chip>
+      {turn.mode === 'offline' && <span title={turn.fallbackReason ? `Reason code: ${turn.fallbackReason}` : undefined}>{fallbackCopy(turn.fallbackReason)}</span>}
+      {turn.guardrail && <span className="text-candy">Adjusted for unsupported claims</span>}
+    </span>
+  )
+}
+
+/** Router health in words. Before the first reply nothing is claimed. compact = one line (mobile Talk tab). */
+export function SpiritLine({ compact = false }: { compact?: boolean }) {
   const s = useSpiritStatus()
   if (s.lastMode === 'offline' || s.routerReachable === false)
     return (
-      <p className="flex items-center gap-2 text-small text-candy">
+      <p className={cn('flex items-center gap-2 text-small text-candy', compact && 'min-w-0 shrink-0')}>
         <Chip size="sm" tone="candy">
           Offline spirit
         </Chip>
-        The router is asleep. The offline spirit is answering.
+        <span className={cn(compact && 'truncate')}>{compact ? 'Router asleep. Offline answers.' : 'The router is asleep. The offline spirit is answering.'}</span>
       </p>
     )
   if (s.lastMode === 'live' || s.lastMode === 'cache')
     return (
-      <p className="flex items-center gap-2 text-small text-ash">
+      <p className={cn('flex items-center gap-2 text-small text-ash', compact && 'min-w-0 shrink-0')}>
         <Chip size="sm" tone="ecto">
           Live spirit
         </Chip>
-        Replies come from the Spirit Router.
+        <span className={cn(compact && 'truncate')}>Replies come from the Spirit Router.</span>
       </p>
     )
   return null
@@ -127,6 +141,7 @@ export function Composer({
   inputRef,
   compact = false,
   privacyNote = true,
+  onTyping,
   className,
 }: {
   language: Language
@@ -138,9 +153,13 @@ export function Composer({
   compact?: boolean
   /** compact only: false when the page shows the speech disclosure elsewhere (mobile Talk tab) */
   privacyNote?: boolean
+  /** true while the field holds a message: the page hands the one primary action over to Send */
+  onTyping?: (typing: boolean) => void
   className?: string
 }) {
   const [text, setText] = useState('')
+  const typing = text.trim().length > 0
+  useEffect(() => onTyping?.(typing), [typing, onTyping])
   const [heard, setHeard] = useState(false)
   const mic = useListen(language, (t) => {
     setText(t.slice(0, MAX_MESSAGE))
@@ -268,12 +287,15 @@ export function ConversationStarters({
   onAsk,
   disabled,
   row = false,
+  lead = false,
   className,
 }: {
   language: Language
   creatureName: string
   onAsk: (text: string) => void
   disabled: boolean
+  /** the first question is the screen's one primary action until the visitor types their own */
+  lead?: boolean
   /** one line that scrolls sideways (desktop centre column, where height is the scarce thing) */
   row?: boolean
   className?: string
@@ -283,11 +305,17 @@ export function ConversationStarters({
       <p className={cn('text-small text-ash', row && 'sr-only')}>{creatureName} is awake and listening. Ask it something, or start with one of these.</p>
       {!disabled && (
       <div role="group" aria-label="Conversation starters" className={cn('flex gap-2', row ? 'overflow-x-auto pb-1 [scrollbar-width:none]' : 'flex-wrap')}>
-        {STARTERS[language].map((q) => (
-          <Chip key={q} size="md" variant="outline" tone="bone" onClick={() => onAsk(q)} className="min-h-11 shrink-0" lang={language === 'hi' ? 'hi' : undefined}>
-            {q}
-          </Chip>
-        ))}
+        {STARTERS[language].map((q, i) =>
+          lead && i === 0 ? (
+            <StickerButton key={q} size="md" variant="primary" onClick={() => onAsk(q)} className="shrink-0" lang={language === 'hi' ? 'hi' : undefined}>
+              {q}
+            </StickerButton>
+          ) : (
+            <Chip key={q} size="md" variant="outline" tone="bone" onClick={() => onAsk(q)} className="min-h-11 shrink-0" lang={language === 'hi' ? 'hi' : undefined}>
+              {q}
+            </Chip>
+          ),
+        )}
       </div>
       )}
     </div>

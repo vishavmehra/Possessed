@@ -6,6 +6,7 @@ import { CreatureThumb } from '@/components/creatures/CreatureThumb'
 import {
   Accordion,
   Chip,
+  DemoTag,
   EmptyState,
   ErrorState,
   RitualLoader,
@@ -33,6 +34,7 @@ import {
   emptyDraft,
   exampleDraft,
   isDirty,
+  LIMITS,
   validateDraft,
   type BrandDraft,
   type Problem,
@@ -40,11 +42,15 @@ import {
 } from './brandDraft'
 import { EmptyDemo } from './preview/EmptyDemo'
 import { PreviewStage } from './preview/PreviewStage'
+import { StageStrip } from './preview/StageStrip'
 import { usePreview } from './preview/usePreview'
 import { ApprovalSection, EndCardSection, FactsSection, GuardrailsSection, IdentitySection, Section, VoiceSection, sectionSummary } from './sections/BrandSections'
 
 /** Open on arrival: the name and the contract. The rest is one tap away and its summary stays readable when closed. */
 const DEFAULT_OPEN: SectionId[] = ['identity', 'guardrails']
+const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
+/** a named brand opens on its contract; the name stays open while it is missing. Mobile opens Identity only. */
+const openFor = (d: BrandDraft): string[] => (!wide() ? ['identity'] : d.name.trim() ? ['guardrails'] : DEFAULT_OPEN)
 
 /** Keep a deep-link fact name to something the schema accepts and that cannot carry markup. */
 const cleanFactKey = (raw: string) => raw.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
@@ -74,7 +80,7 @@ export default function BrandPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [bound, setBound] = useState(false)
-  const [open, setOpen] = useState<string[]>(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? DEFAULT_OPEN : ['identity']))
+  const [open, setOpen] = useState<string[]>(() => (wide() ? DEFAULT_OPEN : ['identity']))
   const [sheetOpen, setSheetOpen] = useState(false)
   const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -93,6 +99,7 @@ export default function BrandPage() {
     const d = draftFromStored(profile, s.kits[id])
     setDraft(d)
     setBase(d)
+    setOpen(openFor(d))
     setIsNew(false)
     setExample(false)
     setSubmitted(false)
@@ -105,6 +112,7 @@ export default function BrandPage() {
     const d = withExample ? exampleDraft(id) : emptyDraft(id)
     setDraft(d)
     setBase(emptyDraft(id))
+    setOpen(openFor(d))
     setIsNew(true)
     setExample(withExample)
     setSubmitted(false)
@@ -216,6 +224,7 @@ export default function BrandPage() {
     if (!draft || saving) return
     setSaving(true)
     setSaveError(null)
+    const wasActive = brandStore.getState().activeId
     const r = await brandStore.getState().save(draft)
     setSaving(false)
     if (!r.ok) {
@@ -237,6 +246,8 @@ export default function BrandPage() {
     // no toast: the stage stamps Bound, the bar says Saved (announced), and a toast would sit on top of both
     setBound(true)
     window.setTimeout(() => setBound(false), 3600)
+    // the first brand in an empty vault becomes the active one on save: say so, as the switch itself does
+    if (wasActive === null && brandStore.getState().activeId === r.profile.id) toast(`${r.profile.name} is now the active brand. Unleash reels and the Ask test follow it.`)
   }
 
   const revert = () => {
@@ -263,6 +274,20 @@ export default function BrandPage() {
     update({ facts: [...draft.facts, { key, value: '', verified: true }] })
     setSheetOpen(false)
     revealField('facts', `fact-${key ? 'value' : 'key'}-${index}`)
+  }
+
+  /** the temptation test's one-tap fix: the phrase joins the banned words like one typed by hand */
+  const banPhrase = (phrase: string) => {
+    if (!draft) return
+    const p = phrase.trim().toLowerCase()
+    if (!p || draft.bannedWords.some((w) => w.toLowerCase() === p) || draft.bannedWords.length >= LIMITS.bannedWords) return
+    update({ bannedWords: [...draft.bannedWords, p] })
+  }
+
+  /** the sheet opens on its stage, not in the text box (which would raise the phone keyboard over the creature) */
+  const calmSheetFocus = (e: Event) => {
+    e.preventDefault()
+    if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true })
   }
 
   const confirmDelete = () => {
@@ -332,19 +357,20 @@ export default function BrandPage() {
       onSave={() => void save()}
       onRevert={revert}
       compact={!isMd}
-      signer={isLg ? draft.name : undefined}
       extra={
         !isMd && (
           <StickerButton variant="secondary" icon={<Eye strokeWidth={2} />} onClick={() => setSheetOpen(true)} className="whitespace-nowrap coarse:min-h-11">
-            Preview
-            {preview.flagged && !preview.failed && (
-              <>
-                <span aria-hidden className="ml-1.5 grid min-w-5 place-items-center rounded-pill bg-candy px-1.5 font-mono text-micro font-bold text-void">
-                  {preview.flagCount}
-                </span>
-                <VisuallyHidden> ({preview.flagCount} {preview.flagCount === 1 ? 'flag' : 'flags'})</VisuallyHidden>
-              </>
-            )}
+            <span className="inline-flex items-center whitespace-nowrap">
+              Preview
+              {preview.flagged && !preview.failed && (
+                <>
+                  <span aria-hidden className="ml-1.5 grid min-w-5 place-items-center rounded-pill bg-candy px-1.5 font-mono text-micro font-bold text-void">
+                    {preview.flagCount}
+                  </span>
+                  <VisuallyHidden> ({preview.flagCount} {preview.flagCount === 1 ? 'flag' : 'flags'})</VisuallyHidden>
+                </>
+              )}
+            </span>
           </StickerButton>
         )
       }
@@ -423,11 +449,14 @@ export default function BrandPage() {
             <div className="flex flex-col gap-6">
               <EmptyState sigil="brand" slotLabel="No brand" title={EMPTY_TITLE} description={EMPTY_BODY} actions={emptyActions} />
               {preview.subject && (
-                <div className="flex items-end gap-4">
-                  <div className="relative h-72 w-48 shrink-0" role="img" aria-label={`, asleep, waiting for terms`}>
+                <div className="-mt-14 flex items-end gap-4">
+                  <div className="relative h-72 w-48 shrink-0" role="img" aria-label={`${preview.subject.creature.name}, asleep, waiting for terms`}>
                     <CreatureThumb creature={preview.subject.creature} product={preview.subject.product} sleeping gaze={false} />
                   </div>
-                  <p className="pb-10 font-mono text-label uppercase tracking-label text-dust">{preview.subject.creature.name} sleeps until it has terms.</p>
+                  <div className="flex flex-col items-start gap-2 pb-10">
+                    <p className="font-mono text-label uppercase tracking-label text-dust">{preview.subject.creature.name} sleeps until it has terms.</p>
+                    {preview.subject.creature.isDemo && <DemoTag label="Demo creature" title="Demo creature from the seeded Crypt" />}
+                  </div>
                 </div>
               )}
             </div>
@@ -447,12 +476,13 @@ export default function BrandPage() {
           <div className="flex min-w-0 flex-col gap-8 pb-6 lg:pb-20">
             {heading}
             <motion.div {...appear(1)} className="flex min-w-0 flex-col gap-6">
+              {!isMd && <StageStrip preview={preview} onOpen={() => setSheetOpen(true)} />}
               {invalidKits.includes(draft.id) && !isNew && (
                 <Chip tone="candy" variant="outline" className="self-start">
                   This brand kit could not be read, so colours and logo are back to defaults.
                 </Chip>
               )}
-              {isMd && !isLg && <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} layout="top" bound={bound} />}
+              {isMd && !isLg && <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} onBan={banPhrase} layout="top" bound={bound} />}
               {problems.length > 0 && <ErrorSummary ref={summaryRef} problems={problems} onPick={pickProblem} />}
               {form}
               {!isLg && (
@@ -466,7 +496,7 @@ export default function BrandPage() {
 
           {isLg && (
             <motion.aside {...appear(2)} aria-label="Live preview and actions" className="sticky top-[calc(var(--shell-inset-top)+16px)] flex max-h-[calc(100dvh-var(--shell-inset-top)-48px)] flex-col gap-4">
-              <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} layout="aside" bound={bound} />
+              <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} onBan={banPhrase} layout="aside" bound={bound} />
               {saveFailed}
               <div className="shrink-0">{bar}</div>
             </motion.aside>
@@ -476,13 +506,13 @@ export default function BrandPage() {
 
       {!isMd && draft && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="bottom" className="h-[88dvh]">
+          <SheetContent side="bottom" className="h-[88dvh]" onOpenAutoFocus={calmSheetFocus}>
             <SheetHeader>
               <SheetTitle>Preview</SheetTitle>
               <SheetDescription>Under your unsaved rules.</SheetDescription>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-              <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} layout="sheet" />
+              <PreviewStage draft={draft} preview={preview} onAddFact={() => addFact()} onBan={banPhrase} layout="sheet" />
             </div>
           </SheetContent>
         </Sheet>

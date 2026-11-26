@@ -262,20 +262,20 @@ export function SlotWell({ id, spec, status, disabled, onOpen, onClear, onDropId
         onClick={() => !disabled && onOpen()}
         aria-disabled={disabled || undefined}
         aria-label={spec ? `Slot ${id}: ${spec.creature.name}. Choose a different creature.` : `Slot ${id}: empty. Choose a creature.`}
-        className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 text-left coarse:min-h-14', spec && !disabled && 'pr-4', disabled && 'cursor-not-allowed')}
+        className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 text-left coarse:min-h-14', spec && !disabled && 'pr-8', disabled && 'cursor-not-allowed')}
       >
-        <span className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden" aria-hidden>
+        <span className="hidden h-11 w-9 shrink-0 items-center justify-center overflow-hidden min-[430px]:flex" aria-hidden>
           {spec ? <Thumb spec={spec} status={status} fps={8} gaze={false} /> : <Sigil name="specimen" size={22} strokeWidth={1.5} className="text-dust" />}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="font-mono text-micro uppercase tracking-label text-dust">Slot {id}</span>
+          <span className="whitespace-nowrap font-mono text-micro uppercase tracking-label text-dust">Slot {id}</span>
           {/* names wrap to two lines on narrow wells instead of being cut off */}
-          <span className={cn('line-clamp-2 font-sans text-small font-semibold leading-tight', spec ? 'text-bone' : 'text-ash')}>{spec ? spec.creature.name : drop.over ? 'Drop it here' : 'Choose a soul'}</span>
+          <span className={cn('line-clamp-3 break-words font-sans text-small font-semibold leading-tight', spec ? 'text-bone' : 'text-ash')}>{spec ? spec.creature.name : drop.over ? 'Drop it here' : 'Choose a soul'}</span>
           {status === 'missing' && <span className="font-mono text-micro uppercase tracking-label text-candy">{COPY.missingCutout}</span>}
         </span>
       </button>
       {spec && !disabled && (
-        <IconButton label={`Clear slot ${id}`} size="md" variant="secondary" icon={<X strokeWidth={1.75} />} onClick={onClear} className="absolute! -right-3 -top-4 z-(--z-fx)" />
+        <IconButton label={`Clear slot ${id}`} size="md" variant="secondary" icon={<X strokeWidth={1.75} />} onClick={onClear} className="absolute! -right-4 -top-5 z-(--z-fx)" />
       )}
     </div>
   )
@@ -290,13 +290,15 @@ export interface PickerProps {
   status: (productId: string) => SourceStatus | undefined
   slotOf: (creatureId: string) => SlotId | null
   onPick: (id: string, slot: SlotId) => void
+  /** radix hook: lets the screen route focus after the sheet closes */
+  onCloseAutoFocus?: (e: Event) => void
   onClose: () => void
 }
 
-export function SpecimenPicker({ slot, side, list, status, slotOf, onPick, onClose }: PickerProps) {
+export function SpecimenPicker({ slot, side, list, status, slotOf, onPick, onClose, onCloseAutoFocus }: PickerProps) {
   return (
     <Sheet open={slot !== null} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side={side} className={side === 'bottom' ? 'max-h-[80dvh]' : undefined}>
+      <SheetContent side={side} onCloseAutoFocus={onCloseAutoFocus} className={side === 'bottom' ? 'max-h-[80dvh]' : undefined}>
         <SheetHeader>
           <SheetTitle>Choose a soul for slot {slot}</SheetTitle>
           <SheetDescription>It lands on the platform. The same creature cannot take both slots.</SheetDescription>

@@ -118,11 +118,36 @@ export function VoiceSection({ draft, update, errors }: SectionProps) {
   )
 }
 
+const ROMAN = ['I', 'II', 'III', 'IV', 'V']
+
+/** The contract in plain sentences, written from the draft as it stands (nothing here is decorative). */
+export function contractTerms(d: BrandDraft): string[] {
+  const words = d.bannedWords
+  const restrictions = d.restrictions.map((r) => r.trim()).filter(Boolean)
+  const verified = d.facts.filter((f) => f.verified && f.key.trim() && f.value.trim()).length
+  return [
+    words.length ? `Never says ${words.slice(0, 4).map((w) => `"${w}"`).join(', ')}${words.length > 4 ? ` and ${words.length - 4} more` : ''}.` : 'No banned words yet.',
+    restrictions.length ? `Keeps to ${plural(restrictions.length, 'restriction')}, starting with: ${restrictions[0]}` : 'No restrictions yet.',
+    'Holds back the medical, health, nutrition, safety, price and competitor claims the checker recognises.',
+    verified ? `May state ${plural(verified, 'verified fact')}, and nothing it cannot back.` : 'Has no verified facts, so it states none.',
+  ]
+}
+
 export function GuardrailsSection({ draft, update }: SectionProps) {
   return (
     <>
       <Panel variant="specimen" tape="tl" annotation="Binding contract" padding="md" className="-rotate-1">
         <p className="text-body text-void">Whatever this brand's creatures say, they say under these terms. A line that breaks one is rewritten before anyone reads it.</p>
+        <ol aria-label="Terms as they stand" className="mt-4 flex list-none flex-col gap-1.5 border-t-2 border-dashed border-void/30 pt-3">
+          {contractTerms(draft).map((t, i) => (
+            <li key={i} className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-2 text-small text-void">
+              <span aria-hidden className="font-mono text-micro font-bold uppercase tracking-label text-void/70">
+                {ROMAN[i]}.
+              </span>
+              <span className="min-w-0 break-words">{t}</span>
+            </li>
+          ))}
+        </ol>
         <p className="mt-4 flex min-w-0 items-end gap-3 border-b-2 border-dashed border-void/40 pb-1">
           <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-label text-void/70">Bound for</span>
           <span className="min-w-0 flex-1 truncate font-sans text-heading font-semibold text-void">{draft.name.trim() || 'An unnamed brand'}</span>
@@ -198,7 +223,7 @@ export function ApprovalSection({ draft, update }: SectionProps) {
           Reels and calling cards are marked as drafts until a person approves them. Live shopper replies cannot wait in a queue, so the checker rewrites an unsupported answer instead.
         </span>
       </label>
-      <Switch id="brand-approval" checked={draft.requireHumanApproval} onCheckedChange={(v) => update({ requireHumanApproval: v })} className="mt-0.5 focus-visible:outline-solid" />
+      <Switch id="brand-approval" checked={draft.requireHumanApproval} onCheckedChange={(v) => update({ requireHumanApproval: v })} className="relative mt-0.5 focus-visible:outline-solid coarse:after:absolute coarse:after:-inset-2 coarse:after:content-['']" />
     </div>
   )
 }

@@ -42,11 +42,26 @@ describe('sampleFeedPose', () => {
 })
 
 describe('sampleFeedSize + labelRect', () => {
-  it('a portrait stage gets a portrait feed, a landscape or unknown stage a landscape one', () => {
-    expect(sampleFeedSize({ width: 390, height: 520 })).toEqual({ width: 720, height: 1280 })
-    expect(sampleFeedSize({ width: 820, height: 900 })).toEqual({ width: 720, height: 1280 })
-    expect(sampleFeedSize({ width: 1200, height: 800 })).toEqual({ width: 1280, height: 720 })
+  it('the feed takes the stage shape (long side 1280, clamped to 9:16..16:9); an unknown stage gets 16:9', () => {
+    expect(sampleFeedSize({ width: 390, height: 520 })).toEqual({ width: 960, height: 1280 })
+    expect(sampleFeedSize({ width: 820, height: 900 })).toEqual({ width: 1166, height: 1280 })
+    expect(sampleFeedSize({ width: 1200, height: 800 })).toEqual({ width: 1280, height: 854 })
+    expect(sampleFeedSize({ width: 300, height: 900 })).toEqual({ width: 720, height: 1280 })
+    expect(sampleFeedSize({ width: 3000, height: 900 })).toEqual({ width: 1280, height: 720 })
+    expect(sampleFeedSize({ width: 0, height: 0 })).toEqual({ width: 1280, height: 720 })
     expect(sampleFeedSize(null)).toEqual({ width: 1280, height: 720 })
+  })
+
+  it('property: the feed matches the stage aspect within the clamp, with even sides and a 1280 long side', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 4000 }), fc.integer({ min: 1, max: 4000 }), (w, h) => {
+        const s = sampleFeedSize({ width: w, height: h })
+        expect(Math.max(s.width, s.height)).toBe(1280)
+        expect(s.width % 2 + (s.height % 2)).toBe(0)
+        const clamped = Math.min(16 / 9, Math.max(9 / 16, w / h))
+        expect(Math.abs(s.width / s.height - clamped)).toBeLessThan(0.01)
+      }),
+    )
   })
 
   it('property: in either frame the rotated label never leaves the frame', () => {

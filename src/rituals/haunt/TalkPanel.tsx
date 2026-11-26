@@ -93,12 +93,18 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
   const focusInput = () => inputRef.current?.focus({ preventScroll: true })
 
   useEffect(() => () => listener.current?.dispose(), [])
-  // keep the START of the newest answer in view (a long answer must be read from its first word)
+  // keep the START of the newest answer in view (a long answer must be read from its first word), with the question
+  // that asked for it just above, so the pair reads together; a tall question gives way to the answer
   useEffect(() => {
     const el = logRef.current
     const last = el?.lastElementChild as HTMLElement | null
     if (!el || !last) return
-    el.scrollTop = ask.lines.at(-1)?.who === 'creature' ? last.offsetTop - 4 : el.scrollHeight
+    if (ask.lines.at(-1)?.who !== 'creature') {
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    const q = ask.lines.at(-2)?.who === 'shopper' ? (last.previousElementSibling as HTMLElement | null) : null
+    el.scrollTop = q && last.offsetTop - q.offsetTop < el.clientHeight / 2 ? q.offsetTop - 4 : last.offsetTop - 4
   }, [ask.lines])
 
   const submit = (text: string) => {
@@ -275,11 +281,20 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
         )}
       >
         {ask.lines.length === 0 ? (
-          <p className="text-small text-ash">
-            {facts.length > 0
-              ? `Ask ${creature.name} about this product. Answers come only from its label.`
-              : 'This label has no facts yet. Ask anyway, I will say what I do not know.'}
-          </p>
+          <>
+            {/* wide column: the creature's own catchphrase, in its voice, before the first question (real card data) */}
+            {creature.catchphrase && (
+              <blockquote className="hidden border-l-2 border-violet/60 py-1 pl-4 @4xl:my-4 @4xl:block">
+                <p className="max-w-[34ch] font-display text-heading leading-snug text-bone/85">“{creature.catchphrase}”</p>
+                <footer className="mt-2 font-mono text-label uppercase tracking-label text-dust">{creature.name}</footer>
+              </blockquote>
+            )}
+            <p className="text-small text-ash">
+              {facts.length > 0
+                ? `Ask ${creature.name} about this product. Answers come only from its label.`
+                : 'This label has no facts yet. Ask anyway, I will say what I do not know.'}
+            </p>
+          </>
         ) : (
           <>
             {folded > 0 && (
@@ -309,7 +324,8 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
       {notice}
 
       {asleep ? (
-        <div className="flex flex-col gap-3">
+        // wide column, asleep: the starters and the wake CTA sit at the foot, level with the shelf (no dead band below)
+        <div className="flex flex-col gap-3 @4xl:mt-auto">
           {onWake && chips.length > 0 && (
             <div className="hidden space-y-2 @4xl:block">
               <p id={`haunt-starters-${creature.id}`} className="font-mono text-label uppercase tracking-label text-ash">
@@ -329,7 +345,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
       ) : (
         <>
           {!notice && chips.length > 0 && (
-            <div role="group" aria-label="Ask about" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+            <div role="group" aria-label="Ask about" className="-mx-1 flex shrink-0 gap-2 overflow-x-auto px-1 pb-1 [mask-image:linear-gradient(to_right,black_82%,transparent)] [scrollbar-width:none] @4xl:flex-wrap @4xl:[mask-image:none]">
               {chips.map((c) => (
                 <Chip key={c.label} onClick={() => submit(c.question)} disabled={busy} className="shrink-0 coarse:h-11">
                   {c.label}
@@ -338,7 +354,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="flex items-center gap-2" aria-label={`Ask ${creature.name}`}>
+          <form onSubmit={onSubmit} className="flex shrink-0 items-center gap-2" aria-label={`Ask ${creature.name}`}>
             <label htmlFor={`haunt-q-${creature.id}`} className="sr-only">
               Your question for {creature.name}
             </label>
@@ -450,7 +466,18 @@ function Caption({ line, name, latest }: { line: Line; name: string; latest: boo
     <div data-spirit-mode={m?.mode} className="space-y-1.5">
       <p className="font-mono text-micro uppercase tracking-label text-ecto">{name}</p>
       <p className={cn('max-w-[62ch] text-body text-bone', latest && '@4xl:text-lead @4xl:leading-snug')}>{line.text}</p>
-      {m && <FactReceipt receipt={m.receipt} logged={questionLogged(m.whisper)} open={latest} />}
+      {m && latest && (
+        // the newest receipt opens in the wide column; a narrow dock folds it like the older ones, so it is never cut off mid-card
+        <>
+          <div className="hidden @4xl:block">
+            <FactReceipt receipt={m.receipt} logged={questionLogged(m.whisper)} open />
+          </div>
+          <div className="@4xl:hidden">
+            <FactReceipt receipt={m.receipt} logged={questionLogged(m.whisper)} open={false} />
+          </div>
+        </>
+      )}
+      {m && !latest && <FactReceipt receipt={m.receipt} logged={questionLogged(m.whisper)} open={false} />}
     </div>
   )
 }

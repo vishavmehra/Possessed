@@ -10,7 +10,6 @@ import {
   DialogTitle,
   IconButton,
   Select,
-  Sigil,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -62,7 +61,7 @@ export function BrandSwitcher({ options, currentId, isNew, active, onSelect, onN
           {!isNew && <IconButton label="Remove this brand" variant="ghost" icon={<Trash2 strokeWidth={2} />} onClick={onDelete} />}
         </div>
         <div className="flex items-center gap-3">
-          <Switch id="brand-active" checked={active} disabled={isNew} onCheckedChange={onToggleActive} aria-describedby="brand-active-note" className="focus-visible:outline-solid" />
+          <Switch id="brand-active" checked={active} disabled={isNew} onCheckedChange={onToggleActive} aria-describedby="brand-active-note" className="relative focus-visible:outline-solid coarse:after:absolute coarse:after:-inset-2 coarse:after:content-['']" />
           <label htmlFor="brand-active" className="text-small font-semibold text-bone coarse:flex coarse:min-h-11 coarse:items-center">
             Rules every creature
           </label>
@@ -156,12 +155,10 @@ interface ActionBarProps {
   extra?: ReactNode
   /** one tight row above the dock: Save grows, Revert becomes an icon, status sits on its own thin line */
   compact?: boolean
-  /** desktop only: the brand name written on the contract's signature line above Save */
-  signer?: string
   className?: string
 }
 
-export function ActionBar({ dirty, saving, example, bound, saved, onSave, onRevert, extra, compact, signer, className }: ActionBarProps) {
+export function ActionBar({ dirty, saving, example, bound, saved, onSave, onRevert, extra, compact, className }: ActionBarProps) {
   const status = (
     <div role="status" aria-live="polite" className={cn('flex items-center gap-2', compact ? 'min-h-6' : 'min-h-8')}>
       {example ? (
@@ -204,13 +201,6 @@ export function ActionBar({ dirty, saving, example, bound, saved, onSave, onReve
   }
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      {signer !== undefined && (
-        <p className="flex min-w-0 items-end gap-3 border-b-2 border-dashed border-rune pb-1.5">
-          <span className="shrink-0 font-mono text-label uppercase tracking-label text-dust">Binding for</span>
-          <span className="min-w-0 flex-1 truncate font-sans text-heading font-semibold text-bone">{signer.trim() || 'An unnamed brand'}</span>
-          <Sigil name="brand" size={22} aria-hidden className={cn('mb-0.5', dirty ? 'text-dust' : 'text-violet')} />
-        </p>
-      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {save}
         <StickerButton variant="ghost" onClick={onRevert} disabled={!dirty} disabledReason="Nothing to revert">

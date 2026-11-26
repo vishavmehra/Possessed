@@ -8,6 +8,7 @@
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CameraOff, Film, ScanSearch } from 'lucide-react'
+import { motion } from 'motion/react'
 import type { BrandProfile, Creature, ImageRef, Language, Product } from '@shared/schemas'
 import { getPersonality } from '@shared/personalities'
 import { CreatureStage } from '@/components/creatures/CreatureStage'
@@ -18,6 +19,7 @@ import { PermissionState } from '@/components/ui/PermissionState'
 import { RitualLoader } from '@/components/ui/RitualLoader'
 import { Sigil } from '@/components/ui/Sigil'
 import { DemoTag } from '@/components/ui/Stamp'
+import { useMediaQuery } from '@/components/ui/hooks'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { decideArMode, detectCapabilities } from '@/engine/ar/fallback'
 import { classifyDevice, readDeviceEnv } from '@/engine/ar/camera'
@@ -30,6 +32,7 @@ import { useCrypt } from '@/state/crypt'
 import { useMidnight, useReducedMotion, useSession } from '@/state/session'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from '@/lib/utils'
+import { duration, ease } from '@/styles/motion'
 import {
   HAUNT_FIT,
   NOT_TRACKING_LABEL,
@@ -114,6 +117,8 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
   const ask = useAsk({ creature, product, brand, language, preview })
   const name = creature.name
   const personality = getPersonality(creature.personalityCardId)
+  // a phone screen frames the product closer: on a narrow stage it otherwise floats in empty dark
+  const phone = useMediaQuery('(max-width: 767px)')
   // Hold It Up: a laptop webcam (feature 110). The real decision comes from decideArMode when the camera opens.
   const [desktop] = useState(() => classifyDevice(readDeviceEnv()) === 'desktop')
   const [kits, setKits] = useState<LabelKit[] | null>(null)
@@ -275,6 +280,8 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
     if (arAttempt >= 0) stopRef.current?.focus({ preventScroll: true })
   }, [arAttempt, flow.kind])
   const overlayMode = flow.kind === 'ar' && flow.arMode === 'passthrough'
+  /** the candle pool flickers once the creature is awake, never with reduced motion */
+  const flicker = flow.kind !== 'asleep' && !reducedMotion
   const hud = inAr ? trackingCopy(ar.state, ar.hint, name) : null
   const statusText =
     flow.kind === 'asleep'
@@ -365,6 +372,8 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
     () => (useKitLayout && kitAspect > 0 ? hauntDefaultPlacement(creatureAspect, kitAspect) : placement),
     [useKitLayout, kitAspect, creatureAspect, placement],
   )
+  /** the wide shopper page sets the name as a poster title across the top of the stage (not in AR, not in the phone preview) */
+  const poster = !preview && !inAr
   const srStatus = `${(hud ? hud.text : statusText).replace(/[.…\s]+$/, '')}.`
 
   return (
@@ -406,11 +415,35 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
             <>
               {/* the shelf the product sleeps on, lit by one low candle pool (environment only, no glow on the product) */}
               <div aria-hidden className="absolute inset-x-0 bottom-0 h-[14%] border-t-2 border-slab bg-crypt" />
+              {/* the room's light is a state cue: dim while the creature sleeps, up when it wakes (opacity on the wrapper only) */}
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                initial={false}
+                animate={{ opacity: flow.kind === 'asleep' ? 0.45 : 1 }}
+                transition={{ duration: duration.section, ease: ease.out }}
+              >
+                {/* one soft spotlight from above, falling onto the shelf */}
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_30%_96%_at_50%_0%,color-mix(in_oklab,var(--color-bone)_13%,transparent),transparent_72%)]" />
+                {/* where that light lands: a pale pool on the shelf behind the product */}
+                <div className="absolute inset-x-[20%] bottom-[6%] h-[16%] bg-[radial-gradient(ellipse_50%_50%_at_50%_55%,color-mix(in_oklab,var(--color-bone)_10%,transparent),transparent_70%)]" />
+                {/* the candle pool flickers only while awake, never with reduced motion (Motion owns this element's opacity) */}
+                <motion.div
+                  className="absolute inset-x-[8%] bottom-[2%] h-[38%]"
+                  initial={false}
+                  animate={flicker ? { opacity: [1, 0.86, 0.97, 0.9, 1] } : { opacity: 1 }}
+                  transition={flicker ? { duration: 3.6, repeat: Infinity, ease: 'linear' } : { duration: 0 }}
+                >
+                  <div className="h-full w-full bg-[radial-gradient(ellipse_50%_42%_at_50%_100%,color-mix(in_oklab,var(--color-candy)_16%,transparent),transparent_72%)] midnight:opacity-60" />
+                </motion.div>
+              </motion.div>
+              {/* the edges fall away into the dark; the centre (the product) stays clear */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-[8%] bottom-[2%] h-[38%] bg-[radial-gradient(ellipse_50%_42%_at_50%_100%,color-mix(in_oklab,var(--color-candy)_16%,transparent),transparent_72%)] midnight:opacity-60"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_72%_at_50%_46%,transparent_52%,color-mix(in_oklab,var(--color-void)_88%,transparent)_100%)]"
               />
-              <div className="absolute inset-x-0 top-14 bottom-[3%]">
+              {/* awake on a narrow stage: the way-back buttons sit at the bottom, so the product stands above them, never under them */}
+              <div className={cn('absolute inset-x-0 top-14 bottom-[3%]', flow.kind === 'page' && 'bottom-16 @4xl:bottom-[3%]')}>
                 <CreatureStage
                   creature={creature}
                   product={product}
@@ -426,7 +459,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
                   }}
                   onReady={() => setCreatureReady(true)}
                   quality={preview ? 'low' : 'high'}
-                  framing={{ align: 0.12, zoom: preview ? 1.35 : 0.9 }}
+                  framing={{ align: 0.12, zoom: preview ? 1.35 : phone ? 1.12 : 1.05 }}
                   className="h-full w-full"
                 />
               </div>
@@ -439,12 +472,18 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
           )}
 
           {/* top-left identity + status (top-right stays free for the session controls) */}
-          <div className={cn('pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-1.5', preview ? 'right-3' : 'right-36 @4xl:right-3')}>
+          <div className={cn('pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-1.5', preview ? 'right-3' : 'right-36 @4xl:right-3', poster && '@4xl:top-7 @4xl:left-7')}>
             {!preview && <h1 className="sr-only">Haunted packaging: {product.name}</h1>}
-            <p className="flex max-w-full items-start gap-2 font-display text-heading leading-none text-bone">
-              <Sigil name="mark" size={22} className="shrink-0 text-ecto" aria-hidden />
+            {/* the wide shopper page sets the name as a poster title here, with its spirit line under it */}
+            <p className={cn('flex max-w-full items-start gap-2 font-display text-heading leading-none text-bone', inAr && 'w-fit rounded-control bg-void/90 px-2 py-1.5', poster && '@4xl:max-w-[70%] @4xl:text-display @4xl:leading-[0.95]')}>
+              <Sigil name="mark" size={22} className={cn('shrink-0 text-ecto', poster && '@4xl:mt-2 @4xl:size-8')} aria-hidden />
               <span className="line-clamp-2 min-w-0">{name}</span>
             </p>
+            {poster && (
+              <p aria-hidden="true" className="hidden max-w-[62ch] text-small text-ash @4xl:mb-1 @4xl:block">
+                the {personality.name} spirit of {product.name}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-1.5">
               <Chip size="sm" tone={statusTone} variant={inAr ? 'solid' : 'soft'}>
                 {statusText}
@@ -590,7 +629,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
                 </div>
                 {sampleKit && (
                   <div className="border-t border-slab pt-3">
-                    <StickerButton variant="ghost" size="sm" icon={<Film strokeWidth={1.75} />} onClick={watchSample} className="min-h-11 -ml-2">
+                    <StickerButton variant="ghost" size="sm" icon={<Film strokeWidth={1.75} />} onClick={watchSample} className="min-h-11">
                       No label nearby? Try the sample feed
                     </StickerButton>
                     <p className="text-micro text-ash">The printed label, drawn on this device in place of the camera. The same tracker locks onto it live.</p>
@@ -627,7 +666,8 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
 
           {/* awake on the page: the way back to the package (the wake actions are gone once the creature is up) */}
           {flow.kind === 'page' && (
-            <div className="absolute right-3 bottom-3 flex flex-wrap justify-end gap-2">
+            // wide: stacked on the right of the shelf so they never meet the poster title on the left
+            <div className="absolute right-3 bottom-3 flex flex-wrap justify-end gap-2 @4xl:flex-col @4xl:items-end">
               {sampleKit && (
                 <StickerButton size="sm" variant="ghost" icon={<Film strokeWidth={1.75} />} className="min-h-11 bg-void/80" onClick={watchSample}>
                   Sample label

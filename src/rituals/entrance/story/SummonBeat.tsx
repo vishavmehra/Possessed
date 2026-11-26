@@ -96,8 +96,8 @@ export function SummonBeat() {
 
   return (
     <figure className="m-0">
-      <Panel variant="inset" padding="none" className="relative min-h-[340px] overflow-hidden md:min-h-[420px]">
-        <div ref={scope} className="absolute inset-0">
+      <Panel variant="inset" padding="none" className="relative min-h-[420px] overflow-hidden">
+        <div ref={scope} className="absolute inset-x-0 top-10 bottom-14 md:inset-0">
           {/* the "photo" the specimen is lifted out of */}
           <div className="summon-photo absolute top-[9%] left-1/2 h-[78%] w-[62%] max-w-[22rem] -translate-x-1/2 -rotate-2 rounded-stamp border-[6px] border-b-[22px] border-bone/90 shadow-hard-lg">
             <div data-hole className="summon-hole absolute bottom-[8%] left-1/2 h-[80%] w-[48%] -translate-x-1/2" style={{ maskImage: `url(${S.cutout})`, WebkitMaskImage: `url(${S.cutout})` }} />

@@ -91,7 +91,15 @@ export function HauntBeat({ crypt }: { crypt: DemoCrypt }) {
       { threshold: 0.4 },
     )
     io.observe(el)
-    return () => io.disconnect()
+    // the offline answer is local and cheap, so it is also ready a moment after load: the column is never empty on arrival
+    const t = window.setTimeout(() => {
+      io.disconnect()
+      onFirstView()
+    }, 2500)
+    return () => {
+      io.disconnect()
+      window.clearTimeout(t)
+    }
   }, [hasPair])
 
   if (!pair) return null

@@ -121,6 +121,8 @@ function SliderRow({
         step={step}
         getAriaValueText={valueText}
         tone="ecto"
+        // instruments stay neutral so the one ecto action (Send) and the creature lead the screen (DD 6)
+        className="[&_[data-slot=slider-range]]:bg-bone/70"
         onValueChange={([v]) => v !== undefined && onChange(v)}
         onValueCommit={onCommit}
       />
@@ -200,7 +202,12 @@ export function VoicePanel({
           </div>
         )}
         {support?.audible && support.reason && <p className="text-small text-candy">{support.reason}</p>}
-        {support?.audible && support.voiceLabel && <p className="font-mono text-micro uppercase tracking-label text-dust">Voice: {support.voiceLabel}</p>}
+        {support?.audible && support.voiceLabel && (
+        <p className="truncate font-mono text-micro uppercase tracking-label text-dust" title={support.voiceLabel}>
+          Found a voice for {LANGUAGE_LABEL[draft.voiceConfig.language]} on this device
+          <span className="sr-only">: {support.voiceLabel}</span>
+        </p>
+      )}
       </div>
 
       <SliderRow

@@ -85,7 +85,9 @@ export function PossessBeat({ crypt, onChange }: { crypt: DemoCrypt; onChange?: 
           })}
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_14rem] md:items-end">
-          <div ref={stageRef} className="relative h-[250px] md:h-[460px]">
+          <div ref={stageRef} className="relative h-[250px] bg-[radial-gradient(ellipse_52%_60%_at_50%_58%,color-mix(in_oklab,var(--color-ecto)_14%,transparent),transparent_72%)] md:h-[460px]">
+            {/* contact shadow: the spirit stands on the plinth, it does not float */}
+            <div aria-hidden className="pointer-events-none absolute bottom-1 left-1/2 h-4 w-[44%] -translate-x-1/2 rounded-[50%] bg-ink/80 blur-md" />
             {near && !failed ? (
               <LiveBoundary fallback={null} onError={() => setFailed(true)}>
               <CreatureStage

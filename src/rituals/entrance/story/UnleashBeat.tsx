@@ -26,8 +26,8 @@ export function UnleashBeat({ crypt }: { crypt: DemoCrypt }) {
   if (!pair) return null
 
   return (
-    <figure className="m-0 flex flex-col items-center gap-5 md:flex-row md:items-center md:justify-center md:gap-10">
-      <div className="reel-frame relative aspect-[9/16] h-[520px] max-h-[70dvh] shrink-0 overflow-hidden rounded-card border-[3px] border-bone shadow-hard-violet">
+    <figure className="m-0 flex flex-col items-center gap-5 md:flex-row md:items-end md:justify-start md:gap-8">
+      <div className="reel-frame relative aspect-[9/16] h-[560px] max-h-[74dvh] shrink-0 overflow-hidden rounded-card border-[3px] border-bone shadow-hard-violet">
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-3 font-mono text-micro text-bone/80 uppercase tracking-label">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-2 rounded-full bg-blood" />
@@ -35,7 +35,7 @@ export function UnleashBeat({ crypt }: { crypt: DemoCrypt }) {
           </span>
           <span>9:16</span>
         </div>
-        <div className="absolute inset-x-[12%] top-[9%] bottom-[37%]">
+        <div className="absolute -inset-x-[10%] top-[5%] bottom-[30%]">
           <CreatureThumb creature={pair.creature} product={pair.product} className="h-full w-full" />
         </div>
         <div className="absolute inset-x-0 bottom-0 h-[36%] px-4 pt-3 pb-5">
@@ -48,9 +48,7 @@ export function UnleashBeat({ crypt }: { crypt: DemoCrypt }) {
             className="text-[1.3rem] leading-[1.12] text-bone uppercase [text-shadow:2px_2px_0_var(--color-ink)]"
           />
         </div>
-      </div>
-      <div className="flex w-full max-w-[18rem] flex-col gap-4">
-        <div role="group" aria-label={C.hookLabel} className="flex flex-wrap gap-2">
+        <div role="group" aria-label={C.hookLabel} className="absolute inset-x-3 bottom-3 flex flex-wrap gap-2">
           {HOOKS.map((h) => (
             <Chip
               key={h.id}
@@ -66,6 +64,8 @@ export function UnleashBeat({ crypt }: { crypt: DemoCrypt }) {
             </Chip>
           ))}
         </div>
+      </div>
+      <div className="flex w-full max-w-[16rem] flex-col gap-4 pb-2">
         <figcaption className="flex items-start gap-3 text-small text-dust">
           <DemoTag className="shrink-0" />
           {C.sample}

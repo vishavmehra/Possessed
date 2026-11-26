@@ -24,6 +24,7 @@ export function BeatFrame({
   to,
   flip,
   wide,
+  center,
   children,
   sectionRef,
 }: {
@@ -35,6 +36,8 @@ export function BeatFrame({
   to: string
   flip?: boolean
   wide?: boolean
+  /** exhibit height never changes: centre the copy against it instead of sticking it to the top (no dead column under it) */
+  center?: boolean
   children: ReactNode
   sectionRef?: (el: HTMLElement | null) => void
 }) {
@@ -56,7 +59,7 @@ export function BeatFrame({
         {title}
       </h2>
       <p className="mt-3 max-w-[40ch] text-lead text-ash">{lead}</p>
-      <p className="mt-4 max-w-[48ch] font-mono text-label text-dust uppercase tracking-label">{fact}</p>
+      <p className="mt-4 max-w-[48ch] font-mono text-label text-ash uppercase tracking-label">{fact}</p>
       <StickerLink to={to} variant="ghost" size="sm" className="mt-6 coarse:min-h-11" trailingIcon={<ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />}>
         {link}
       </StickerLink>
@@ -86,7 +89,8 @@ export function BeatFrame({
               the exhibit left and the copy right, or swap them when flipped */}
           <div
             className={cn(
-              'relative mb-8 lg:sticky lg:top-28 lg:col-span-5 lg:mb-0 min-[1440px]:col-span-4',
+              'relative mb-8 lg:col-span-5 lg:mb-0 min-[1440px]:col-span-4',
+              center ? 'lg:self-center' : 'lg:sticky lg:top-28',
               flip ? 'lg:order-1 lg:pr-4' : 'lg:order-2 lg:pl-4',
             )}
           >

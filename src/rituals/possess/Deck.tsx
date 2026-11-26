@@ -25,6 +25,7 @@ export const SpiritDeck = memo(function SpiritDeck({
   onPreview,
   previewing = null,
   layout,
+  quietTitle = false,
   className,
 }: {
   draft: Creature
@@ -40,6 +41,8 @@ export const SpiritDeck = memo(function SpiritDeck({
   previewing?: PersonalityId | null
   /** rail = one vertical column (desktop left), carousel = horizontal snap row */
   layout: 'rail' | 'carousel'
+  /** the title is already said by a surrounding heading (mobile accordion): keep it for screen readers only */
+  quietTitle?: boolean
   className?: string
 }) {
   const after = useRef<HTMLDivElement>(null)
@@ -98,7 +101,7 @@ export const SpiritDeck = memo(function SpiritDeck({
   return (
     <section aria-labelledby="spirit-deck-title" className={cn('flex min-h-0 flex-col gap-4', className)}>
       <div className="flex flex-col gap-3">
-        <h2 id="spirit-deck-title" className="font-sans text-heading leading-tight text-bone">
+        <h2 id="spirit-deck-title" className={cn('font-sans text-heading leading-tight text-bone', quietTitle && 'sr-only')}>
           Choose its spirit
         </h2>
         {overridden ? (

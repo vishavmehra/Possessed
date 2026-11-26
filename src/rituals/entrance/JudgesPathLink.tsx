@@ -10,7 +10,7 @@ import { COPY } from './copy'
  * timing: the click starts a fresh run (or resumes an open one) and the link itself goes to the first rite.
  * It stays a quiet ghost sticker so "Summon your first specimen" remains the one primary action on the page.
  */
-export function JudgesPathLink({ className, withHint = true }: { className?: string; withHint?: boolean }) {
+export function JudgesPathLink({ className, withHint = true, hintVisible = true }: { className?: string; withHint?: boolean; /** false keeps the hint for assistive tech (aria-describedby) but removes it from the layout */ hintVisible?: boolean }) {
   const hintId = useId()
   const status = useJourney((s) => s.status)
   const done = useJourney((s) => s.done)
@@ -37,7 +37,7 @@ export function JudgesPathLink({ className, withHint = true }: { className?: str
         {label}
       </StickerLink>
       {withHint && (
-        <p id={hintId} className="max-w-[46ch] text-small text-ash">
+        <p id={hintId} className={cn('max-w-[46ch] text-small text-ash', !hintVisible && 'sr-only')}>
           {hint}
         </p>
       )}
