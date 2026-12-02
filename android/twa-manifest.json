@@ -1,0 +1,41 @@
+{
+  "packageId": "dev.workers.possessed.app",
+  "host": "app.possessed.workers.dev",
+  "name": "Possessed",
+  "launcherName": "Possessed",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#0B0A10",
+  "themeColorDark": "#0B0A10",
+  "navigationColor": "#0B0A10",
+  "navigationColorDark": "#0B0A10",
+  "navigationDividerColor": "#0B0A10",
+  "navigationDividerColorDark": "#0B0A10",
+  "backgroundColor": "#0B0A10",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://app.possessed.workers.dev/icons/icon-512.png",
+  "maskableIconUrl": "https://app.possessed.workers.dev/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./possessed-upload.keystore",
+    "alias": "possessed"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "webManifestUrl": "https://app.possessed.workers.dev/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fingerprints": [
+    {
+      "name": "local-upload-key",
+      "value": "B6:A1:91:8F:F5:9F:9D:A0:83:F2:84:EF:92:15:88:55:CC:B8:B2:E6:D0:46:40:C4:0E:ED:B6:E5:87:C6:A7:A0"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "shortcuts": []
+}

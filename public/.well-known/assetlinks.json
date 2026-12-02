@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.possessed.app",
+      "sha256_cert_fingerprints": [
+        "B6:A1:91:8F:F5:9F:9D:A0:83:F2:84:EF:92:15:88:55:CC:B8:B2:E6:D0:46:40:C4:0E:ED:B6:E5:87:C6:A7:A0"
+      ]
+    }
+  }
+]

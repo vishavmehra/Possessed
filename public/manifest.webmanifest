@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Possessed",
+  "short_name": "Possessed",
+  "description": "Every product on Earth just got a soul. Scan it, awaken it, stitch it, unleash it, haunt the world with it.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B0A10",
+  "theme_color": "#0B0A10",
+  "categories": ["entertainment", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Demo Crypt", "short_name": "Crypt", "url": "/crypt", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Summon a specimen", "short_name": "Summon", "url": "/summon", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
