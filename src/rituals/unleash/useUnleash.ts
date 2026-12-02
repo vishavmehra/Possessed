@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { requiresHumanApproval } from '@shared/guardrails'
-import { HOOK_STYLES, ReelScript, type Creature, type HookStyle, type Language, type Product, type ReelFormat, type SpiritMode } from '@shared/schemas'
+import { HOOK_STYLES, ReelScript, type Creature, type HookStyle, type Language, type Product, type ReelFormat, type ReelShareInput, type SpiritMode } from '@shared/schemas'
 import { db, newId, nowIso, putBlob, type ReelRecord } from '@/services/db'
 import { loadImage } from '@/services/images'
 import { spirit, SpiritError } from '@/services/spirit'
@@ -30,9 +30,11 @@ import {
 } from '@/engine/reel'
 import { createReelSlots } from '@/engine/reel/slots'
 import { renderReelDialogue, type ReelDialogueResult } from '@/engine/reel'
-import { speakAs, stopAllSpeech, useHdVoice, voiceFor, voiceRecordingAvailability, type VoiceHandle } from '@/engine/voice'
+import { createSpeech, stopAllSpeech, useHdVoice, voiceFor, voiceRecordingAvailability, type VoiceHandle } from '@/engine/voice'
 import { ensureBrandsLoaded, getBrandKit, resolveBrandFor, toReelBrand, useBrands } from '@/rituals/brand/brandStore'
 import { cardFor } from './formats'
+import { saveReview, shareInputFor, useReelPost } from './reelPost'
+import { startReview } from './review'
 import {
   applyFixLines,
   composeBrief,
@@ -44,7 +46,9 @@ import {
   sampleScript,
   scriptRequestFor,
   setLine,
+  voiceIdentity,
   voiceKey,
+  type AudioParts,
   type BriefFields,
   type GuardCtx,
   type IncomingBrief,
@@ -72,11 +76,11 @@ export interface Sound {
   sfx: number
 }
 
-export type MixState = { status: 'idle' } | { status: 'mixing' } | { status: 'ready'; buffer: AudioBuffer } | { status: 'error'; message: string }
+export type MixState = { status: 'idle' } | { status: 'mixing' } | { status: 'ready'; buffer: AudioBuffer; /** what is audible in this mix (a part at 0% is not) */ parts: AudioParts } | { status: 'error'; message: string }
 export type ExportState =
   | { status: 'idle' }
   | { status: 'running'; progress: ExportProgress | null; startedAt: number }
-  | { status: 'done'; result: ExportResult; url: string; fileName: string; warning?: string; /** object URL of the saved poster frame, when one was drawn */ posterUrl?: string }
+  | { status: 'done'; result: ExportResult; url: string; fileName: string; warning?: string; /** object URL of the saved poster frame, when one was drawn */ posterUrl?: string; /** db.reels id of this file */ reelId: string; /** what was mixed into the file's track */ audioParts: AudioParts | null }
   | { status: 'error'; code: ExportErrorCode; message: string }
 
 /** The spoken track of the file (feature 91): recorded through the Kokoro HD voice, never substituted. */
@@ -107,7 +111,6 @@ interface DraftExtras {
   written: Written
   brief: BriefFields
   sound: Sound
-  approved: boolean
   rewritten: LineKey[]
 }
 
@@ -116,6 +119,11 @@ export type Quality = keyof typeof QUALITY
 
 const extrasKey = (id: string) => `unleash:reel:${id}`
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
+/** The creature's own voice, built exactly as Haunt builds it (useAsk): tuned VoiceConfig + slider-shaped options; a cursed variant always speaks in its Midnight voice. */
+const creatureVoice = (c: Creature, language: Language, midnight: boolean) => {
+  const { options } = voiceFor(c.personalityCardId, language, { sliders: c.sliders, midnight: midnight || c.cursedVariant })
+  return { config: { ...c.voiceConfig, language }, options }
+}
 
 async function thumbnailOf(plan: ReelPlan): Promise<Blob | null> {
   try {
@@ -158,6 +166,8 @@ export function useUnleash(o: {
   onRestore: (d: { format: ReelFormat; rivalId: string | null }) => void
   onWritten?: () => void
   onExported?: () => void
+  /** take the person to the brand review of the exported file (Export tab) */
+  onReview?: () => void
 }) {
   const { main, rival, format } = o
   const incoming = o.incoming ?? null
@@ -191,7 +201,6 @@ export function useUnleash(o: {
   const [brief, setBrief] = useState<BriefFields>(EMPTY_BRIEF)
   const [language, setLanguage] = useState<Language>(defaultLanguage)
   const [sound, setSound] = useState<Sound>({ mood: midnight ? 'cursed' : cardFor(format).mood, voice: 100, music: 30, sfx: 50 })
-  const [approved, setApproved] = useState(false)
   const [quality, setQuality] = useState<Quality>(o.mobile ? 'sd' : 'hd')
   const [preferWebm, setPreferWebm] = useState(false)
   const activeRival = format === 'roast_battle' && rival ? rival : null
@@ -209,6 +218,8 @@ export function useUnleash(o: {
   const writingRef = useRef(false)
   const abortWrite = useRef<AbortController | null>(null)
   const draftId = useRef<string | null>(null)
+  /** a hook picked from Reels That Learn before the reel is written */
+  const preferHook = useRef<HookStyle | null>(null)
 
   const guardCtx: GuardCtx = useMemo(
     () => ({ facts: factsOf(main.product, activeRival?.product), brand, language: script?.language ?? language }),
@@ -253,7 +264,6 @@ export function useUnleash(o: {
           setWritten(x.written)
           setBrief({ ...EMPTY_BRIEF, ...x.brief })
           setSound(x.sound)
-          setApproved(x.approved)
           setRewritten(x.rewritten)
           setLanguage(x.written.language)
         } else setWritten({ format: d.format, rivalId: d.creatureIds[1] ?? null, language: parsed.data.language })
@@ -289,7 +299,7 @@ export function useUnleash(o: {
         const v = variants[h]
         if (v?.status === 'ready') vs[h] = { data: v.data, mode: v.mode, reason: v.reason }
       }
-      const extras: DraftExtras = { v: 1, variants: vs, written, brief, sound, approved, rewritten }
+      const extras: DraftExtras = { v: 1, variants: vs, written, brief, sound, rewritten }
       void db
         .transaction('rw', db.reels, db.settings, async () => {
           await db.reels.put(rec)
@@ -298,7 +308,7 @@ export function useUnleash(o: {
         .catch(() => undefined)
     }, 600)
     return () => window.clearTimeout(t)
-  }, [restored, script, written, variants, brief, sound, approved, rewritten, main.creature.id])
+  }, [restored, script, written, variants, brief, sound, rewritten, main.creature.id])
 
   const shape = useCallback((h: HookStyle, data: ReelScript) => (fix ? applyFixLines(data, fix, { ownHook: h !== 'question' }) : data), [fix])
 
@@ -340,7 +350,8 @@ export function useUnleash(o: {
     writingRef.current = false
     setWriting(false)
     const byStyle = (h: HookStyle) => results[HOOK_STYLES.indexOf(h)] ?? null
-    const chosenStyle = script?.hookStyle ?? 'question'
+    const chosenStyle = preferHook.current ?? script?.hookStyle ?? 'question'
+    preferHook.current = null
     const base = byStyle('question') ?? byStyle('shock') ?? byStyle('joke')
     if (!base) {
       if (invalid) setBriefError('That brief could not be used. Shorten it and try again.')
@@ -447,10 +458,9 @@ export function useUnleash(o: {
   const abortVoice = useRef<AbortController | null>(null)
   const cancelledKey = useRef<string | null>(null)
   const speakerOf = useCallback((speaker: number) => (speaker === 1 && activeRival ? activeRival : main), [activeRival, main])
-  const vKey = useMemo(
-    () => (script ? voiceKey(script, [main.creature.personalityCardId, activeRival?.creature.personalityCardId ?? ''], midnight) : null),
-    [script, main.creature.personalityCardId, activeRival?.creature.personalityCardId, midnight],
-  )
+  const mainVoiceId = voiceIdentity(main.creature)
+  const rivalVoiceId = activeRival ? voiceIdentity(activeRival.creature) : ''
+  const vKey = useMemo(() => (script ? voiceKey(script, [mainVoiceId, rivalVoiceId], midnight) : null), [script, mainVoiceId, rivalVoiceId, midnight])
   useEffect(() => {
     abortVoice.current?.abort()
     abortVoice.current = null
@@ -480,8 +490,7 @@ export function useUnleash(o: {
         const result = await renderReelDialogue(
           s,
           (scene) => {
-            const v = voiceFor(speakerOf(scene.speaker).creature.personalityCardId, s.language, { midnight })
-            return { config: v.config, options: v.options }
+            return creatureVoice(speakerOf(scene.speaker).creature, s.language, midnight)
           },
           {
             signal: ac.signal,
@@ -583,7 +592,8 @@ export function useUnleash(o: {
           musicVolume: sound.music / 100,
           sfxVolume: sound.sfx / 100,
         })
-        if (seq === mixSeq.current) setMix({ status: 'ready', buffer: m.buffer })
+        const parts: AudioParts = { voice: m.hasDialogue && sound.voice > 0, music: sound.mood !== 'off' && sound.music > 0, sfx: sound.sfx > 0 && m.schedule.sfx.length > 0 }
+        if (seq === mixSeq.current) setMix({ status: 'ready', buffer: m.buffer, parts })
       } catch (e) {
         if (seq === mixSeq.current) setMix({ status: 'error', message: errMsg(e, 'mix failed') })
       }
@@ -642,9 +652,7 @@ export function useUnleash(o: {
             ? 'Checking the video encoder…'
             : !support.supported
               ? 'This browser cannot encode video. Try current Chrome, Edge or Safari.'
-              : needsApproval && !approved
-                ? 'Brand rules require approval before export.'
-                : running
+              : running
                   ? 'Export in progress.'
                   : null
 
@@ -692,6 +700,8 @@ export function useUnleash(o: {
         const videoBlobId = await putBlob(result.blob)
         const thumbnailBlobId = thumb ? await putBlob(thumb) : undefined
         await db.reels.put({ ...base, status: 'ready', videoBlobId, thumbnailBlobId })
+        // brand approval (F55): the file lands as a draft; only an approved file is downloaded or shared
+        if (needsApproval) await saveReview(id, startReview(nowIso()))
       } catch {
         warning = 'The file is fine, but it could not be saved on this device. Download it now.'
       }
@@ -702,7 +712,7 @@ export function useUnleash(o: {
       const posterUrl = thumb ? URL.createObjectURL(thumb) : undefined
       posterRef.current = posterUrl ?? null
       setEncodeFails(0)
-      setExp({ status: 'done', result, url, posterUrl, warning, fileName: reelFileName({ creature: main.creature.name, format: script.format, hook: script.hookStyle, ext: result.extension }) })
+      setExp({ status: 'done', reelId: id, result, url, posterUrl, warning, audioParts: mix.status === 'ready' ? mix.parts : null, fileName: reelFileName({ creature: main.creature.name, format: script.format, hook: script.hookStyle, ext: result.extension }) })
       cb.current.onExported?.()
     } catch (e) {
       if (abortExport.current !== ac) return
@@ -718,13 +728,30 @@ export function useUnleash(o: {
     } finally {
       if (abortExport.current === ac) abortExport.current = null
     }
-  }, [blockedReason, plan, script, play, main.creature, written?.rivalId, q.w, q.h, preferWebm, mix])
+  }, [blockedReason, plan, script, play, main.creature, written?.rivalId, q.w, q.h, preferWebm, mix, needsApproval])
 
   const cancelExport = useCallback(() => abortExport.current?.abort(), [])
   const dismissExport = useCallback(() => {
     revoke()
     setExp({ status: 'idle' })
   }, [])
+
+  /* ───────── after the file: brand review (F55) + public link (F31) ───────── */
+  const post = useReelPost(exp.status === 'done' ? exp.reelId : null, needsApproval)
+  const isDemo = !!(main.creature.isDemo || main.product.isDemo || activeRival?.creature.isDemo || activeRival?.product.isDemo)
+  const shareInput: ReelShareInput | null = useMemo(
+    () => (script ? shareInputFor({ script, star: main.creature, demo: isDemo, brandName: brand?.name }) : null),
+    [script, main.creature, isDemo, brand?.name],
+  )
+
+  /** Reels That Learn: take the recommended format and hook (the hook applies now if written, else on the next write) */
+  const takeLearned = useCallback(
+    (f: ReelFormat, h: HookStyle) => {
+      if (script && f === script.format && !stale && variants[h]?.status === 'ready') chooseHook(h)
+      else preferHook.current = h
+    },
+    [script, stale, variants, chooseHook],
+  )
 
   /* ───────── saved reels ───────── */
   const [saved, setSaved] = useState<ReelRecord[] | null>(null)
@@ -769,7 +796,8 @@ export function useUnleash(o: {
       const who = scene.speaker === 1 && activeRival ? activeRival : main
       setHearing({ index, status: 'generating' })
       try {
-        const h = await speakAs(who.creature.personalityCardId, scene.dialogue, { language: script!.language, muted, midnight })
+        const v = creatureVoice(who.creature, script!.language, midnight)
+        const h = await createSpeech(scene.dialogue, v.config, { ...v.options, muted })
         voiceRef.current = h
         setHearing({
           index,
@@ -809,8 +837,6 @@ export function useUnleash(o: {
     kit,
     baseBrand,
     needsApproval,
-    approved,
-    setApproved,
     brief,
     setBrief,
     briefError,
@@ -862,6 +888,11 @@ export function useUnleash(o: {
     dismissExport,
     saved,
     downloadSaved,
+    post,
+    shareInput,
+    isDemo,
+    openReview: () => cb.current.onReview?.(),
+    takeLearned,
   }
 }
 

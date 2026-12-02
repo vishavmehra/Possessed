@@ -48,3 +48,10 @@ migrations_dir = "migrations"
 [[kv_namespaces]]
 binding = "SPIRIT_KV"
 id = "171e3f9cb6a84baa9c4850aacf1eb0a1"
+
+# Shareable reels (worker/src/reels, docs/_handoff/SHARE.md): public MP4s behind unguessable ids.
+# The bucket must exist before deploy:  npx wrangler r2 bucket create possessed-reels
+# `wrangler dev` simulates it locally. Without the binding /reels/* answers 503 and the Share button says sharing is unavailable.
+[[r2_buckets]]
+binding = "REELS"
+bucket_name = "possessed-reels"

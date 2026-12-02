@@ -57,7 +57,16 @@ export function JourneyTicket() {
       toast.success(`${names} is done.`, {
         id: 'journey-tick',
         description: next ? `Next rite: ${next}.` : 'The path is finished.',
-        action: href ? { label: 'Next rite', onClick: () => void navigate(href) } : undefined,
+        // read the path at click time: the rite's creature can land after this toast was raised
+        action: href
+          ? {
+              label: 'Next rite',
+              onClick: () => {
+                const h = nextHref(useJourney.getState())
+                if (h) void navigate(h)
+              },
+            }
+          : undefined,
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

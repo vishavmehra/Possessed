@@ -50,11 +50,15 @@ export interface PossessionEventMap {
 export interface PossessionEventPayload {
   kind: PossessionEvent
   creatureId?: string
+  /** a showcase interaction (the Entrance demo spirit): it moves the meter but is never the user's own rite */
+  demo?: true
 }
 /** Optional context a caller may attach to a bump. */
 export interface BumpMeta {
   /** The creature the interaction acted on (for example the creature a summon just produced). */
   creatureId?: string
+  /** true for showcase interactions on demo specimens that are not the user's own work (Entrance story beats) */
+  demo?: boolean
 }
 type Listener<K extends keyof PossessionEventMap> = (payload: PossessionEventMap[K]) => void
 type Handlers = { [K in keyof PossessionEventMap]: Set<Listener<K>> }
@@ -101,6 +105,7 @@ export const usePossession = create<PossessionState>()((set, get) => ({
     } // else: already at 100 (meter unchanged, nothing fired), but the interaction still happened
     const payload: PossessionEventPayload = { kind: event }
     if (typeof meta?.creatureId === 'string' && meta.creatureId.length > 0) payload.creatureId = meta.creatureId
+    if (meta?.demo === true) payload.demo = true
     possessionEvents.emit('event', payload)
   },
   reset: () => {

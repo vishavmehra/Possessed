@@ -20,9 +20,24 @@ type S =
  * Anonymised again on the way in. Unreachable router = a labelled note, local rows untouched, never "0 shoppers".
  * No AI call and no provider key: it reads stored questions only.
  */
-export function RouterSync({ disabledReason, productIds, announce }: { disabledReason: string | null; productIds: string[]; announce: (m: string) => void }) {
+/** router cap per product and request (worker clamps GET /whispers to 50) */
+const LIMIT = 50
+
+export function RouterSync({
+  disabledReason,
+  productIds,
+  announce,
+  token,
+  onToken,
+}: {
+  disabledReason: string | null
+  productIds: string[]
+  announce: (m: string) => void
+  /** one session-only key shared with the Live wall */
+  token: string
+  onToken: (t: string) => void
+}) {
   const [s, setS] = useState<S>({ kind: 'idle' })
-  const [token, setToken] = useState('')
   const status = useSpiritStatus()
   const play = useSfx()
 
@@ -34,7 +49,7 @@ export function RouterSync({ disabledReason, productIds, announce }: { disabledR
       let checked = 0
       let truncated = false
       for (const pid of productIds) {
-        const r = await spirit.listWhispers(pid, { token: token.trim() || undefined, limit: 200 })
+        const r = await spirit.listWhispers(pid, { token: token.trim() || undefined, limit: LIMIT })
         if (r.mode === 'offline') {
           const protectedRead = r.fallbackReason === 'http_401' || r.fallbackReason === 'http_403'
           setS({ kind: protectedRead ? 'protected' : 'offline' })
@@ -81,7 +96,7 @@ export function RouterSync({ disabledReason, productIds, announce }: { disabledR
       {s.kind === 'done' && (
         <p className="text-small text-ash">
           {C.router.done(s.added)} {C.router.checked(s.checked)}
-          {s.truncated ? ` ${C.router.truncated(200)}` : ''}
+          {s.truncated ? ` ${C.router.truncated(LIMIT)}` : ''}
         </p>
       )}
       {(s.kind === 'offline' || (s.kind === 'idle' && status.routerReachable === false)) && <p className="text-small text-candy">{C.router.unreachable}</p>}
@@ -89,7 +104,7 @@ export function RouterSync({ disabledReason, productIds, announce }: { disabledR
         <div className="flex flex-col gap-2.5">
           <p className="text-small text-candy">{C.router.protectedTitle}</p>
           <Field label={C.router.keyLabel} hint={C.router.keyHint}>
-            <Input type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />
+            <Input type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => onToken(e.target.value)} />
           </Field>
         </div>
       )}

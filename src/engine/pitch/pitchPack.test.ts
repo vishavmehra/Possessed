@@ -97,6 +97,17 @@ describe('pitch pack layout: examples', () => {
     expect(texts(l).find((t) => t.key.startsWith('whispers.gap.0'))!.text.startsWith('DEMO · ')).toBe(true)
   })
 
+  it('a long fusion buyer line is printed whole when the whispers leave room, and the subtitle never repeats the name', () => {
+    const buyer = 'Pitched to households and snack lovers who like a loud condiment, and to adults who want a flavoured energy drink, not for children. Both halves are sold separately today.'
+    const l = buildPitchLayout(base({ whispers: null, reelStill: false, fusion: { ...base().fusion!, targetBuyer: buyer } }), measure)
+    const lines = texts(l).filter((t) => t.key.startsWith('fusion.buyer'))
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.some((t) => t.truncated)).toBe(false)
+    expect(lines.map((t) => t.text).join(' ').replace(/\s+/g, ' ')).toContain('SEPARATELY TODAY.')
+    const sub = texts(buildPitchLayout(base({ productName: 'Everyday object', productCategory: 'everyday object' }), measure)).filter((t) => t.key.startsWith('product'))
+    expect(sub.map((t) => t.text).join(' ')).toBe('EVERYDAY OBJECT')
+  })
+
   it('whispers empty and no-gap states say so', () => {
     expect(allText(buildPitchLayout(base({ whispers: null }), measure))).toContain('No whispers yet.')
     expect(allText(buildPitchLayout(base({ whispers: { questions: 9, anyDemo: false, gaps: [] } }), measure))).toContain('No information gaps found')

@@ -379,7 +379,8 @@ export function buildPitchLayout(input: PitchPackInput, measure: Measure): Pitch
     f.gap(rowTop + STAMP_SIZE + STAMP_PAD_Y * 2 + 14 - f.y)
     if (!f.text('name', input.creatureName, 'display', 'ink', { max: 64, min: 32, lines: 2, lh: 1.1, reserveBelow: 40 })) omitted.push({ section: 'header', key: 'name', reason: 'no room' })
     f.gap(8)
-    f.text('product', `${input.productName} · ${input.productCategory}`.toUpperCase(), 'mono', 'muted', { max: 22, lines: 2 })
+    const sameAsName = input.productCategory.trim().toLowerCase() === input.productName.trim().toLowerCase()
+    f.text('product', (sameAsName || !input.productCategory.trim() ? input.productName : `${input.productName} · ${input.productCategory}`).toUpperCase(), 'mono', 'muted', { max: 22, lines: 2 })
   }
 
   // art well: optional cursed/fused stamp row, then the cutout slot (never covered)
@@ -415,9 +416,45 @@ export function buildPitchLayout(input: PitchPackInput, measure: Measure): Pitch
     const col: Rect = { x: hr.x, y: hr.y, w: hr.w - qr.side - 24, h: hr.h }
     const f = makeFlow('haunt', col, els, measure)
     f.heading('haunt.heading', 'Haunt the pack')
-    f.text('haunt.copy', 'Scan to wake it on the shelf. Shoppers ask, it answers from the facts on file.', 'sans', 'ink', { max: 22, lines: 4 })
+    // a non-demo creature lives in the browser that made it: the page must not promise a shelf scan it cannot keep
+    const hauntCopy = input.isDemo
+      ? 'Scan to wake it on the shelf. Shoppers ask, it answers from the facts on file.'
+      : 'Opens on the device that pressed this page. It answers only from the facts on file.'
+    f.text('haunt.copy', hauntCopy, 'sans', 'ink', { max: 22, lines: 4 })
     f.gap(10)
     if (!f.text('haunt.url', input.haunt.url, 'mono', 'muted', { max: 18, lines: 3 })) omitted.push({ section: 'haunt', key: 'url', reason: 'no room' })
+  }
+
+  // whispers gaps (drawn last into its final rect; measured first so its spare height can go to facts + fusion)
+  const wd = input.whispers
+  const whispersDemo = !!wd && (wd.anyDemo || wd.gaps.some((g) => g.isDemo))
+  const drawWhispers = (rect: Rect, out: PitchElement[], miss: PitchOmission[]): number => {
+    const f = makeFlow('whispers', rect, out, measure)
+    f.heading('whispers.heading', 'What shoppers ask', whispersDemo ? { key: 'stamp.whispers-demo', text: 'DEMO DATA', tone: 'demo' } : undefined)
+    if (!wd || wd.questions === 0) {
+      f.text('whispers.empty', EMPTY_MESSAGE, 'sans', 'muted', { max: 22, lines: 2 })
+    } else {
+      f.text('whispers.count', `${wd.questions} ${wd.questions === 1 ? 'QUESTION' : 'QUESTIONS'}${whispersDemo ? ' · INCLUDES DEMO DATA' : ''}`, 'mono', 'muted', { max: 18, lines: 1 })
+      f.gap(4)
+      if (wd.gaps.length === 0) f.text('whispers.nogaps', 'No information gaps found in these questions.', 'sans', 'ink', { max: 22, lines: 2 })
+      wd.gaps.slice(0, MAX_PITCH_GAPS).forEach((g, i) => {
+        const ok = f.text(`whispers.gap.${i}`, `${g.isDemo || wd.anyDemo ? 'DEMO · ' : ''}${g.headline}`, 'sans', 'ink', { max: 20, lines: 2 })
+        if (ok) f.gap(6)
+        else miss.push({ section: 'whispers', key: `gap.${i}`, reason: 'no room' })
+      })
+    }
+    return f.y - rect.y
+  }
+  if (!input.reelStill && input.fusion) {
+    // a drafted fusion is the longest block on the page: unused whispers height moves up to it (and to facts beside it).
+    // The reel well keeps its full height, and with no fusion the whispers stay right under the facts.
+    const w = R.whispers!
+    const spare = Math.max(0, w.h - drawWhispers(w, [], []) - 16)
+    if (spare > 0) {
+      R.whispers = { ...w, y: w.y + spare, h: w.h - spare }
+      R.facts = { ...R.facts!, h: R.facts!.h + spare }
+      R.fusion = { ...R.fusion!, h: R.fusion!.h + spare }
+    }
   }
 
   // facts: verified only
@@ -470,7 +507,7 @@ export function buildPitchLayout(input: PitchPackInput, measure: Measure): Pitch
         if (!f.text(`fusion.feature.${i}`, `• ${feat}`, 'sans', 'ink', { max: 20, lines: 2, reserveBelow: Math.ceil(MIN_PITCH_FONT * LINE_HEIGHT) + 8 })) omitted.push({ section: 'fusion', key: `feature.${i}`, reason: 'no room' })
       })
       f.gap(8)
-      if (!f.text('fusion.buyer', `FOR · ${c.targetBuyer}`.toUpperCase(), 'mono', 'muted', { max: 18, lines: 2 })) omitted.push({ section: 'fusion', key: 'buyer', reason: 'no room' })
+      if (!f.text('fusion.buyer', `FOR · ${c.targetBuyer}`.toUpperCase(), 'mono', 'muted', { max: 18, lines: 5 })) omitted.push({ section: 'fusion', key: 'buyer', reason: 'no room' })
     }
   }
 
@@ -484,25 +521,7 @@ export function buildPitchLayout(input: PitchPackInput, measure: Measure): Pitch
     els.push({ kind: 'slot', key: 'reel', section: 'reel', x: rr.x, y: f.y, w, h: Math.floor((w * 16) / 9) })
   }
 
-  // whispers gaps
-  const wd = input.whispers
-  const whispersDemo = !!wd && (wd.anyDemo || wd.gaps.some((g) => g.isDemo))
-  {
-    const f = flow('whispers')
-    f.heading('whispers.heading', 'What shoppers ask', whispersDemo ? { key: 'stamp.whispers-demo', text: 'DEMO DATA', tone: 'demo' } : undefined)
-    if (!wd || wd.questions === 0) {
-      f.text('whispers.empty', EMPTY_MESSAGE, 'sans', 'muted', { max: 22, lines: 2 })
-    } else {
-      f.text('whispers.count', `${wd.questions} ${wd.questions === 1 ? 'QUESTION' : 'QUESTIONS'}${whispersDemo ? ' · INCLUDES DEMO DATA' : ''}`, 'mono', 'muted', { max: 18, lines: 1 })
-      f.gap(4)
-      if (wd.gaps.length === 0) f.text('whispers.nogaps', 'No information gaps found in these questions.', 'sans', 'ink', { max: 22, lines: 2 })
-      wd.gaps.slice(0, MAX_PITCH_GAPS).forEach((g, i) => {
-        const ok = f.text(`whispers.gap.${i}`, `${g.isDemo || wd.anyDemo ? 'DEMO · ' : ''}${g.headline}`, 'sans', 'ink', { max: 20, lines: 2 })
-        if (ok) f.gap(6)
-        else omitted.push({ section: 'whispers', key: `gap.${i}`, reason: 'no room' })
-      })
-    }
-  }
+  drawWhispers(R.whispers!, els, omitted)
 
   // footer: tagline left (dropped if it would collide), date right
   {

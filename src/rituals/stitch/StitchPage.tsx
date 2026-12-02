@@ -246,7 +246,7 @@ export default function StitchPage() {
     // persistFusion saved this creature through the Crypt store, which raised the counter: it is the user's Nth creation
     const n = selectCreatedCreatureCount(useCrypt.getState())
     setSpecimenNo(n > 0 ? n : null)
-    bumpPossession('fusion')
+    bumpPossession('fusion', { creatureId: r.creature.id }) // the path carries the fused creature on (unlocks Fusion Birth in Unleash)
     // no toast here: the live region and the specimen confirm the save, and a toast would cover the next action
     setAnnounce(wokeLine(r.creature.name))
     // the hero framing (a static cut under reduced motion: the camera rig snaps when parallax is 0)
@@ -350,7 +350,9 @@ export default function StitchPage() {
     [another, busy, byId, phase.kind, play, resetRun, slots, statusOf],
   )
   /* -- Collab Matchmaker: three rule-based pairs, one tap loads both slots -- */
-  const suggestions = useMemo(() => (ready ? suggestFor(shelfList, statusOf) : []), [shelfList, ready, statusOf])
+  // one specimen already on the table (a manual pick or the Judge's Path ?a=): every pair keeps it
+  const anchor = phase.kind !== 'revealed' && !!slots.A !== !!slots.B ? (slots.A ?? slots.B ?? undefined) : undefined
+  const suggestions = useMemo(() => (ready ? suggestFor(shelfList, statusOf, anchor) : []), [shelfList, ready, statusOf, anchor])
   const stageRef = useRef<HTMLElement>(null)
   const loadPair = useCallback(
     (s: Suggestion) => {

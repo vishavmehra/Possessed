@@ -25,7 +25,7 @@ const subscribeOnline = (cb: () => void) => {
   }
 }
 /** the browser's own network flag: lets the offline note show before the first spirit call fails */
-const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true)
+export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true)
 
 export function ScriptPanel({ u, current, headingRef }: { u: Unleash; current: number; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const status = useSpiritStatus()

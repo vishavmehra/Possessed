@@ -5,6 +5,7 @@
 import type { Language } from '@shared/schemas'
 import type { InformationGap, TopicCategory, TopicStat, WhisperInsights } from '@shared/whispers'
 import { shoppersAsked } from '@shared/whispers'
+import type { ReelBrief } from '@shared/whispers/fix'
 
 export type Dataset = 'live' | 'demo'
 
@@ -296,20 +297,37 @@ export function fixSegments(text: string, placeholder: string): FixSegment[] {
   return out
 }
 
-/** Router state + URL for "Make the Q&A reel". The reel brief travels whole; nothing is rewritten here. */
+/** Router state + URL for "Make the Q&A reel". The vetted reel brief travels whole (Unleash's parseIncomingBrief reads `reelBrief`); nothing is rewritten here. */
 export function unleashFixTarget(
-  fix: { id: string; productId: string; reel: { format: 'customer_qa'; brief: string } | null },
+  fix: { productId: string; reel: ReelBrief | null },
   creatureId: string | undefined,
-): { to: string; state: { whispersBrief: { format: 'customer_qa'; text: string; productId: string; creatureId?: string; suggestionId: string; source: 'whisper-fix' } } } | null {
+): { to: string; state: { reelBrief: ReelBrief; creatureId: string; productId: string } } | null {
   if (!fix.reel || !creatureId) return null
   const q = new URLSearchParams({ creature: creatureId, format: fix.reel.format })
-  return {
-    to: `/unleash?${q.toString()}`,
-    state: { whispersBrief: { format: fix.reel.format, text: fix.reel.brief.slice(0, 600), productId: fix.productId, creatureId, suggestionId: fix.id, source: 'whisper-fix' } },
-  }
+  return { to: `/unleash?${q.toString()}`, state: { reelBrief: fix.reel, creatureId, productId: fix.productId } }
 }
 
 /* ───────────────────────── Live wall ───────────────────────── */
+
+/** Products asked per Live poll. The router's whisper read bucket refills 1 token/s; 4 per 5 s cycle stays under it. */
+export const LIVE_IDS_PER_POLL = 4
+
+/**
+ * Which products one Live poll asks the router about, at most `max`. Products with live rows already on this device
+ * ("hot", e.g. the one just asked in Haunt) take up to half the slots; the rest rotate through every other product.
+ * `cursor` counts polls; consecutive polls walk both lists round-robin, so every product is asked again within
+ * ceil(cold / slots) polls.
+ */
+export function pickPollIds(all: readonly string[], hot: ReadonlySet<string>, cursor: number, max = LIVE_IDS_PER_POLL): string[] {
+  if (all.length <= max) return [...all]
+  const hotIds = all.filter((id) => hot.has(id))
+  const cold = all.filter((id) => !hot.has(id))
+  const take = (list: readonly string[], n: number, start: number) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(start + i) % list.length])
+  const hotN = Math.min(hotIds.length, cold.length > 0 ? Math.ceil(max / 2) : max)
+  const out = take(hotIds, hotN, cursor * hotN)
+  const coldN = max - out.length
+  return [...out, ...take(cold, coldN, cursor * coldN)]
+}
 
 /** New questions per topic id, counted only for ids that arrived during this Live session. */
 export function freshByTopic(questions: ReadonlyArray<{ id: string; topicId: string }>, arrived: ReadonlySet<string>): Map<string, number> {
@@ -333,15 +351,17 @@ export function wallRows<T extends { id: string; arrivedAtMs: number; createdAt:
 }
 
 /** One status line for the Live wall. Never claims "live" unless the latest poll succeeded. */
-export function liveStatusText(s: { phase: string; source: 'live' | 'offline' | 'none'; failures: number; nextPollInMs: number | null }): string {
+export function liveStatusText(s: { phase: string; source: 'live' | 'offline' | 'none'; failures: number; nextPollInMs: number | null; lastError?: string | null }): string {
   if (s.phase === 'off' || s.phase === 'stopped') return 'Live wall is off.'
   if (s.phase === 'blocked') return 'The router needs an access key to share whispers.'
   if (s.phase === 'hidden') return 'Paused while this tab is hidden.'
   if (s.source === 'offline' && s.failures > 0) {
     const sec = s.nextPollInMs === null ? null : Math.round(s.nextPollInMs / 1000)
+    // a 429 is the router answering, not the router being down
+    if (s.lastError === 'rate_limited') return sec === null ? 'The router asked us to slow down.' : `The router asked us to slow down. Retrying in ${sec} s.`
     return sec === null ? 'Router unreachable. Showing local whispers only.' : `Router unreachable. Retrying in ${sec} s. Showing local whispers only.`
   }
   if (s.phase === 'polling' && s.source === 'none') return 'Asking the router for shopper whispers.'
-  if (s.source === 'live') return 'Listening. The router checks every 5 s.'
+  if (s.source === 'live') return 'Listening. The wall asks the router every 5 s, a few products at a time.'
   return 'Connecting to the router.'
 }

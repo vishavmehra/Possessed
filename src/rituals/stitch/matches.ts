@@ -69,9 +69,10 @@ function stripNames(reason: string, a: string, b: string): string {
 
 /**
  * Up to three suggestions from the shelf. Left out: creatures whose cutout is missing (they cannot be placed),
- * pairs that share a product (the table refuses them) and pairs the user has already fused.
+ * pairs that share a product (the table refuses them) and pairs the user has already fused. `mustInclude` (the one
+ * creature already on the table, e.g. the Judge's Path specimen) keeps it in every pair.
  */
-export function suggestFor(list: readonly Specimen[], status: (productId: string) => SourceStatus | undefined): Suggestion[] {
+export function suggestFor(list: readonly Specimen[], status: (productId: string) => SourceStatus | undefined, mustInclude?: string): Suggestion[] {
   const usable = list.filter((s) => status(s.product.id) !== 'missing')
   const byId = new Map(usable.map((s) => [s.creature.id, s]))
 
@@ -93,7 +94,7 @@ export function suggestFor(list: readonly Specimen[], status: (productId: string
   const { pairings } = suggestPairings(
     usable.map((s) => s.creature),
     usable.map((s) => s.product),
-    { excludePairs: exclude },
+    { excludePairs: exclude, mustInclude },
   )
   return pairings.flatMap((p: Pairing) => {
     const a = byId.get(p.creatureIds[0])

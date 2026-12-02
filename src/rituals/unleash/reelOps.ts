@@ -366,6 +366,23 @@ export function applyFixLines(base: ReelScript, fix: FixLines, o: { ownHook?: bo
 
 /* ───────────────────────── voiced reels ───────────────────────── */
 
+/** What is audible in a mixed track: a part whose slider is at 0% (or that has nothing to play) is not in the file. */
+export interface AudioParts {
+  voice: boolean
+  music: boolean
+  sfx: boolean
+}
+/** The exported file's Audio row, from what was actually mixed (never from the plan's intent). */
+export const audioRowLabel = (hasAudio: boolean, p: AudioParts | null): string => {
+  if (!hasAudio || !p) return hasAudio ? 'Mixed track' : 'None'
+  const parts = [p.voice && 'Voice', p.music && 'Music', p.sfx && 'Effects'].filter(Boolean)
+  return parts.length ? parts.join(' + ') : 'Silent'
+}
+
+/** One speaker's tuned voice (Possess sliders, rate, pitch, engine voice, cursed variant): part of voiceKey so an edit re-records. */
+export const voiceIdentity = (c: Pick<Creature, 'personalityCardId' | 'sliders' | 'voiceConfig' | 'cursedVariant'>): string =>
+  JSON.stringify([c.personalityCardId, c.sliders, c.voiceConfig.rate, c.voiceConfig.pitch, c.voiceConfig.engineVoice ?? '', c.cursedVariant])
+
 /** Identity of what gets recorded: any change to a spoken line, its speaker voice, language or Midnight re-records. */
 export function voiceKey(script: ReelScript, voices: readonly string[], midnight: boolean): string {
   return JSON.stringify([script.language, midnight, voices, script.scenes.map((s) => [s.speaker, s.dialogue.trim()])])

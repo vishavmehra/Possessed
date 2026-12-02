@@ -24,6 +24,8 @@ import { createListener, isListenSupported, type Listener, type ListenState } fr
 import { cn } from '@/lib/utils'
 import { LANG_LABEL, MAX_QUESTION_CHARS, askChips, questionLogged, receiptSummary, type Consent } from './lib'
 import type { AnswerMeta, Line, useAsk } from './useAsk'
+import { lastAsked, type WhisperBack } from './useWhisperBack'
+import { MemoryControls, WhisperGreeting } from './WhisperBack'
 
 const MIC_COPY: Partial<Record<ListenState, string>> = {
   requesting: 'Waiting for the microphone…',
@@ -68,9 +70,11 @@ export interface TalkPanelProps {
    * sleeps; pressing one calls onWake and sends that question once the creature is awake (wakeActions gone).
    */
   onWake?: () => void
+  /** Whisper Back (F51): the shopper's opt-in memory of the last question, owned by the page so the stage can show its controls too */
+  wb: WhisperBack
 }
 
-export function TalkPanel({ creature, product, facts, preview, ask, language, onLanguage, consent, onConsent, muted, wakeActions, focusAskKey, onWake }: TalkPanelProps) {
+export function TalkPanel({ creature, product, facts, preview, ask, language, onLanguage, consent, onConsent, muted, wakeActions, focusAskKey, onWake, wb }: TalkPanelProps) {
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [factsOpen, setFactsOpen] = useState(false)
@@ -91,6 +95,10 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
   const busy = ask.phase === 'thinking'
   const listening = mic === 'requesting' || mic === 'listening' || mic === 'processing'
   const focusInput = () => inputRef.current?.focus({ preventScroll: true })
+  const send = (q: string, share: boolean) => {
+    wb.remember(q)
+    void ask.ask(q, share)
+  }
 
   useEffect(() => () => listener.current?.dispose(), [])
   // keep the START of the newest answer in view (a long answer must be read from its first word), with the question
@@ -99,12 +107,18 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
     const el = logRef.current
     const last = el?.lastElementChild as HTMLElement | null
     if (!el || !last) return
+    if (ask.lines.length === 0) {
+      el.scrollTop = 0 // the greeting (or the intro line) is read from its first word
+      return
+    }
     if (ask.lines.at(-1)?.who !== 'creature') {
       el.scrollTop = el.scrollHeight
       return
     }
     const q = ask.lines.at(-2)?.who === 'shopper' ? (last.previousElementSibling as HTMLElement | null) : null
-    el.scrollTop = q && last.offsetTop - q.offsetTop < el.clientHeight / 2 ? q.offsetTop - 4 : last.offsetTop - 4
+    // as much of the question as fits while the whole answer (and its fact receipt) shows; never past the answer's first word
+    const fitWhole = last.offsetTop + last.offsetHeight - el.clientHeight + 4
+    el.scrollTop = Math.min(last.offsetTop - 4, Math.max((q ?? last).offsetTop - 4, fitWhole))
   }, [ask.lines])
 
   const submit = (text: string) => {
@@ -115,7 +129,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
       return
     }
     setDraft('')
-    void ask.ask(q, !preview && consent === 'share')
+    send(q, !preview && consent === 'share')
     focusInput()
   }
 
@@ -147,7 +161,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
     const q = pending
     setPending(null)
     setDraft('')
-    if (q) void ask.ask(q, c === 'share')
+    if (q) send(q, c === 'share')
     focusInput()
   }
   const cancelPending = () => {
@@ -189,6 +203,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
   }
 
   const lastAnswer = [...ask.lines].reverse().find((l) => l.who === 'creature')
+  const justAsked = lastAsked(ask.lines)
   const chips = askChips(facts)
   const micBlocked = mic === 'denied' ? 'denied' : mic === 'no-mic' ? 'unavailable' : null
   const sendReason = busy ? 'Reading the label…' : !draft.trim() ? 'Type or speak a question first' : undefined
@@ -266,8 +281,37 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
     <div className="flex min-h-0 flex-col gap-3 @4xl:flex-1">
       {/* wide container: the label as a paper specimen next to the conversation */}
       <div className="hidden @4xl:block">
-        <LabelFacts creature={creature} product={product} facts={facts} />
+        {ask.lines.length > 0 ? (
+          // once the talk starts the answers (and their receipts) need the room: the label folds to one line
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-slab bg-void/40 px-3 font-mono text-label uppercase tracking-label text-ash hover:text-bone [&::-webkit-details-marker]:hidden">
+              <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="shrink-0 transition-transform group-open:rotate-90 motion-off:transition-none" />
+              <span className="min-w-0 truncate">
+                Label facts ({facts.length}) <span className="normal-case tracking-normal text-dust">{product.name}</span>
+              </span>
+            </summary>
+            <div className="mt-2 max-h-[30dvh] overflow-y-auto overscroll-contain">
+              <LabelFacts creature={creature} product={product} facts={facts} />
+            </div>
+          </details>
+        ) : (
+          <LabelFacts creature={creature} product={product} facts={facts} />
+        )}
       </div>
+
+      {/* Whisper Back: a returning shopper (opted in) is greeted with their last question for this product. Outside the log so a
+          short dock or the asleep column never squeezes it; "Ask it again" wakes a sleeping creature. */}
+      {ask.lines.length === 0 && !notice && (
+        <WhisperGreeting
+          wb={wb}
+          name={creature.name}
+          onAsk={(q) => {
+            setDraft(q) // if the sharing question comes first, the words wait in the box
+            if (asleep) askWhileAsleep(q)
+            else submit(q)
+          }}
+        />
+      )}
 
       <div
         ref={logRef}
@@ -276,6 +320,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
         aria-label={`Conversation with ${creature.name}`}
         className={cn(
           'relative max-h-[40dvh] min-h-0 space-y-2.5 overflow-y-auto overscroll-contain pr-1 @4xl:block @4xl:max-h-none',
+          ask.lines.length > 0 && '@4xl:min-h-56', // a floor: the answer and its receipt never collapse to nothing
           !wakeActions && '@4xl:flex-1', // asleep: the starters sit right under the label, no dead gap
           notice && 'hidden', // a narrow dock shows the question being asked about, not the history
         )}
@@ -283,17 +328,21 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
         {ask.lines.length === 0 ? (
           <>
             {/* wide column: the creature's own catchphrase, in its voice, before the first question (real card data) */}
-            {creature.catchphrase && (
+            {creature.catchphrase && !wb.last && (
               <blockquote className="hidden border-l-2 border-violet/60 py-1 pl-4 @4xl:my-4 @4xl:block">
                 <p className="max-w-[34ch] font-display text-heading leading-snug text-bone/85">“{creature.catchphrase}”</p>
                 <footer className="mt-2 font-mono text-label uppercase tracking-label text-dust">{creature.name}</footer>
               </blockquote>
             )}
-            <p className="text-small text-ash">
-              {facts.length > 0
-                ? `Ask ${creature.name} about this product. Answers come only from its label.`
-                : 'This label has no facts yet. Ask anyway, I will say what I do not know.'}
-            </p>
+            {!wb.last && (
+              <p className="text-small text-ash">
+                {facts.length > 0
+                  ? `Ask ${creature.name} about this product. Answers come only from its label.`
+                  : 'This label has no facts yet. Ask anyway, I will say what I do not know.'}
+              </p>
+            )}
+            {/* narrow dock: the opt-in is met before the first question, where the empty log leaves room for it (the wide page keeps it on the stage) */}
+            {!wb.last && <MemoryControls wb={wb} justAsked={justAsked} className="@4xl:hidden" />}
           </>
         ) : (
           <>
@@ -435,6 +484,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
           <div className="px-5 pb-6">
             <LabelFacts creature={creature} product={product} facts={facts} bare />
             {!preview && consent !== 'unset' && <ShareSwitch consent={consent} onConsent={onConsent} className="mt-5 border-t border-slab pt-4" />}
+            <MemoryControls wb={wb} justAsked={justAsked} className="mt-5 border-t border-slab pt-4" />
           </div>
         </SheetContent>
       </Sheet>

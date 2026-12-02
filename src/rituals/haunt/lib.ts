@@ -260,21 +260,6 @@ export function receiptSummary(r: { facts: readonly unknown[]; blocked: boolean;
   return `${facts}. ${!r.blocked && r.rewritten ? 'Rewritten. ' : ''}${mode}.`
 }
 
-/* ───────────── haptics (feature 111) ───────────── */
-
-export type HapticMeaning = 'wake' | 'lock'
-
-/**
- * Vibration pattern for a creature event, or null for silence. Muted means no buzz at all (sound and haptics are one
- * "quiet" switch). Reduced motion keeps the activation cue but shortens it to one soft pulse.
- * wake = a two-beat heartbeat (the creature wakes); lock = one firm tap (the creature climbs onto the label).
- */
-export function hapticPattern(meaning: HapticMeaning, o: { muted: boolean; reducedMotion: boolean }): number[] | null {
-  if (o.muted) return null
-  if (o.reducedMotion) return [15]
-  return meaning === 'wake' ? [14, 90, 26] : [32]
-}
-
 /* ───────────── Hold It Up (feature 110) ───────────── */
 
 /** What the shopper points the camera at. 'package' = the product photo target; the label sizes = a Haunted Label Kit. */

@@ -12,6 +12,7 @@ import { OuijaPrompt } from '@/components/interactions'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Chip, DemoTag, Field, Input, Panel, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, ToggleGroupItem } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useSfx } from '@/engine/audio'
+import { ctaOptions } from '@/rituals/brand/brandStore'
 import { useReducedMotion } from '@/state/session'
 import { duration, ease, stagger } from '@/styles/motion'
 import { cardFor, FORMAT_CARDS, isOpen } from '../formats'
@@ -204,7 +205,7 @@ function HandedBrief({ u, onDrop, busy }: { u: Unleash; onDrop?: () => void; bus
           <p className="mt-2 text-small leading-snug text-void/80">Sent to the spirit after your own words.</p>
         </>
       )}
-      {b.requiresApproval && <p className="mt-2 text-small leading-snug text-void/80">Brand rules ask a person to approve this reel before export.</p>}
+      {b.requiresApproval && <p className="mt-2 text-small leading-snug text-void/80">Brand rules hold this reel until a person approves it. Only then can it be downloaded or shared.</p>}
       {onDrop && (
         <button
           type="button"
@@ -223,6 +224,7 @@ export function BriefPanel({ u, onDropIncoming }: { u: Unleash; onDropIncoming?:
   const set = (k: keyof Unleash['brief']) => (e: React.ChangeEvent<HTMLInputElement>) => u.setBrief({ ...u.brief, [k]: e.target.value })
   const busy = u.writing || u.exp.status === 'running'
   const filled = [u.brief.audience, u.brief.tone, u.brief.cta].filter((x) => x.trim()).length
+  const ctas = ctaOptions(u.kit)
   return (
     <div className="flex flex-col gap-5">
       {u.incoming && <HandedBrief u={u} onDrop={onDropIncoming} busy={busy} />}
@@ -260,9 +262,20 @@ export function BriefPanel({ u, onDropIncoming }: { u: Unleash; onDropIncoming?:
                 <Field label="Tone">
                   <Input value={u.brief.tone} onChange={set('tone')} maxLength={120} placeholder={u.brand?.tone || 'Follows the personality'} disabled={busy} />
                 </Field>
-                <Field label="Call to action">
+                <Field label="Call to action" hint={ctas.length > 1 ? 'Tap one of the brand calls to action below or type your own.' : undefined}>
                   <Input value={u.brief.cta} onChange={set('cta')} maxLength={80} placeholder={u.kit?.cta || 'Scan the pack'} disabled={busy} />
                 </Field>
+                {ctas.length > 1 && (
+                  <ul aria-label="Brand calls to action" className="-mt-2 flex list-none flex-wrap gap-1.5">
+                    {ctas.map((c) => (
+                      <li key={c}>
+                        <Chip size="md" pressed={u.brief.cta.trim().toLowerCase() === c.toLowerCase()} onClick={() => u.setBrief({ ...u.brief, cta: c })} disabled={busy} className="coarse:min-h-11">
+                          {c}
+                        </Chip>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </AccordionContent>
           </AccordionItem>

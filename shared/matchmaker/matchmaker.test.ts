@@ -165,6 +165,21 @@ describe('scoring helpers', () => {
     expect(scoreUseCase(ketchup, ketchup)).toBeLessThan(scoreUseCase(ketchup, can))
   })
 
+  it('matches keywords at word starts only: no "run" in crunchy, no "eat" in great, no bare cream as beauty', () => {
+    const mk = (name: string, category: string, likelyUse: string) => ({ ...byName('sauce-boss'), name, category, identity: { ...byName('sauce-boss').identity, category, likelyUse } })
+    const snack = useCaseDomains(mk('Gloomies', 'Snack packet', 'A crunchy sour cream and onion snack.'))
+    expect(snack).toContain('food')
+    expect(snack).not.toContain('fitness')
+    expect(snack).not.toContain('beauty')
+    const forest = useCaseDomains(mk('x', 'Gift tin', 'A forest snapshot, made with great care.'))
+    expect(forest).not.toContain('food')
+    expect(useCaseDomains(mk('x', 'Thing', 'For a forest walk.'))).not.toContain('comfort')
+    expect(useCaseDomains(mk('x', 'Mug', 'Patient mornings.'))).not.toContain('comfort')
+    expect(useCaseDomains(mk('x', 'Shoe', 'For running and gym days.'))).toContain('fitness')
+    expect(useCaseDomains(mk('x', 'Tin', 'A team mascot.'))).not.toContain('drink')
+    expect(useCaseDomains(mk('x', 'Tin', 'Green tea, loose leaf.'))).toContain('drink')
+  })
+
   it('scores shared buyer words above disjoint ones and handles missing buyers', () => {
     const a = patchProduct(byName('sauce-boss'), { targetBuyer: 'Gym-goers and streetwear fans.' })
     const b = patchProduct(byName('zap-can'), { targetBuyer: 'Streetwear fans and gamers.' })

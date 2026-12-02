@@ -28,6 +28,7 @@ import type { CompileProgress } from '@/engine/ar/target'
 import type { ArEvent, ArPlacement, CameraFailureKind } from '@/engine/ar/types'
 import { useSfx } from '@/engine/audio'
 import { bumpPossession } from '@/state/possession'
+import { haptics } from '@/engine/audio/haptics'
 import { useCrypt } from '@/state/crypt'
 import { useMidnight, useReducedMotion, useSession } from '@/state/session'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -38,14 +39,12 @@ import {
   NOT_TRACKING_LABEL,
   defaultHoldUpSubject,
   groundedFacts,
-  hapticPattern,
   hauntDefaultPlacement,
   modeCopy,
   readConsent,
   trackingCopy,
   writeConsent,
   type Consent,
-  type HapticMeaning,
   type HoldUpSubject,
   type HudTone,
 } from './lib'
@@ -53,6 +52,8 @@ import { prepareTarget, readLabelKits, readStoredTarget, type LabelKit } from '.
 import { HoldUpCaption, HoldUpCard, HoldUpFrame, holdUpMessage, useHoldUpGuide } from './HoldUpGuide'
 import { TalkPanel } from './TalkPanel'
 import { useAsk } from './useAsk'
+import { lastAsked, useWhisperBack } from './useWhisperBack'
+import { MemoryControls } from './WhisperBack'
 import type { ArStatus } from './ArStage'
 
 const ArStage = lazy(() => import('./ArStage'))
@@ -115,6 +116,8 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
   const play = useSfx()
   const facts = groundedFacts(product)
   const ask = useAsk({ creature, product, brand, language, preview })
+  // Whisper Back (F51): a real shopper's last question for this product, kept on this device only after an opt-in
+  const wb = useWhisperBack(product.id, !preview)
   const name = creature.name
   const personality = getPersonality(creature.personalityCardId)
   // a phone screen frames the product closer: on a narrow stage it otherwise floats in empty dark
@@ -125,19 +128,13 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
   const [subject, setSubject] = useState<HoldUpSubject | null>(null)
   const chosen: HoldUpSubject = subject ?? defaultHoldUpSubject({ desktopWebcam: desktop, labels: (kits ?? []).map((k) => k.size) })
   const lockedOnce = useRef(false)
-  const quiet = useRef({ muted, reducedMotion })
-  quiet.current = { muted, reducedMotion }
-
-  /** feature 111: a short buzz where the Vibration API exists (Android Chrome); silent when muted. */
-  const buzz = useCallback((m: HapticMeaning) => {
-    const p = hapticPattern(m, quiet.current)
-    if (!p || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
-    try {
-      navigator.vibrate(p)
-    } catch {
-      /* blocked without a user gesture: ignore */
-    }
-  }, [])
+  /** Judge's Path: Haunt ticks once, and only when the ritual really ran (a lock, or a camera stream in overlay mode). */
+  const hauntTicked = useRef(false)
+  const tickHaunt = useCallback(() => {
+    if (!preview || hauntTicked.current) return
+    hauntTicked.current = true
+    bumpPossession('haunt')
+  }, [preview])
 
   const [focusAskKey, setFocusAskKey] = useState(0)
   const [creatureReady, setCreatureReady] = useState(false)
@@ -161,7 +158,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
 
   const wake = () => {
     play('eyeOpen')
-    buzz('wake')
+    haptics.buzz('wake') // feature 111: silent when muted, no-op without the Vibration API
     setFlow({ kind: 'page' })
     setFocusAskKey((k) => k + 1)
   }
@@ -186,7 +183,6 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
 
   const openCamera = async () => {
     setFlow({ kind: 'probing' })
-    if (preview) bumpPossession('haunt')
     lockedOnce.current = false
     const caps = await detectCapabilities({ hasTrackingTarget: true, cameraFailure: cameraFailure.current, engineFailed: engineFailed.current })
     const decision = decideArMode(caps)
@@ -227,7 +223,6 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
   const sampleKit = kits?.[0] ?? null
   const watchSample = () => {
     if (!sampleKit) return
-    if (preview) bumpPossession('haunt')
     lockedOnce.current = false
     setAr(IDLE_AR)
     setFlow({ kind: 'ar', arMode: 'track', target: sampleKit.mind, attempt: 0, kit: sampleKit, sample: sampleKit.png, facing: 'environment', desktopWebcam: false })
@@ -254,17 +249,25 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
       if (e.type === 'found') {
         play('scanPing')
         // the creature wakes on the package: one buzz for the first lock of a session, not for every re-lock
-        if (!lockedOnce.current) buzz('lock')
+        if (!lockedOnce.current) haptics.buzz('lock')
         lockedOnce.current = true
+        tickHaunt()
       } else if (e.type === 'error') {
         play('uiError')
         if (CAMERA_KINDS.has(e.error.kind)) cameraFailure.current = e.error.kind as CameraFailureKind
         if (ENGINE_KINDS.has(e.error.kind)) engineFailed.current = true
       }
     },
-    [play, buzz],
+    [play, tickHaunt],
   )
-  const onArStatus = useCallback((s: ArStatus) => setAr(s), [])
+  const onArStatus = useCallback(
+    (s: ArStatus) => {
+      setAr(s)
+      // camera-overlay: the creature over a running camera (labelled NOT tracking) still counts, a failed start does not
+      if (s.state === 'passthrough') tickHaunt()
+    },
+    [tickHaunt],
+  )
 
   const setConsent = (c: Exclude<Consent, 'unset'>) => {
     setConsentState(c)
@@ -400,6 +403,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
                 attempt={flow.attempt}
                 facing={flow.facing}
                 onGlare={guideOn ? holdGuide.onGlare : undefined}
+                onTargetSize={guideOn ? holdGuide.onTargetSize : undefined}
                 placement={arPlacement}
                 fit={fit || useKitLayout ? HAUNT_FIT : undefined}
                 getSpeech={ask.getSpeech}
@@ -699,12 +703,18 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
               )}
             </div>
           )}
+
+          {/* wide page: the Whisper Back opt-in sits on the shelf, because the talk column is full there (a phone keeps it in the dock and its sheet).
+              While the returning-shopper greeting shows, its own Forget button is the one to use. */}
+          {!inAr && !preview && !(ask.lines.length === 0 && wb.last) && (
+            <MemoryControls wb={wb} justAsked={lastAsked(ask.lines)} className="absolute bottom-6 left-7 hidden w-[min(15rem,30%)] @4xl:block" />
+          )}
         </div>
 
         {/* ── talk: captions + ask bar ── */}
         <div
           className={cn(
-            'relative z-10 flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain border-t-2 border-slab bg-crypt px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] @4xl:h-full @4xl:overflow-visible @4xl:border-t-0 @4xl:border-l-2 @4xl:p-6',
+            'relative z-10 flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain border-t-2 border-slab bg-crypt px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] @4xl:h-full @4xl:overflow-y-auto @4xl:border-t-0 @4xl:border-l-2 @4xl:p-6',
             !preview && '@4xl:pt-20',
             // the camera dialog needs the whole phone screen: the dock steps aside until the camera opens or is declined (last, so it wins the merge)
             (flow.kind === 'rationale' || flow.kind === 'compiling') && 'hidden @4xl:flex',
@@ -724,6 +734,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
             wakeActions={wakeActions}
             focusAskKey={focusAskKey}
             onWake={wake}
+            wb={wb}
           />
         </div>
       </div>

@@ -7,6 +7,7 @@
  *   GET  /health                               which providers are configured (booleans only)
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
  *   /auth/*                                    optional Google sign-in (D1 sessions), see src/auth
+ *   /reels/*                                   shareable reels (R2 videos + KV attention counters), see src/reels
  *
  * Every response says how it was produced: header `x-spirit-mode: live | cache | offline` and `meta.mode`.
  * See worker/README.md (run, secrets, deploy) and docs/_handoff/SPIRIT.md.
@@ -34,6 +35,7 @@ import { ProviderError } from './providers/types'
 import type { Provider } from './providers/types'
 import { clientIp, DailyCallBudget, KvBuckets, MemoryBuckets, RateLimiter } from './ratelimit'
 import type { BucketStore } from './ratelimit'
+import { handleReels, memoryKv } from './reels'
 import { PROMPT_VERSIONS, TASKS } from './tasks'
 import { KvWhispers, MemoryWhispers, safeEqual } from './whispers'
 import type { WhisperStore } from './whispers'
@@ -80,6 +82,7 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
   const memWhispers = new MemoryWhispers()
   // own small store so the day counter is never evicted by per-IP buckets
   const memCounters = new MemoryBuckets(64)
+  const memReelCounters = memoryKv()
 
   return async function handle(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const started = now()
@@ -121,6 +124,12 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
         const a = await handleAuth(req, env, path, url, { cors, requestId, now, fetchImpl, rateLimit })
         return finish(a.res, a.errorCode ? { errorCode: a.errorCode } : {})
+      }
+
+      /* shareable reels (R2 + KV counters): owned by worker/src/reels, see docs/_handoff/SHARE.md */
+      if (path === '/reels' || path.startsWith('/reels/')) {
+        const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
+        return finish(await handleReels(req, env, path, url, { cors, requestId, now, rateLimit, kv: env.SPIRIT_KV ?? memReelCounters }))
       }
 
       /* health */

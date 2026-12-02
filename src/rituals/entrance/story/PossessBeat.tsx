@@ -64,7 +64,7 @@ export function PossessBeat({ crypt, onChange }: { crypt: DemoCrypt; onChange?: 
     if (next === slug) return
     play('cardFlip')
     play('possessionGlitch', { delaySec: 0.06, intensity: 0.6 })
-    bumpPossession('personality')
+    bumpPossession('personality', { demo: true }) // a showcase swap: never ticks the Judge's Path Possess rite
     setSlug(next)
     setEmotion('surprise')
     onChange?.(`demo_creature_${next}`)

@@ -9,6 +9,7 @@ import { ReelFormat } from '@shared/schemas'
 import { useActiveSpecimen } from '@/components/layout/SpecimenChip'
 import { Chip, DemoTag, EmptyState, Panel, RitualLoader, SectionHeading, StickerLink, Tabs, TabsContent, TabsList, TabsTrigger, useMediaQuery } from '@/components/ui'
 import { useCrypt } from '@/state/crypt'
+import { LearnNote } from './components/LearnNote'
 import { ActionBar, ExportTab, SoundPanel } from './components/OutputPanels'
 import { ReelDeck } from './components/ReelDeck'
 import { ReelStage } from './components/ReelStage'
@@ -152,6 +153,7 @@ function UnleashScreen({
   const scriptH = useRef<HTMLHeadingElement>(null)
   const fileH = useRef<HTMLHeadingElement>(null)
   const doneH = useRef<HTMLHeadingElement>(null)
+  const reviewH = useRef<HTMLHeadingElement>(null)
   const explicitRef = useRef(explicit)
 
   const u = useUnleash({
@@ -174,6 +176,16 @@ function UnleashScreen({
       // the success beat lands on the stage: focus its heading there, never scroll the page to a side column
       if (wide) setTab('export')
       requestAnimationFrame(() => (doneH.current ?? fileH.current)?.focus({ preventScroll: true }))
+    },
+    onReview: () => {
+      setTab('export')
+      // the tab panel mounts on the next frame; then bring the decision into view
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          reviewH.current?.focus({ preventScroll: true })
+          reviewH.current?.scrollIntoView({ block: 'center' })
+        }),
+      )
     },
   })
 
@@ -202,6 +214,15 @@ function UnleashScreen({
       <h2 id="unleash-format-h" className="font-sans text-heading font-semibold text-bone">
         Format
       </h2>
+      <LearnNote
+        format={format}
+        qa={qaUnlocked(incoming)}
+        disabled={u.writing || u.exp.status === 'running'}
+        onTake={(f, h) => {
+          if (f !== format) setFormat(f)
+          u.takeLearned(f, h)
+        }}
+      />
       <FormatDeck value={format} onChange={setFormat} qa={qaUnlocked(incoming)} disabled={u.writing || u.exp.status === 'running'} />
     </section>
   )
@@ -249,7 +270,7 @@ function UnleashScreen({
             <SoundPanel u={u} />
           </TabsContent>
           <TabsContent value="export" className="pt-2">
-            <ExportTab u={u} fileHeadingRef={fileH} showVoice />
+            <ExportTab u={u} fileHeadingRef={fileH} reviewHeadingRef={reviewH} showVoice />
           </TabsContent>
         </Tabs>
         <div className="sticky bottom-(--shell-inset-bottom) z-(--z-hud) -mx-(--gutter) border-t border-slab bg-void px-(--gutter) py-2.5">
@@ -302,7 +323,7 @@ function UnleashScreen({
             <SoundPanel u={u} />
           </TabsContent>
           <TabsContent value="export">
-            <ExportTab u={u} fileHeadingRef={fileH} />
+            <ExportTab u={u} fileHeadingRef={fileH} reviewHeadingRef={reviewH} />
           </TabsContent>
         </Panel>
       </Tabs>

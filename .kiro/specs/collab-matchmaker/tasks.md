@@ -34,10 +34,10 @@ Boxes are ticked only for work that exists in the repository and was verified by
   - _Requirements: all_
 
 - [ ] 5. Not done (out of scope for this task)
-  - [ ] 5.1 `npm run typecheck` and `npm run lint` on the new files (only the vitest command was run)
-    - Unticked 2026-11-25: no dated typecheck or lint result for `shared/matchmaker/` is recorded in `docs/kirojournal.md`, `docs/_handoff/*.md` or this preamble; the task text itself says only the vitest command was run.
-  - [ ] 5.2 Stitch UI: a "Suggested pairs" strip that loads the pair onto the operating table, labelled "suggested by Possessed rules", not AI
-    - Not done (2026-11-25): no file under `src/` imports `shared/matchmaker` or calls `suggestPairings` (Select-String over `src/**/*.ts(x)`).
+  - [x] 5.1 `npm run typecheck` and `npm run lint` on the new files (only the vitest command was run)
+    - Verified 2026-12-02: `npx tsc -p tsconfig.json --noEmit` (includes `shared/`) reported no errors; `npx eslint shared/matchmaker` reported no problems.
+  - [x] 5.2 Stitch UI: a "Suggested pairs" strip that loads the pair onto the operating table, labelled "suggested by Possessed rules", not AI
+    - Done 2026-12-02: `src/rituals/stitch/matches.ts` (`suggestFor`) and the strip in `StitchPage.tsx`. Verified 2026-12-02 in the running app with `scratch/flows/verify15-edge.mjs` (3 suggestions, "Scored from product data and personality chemistry by fixed rules", one tap loads both slots and the URL carries `a` and `b`). With one specimen already on the table, every suggestion now includes it (`mustInclude`, tested in `matches.test.ts`).
   - [ ] 5.3 Append a factual entry to `docs/kirojournal.md`
     - Not done (2026-11-25): `docs/kirojournal.md` only names `collab-matchmaker` in a list of related specs (line 61); there is no entry for this work.
   - [ ] 5.4 Update `docs/14_DECISIONS_AND_CHANGELOG.md` and the README layout line for `shared/matchmaker/`

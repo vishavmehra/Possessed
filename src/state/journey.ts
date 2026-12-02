@@ -212,8 +212,11 @@ export const useJourney = create<JourneyStore>()(() => ({
 }))
 
 /** Feed a real possession event into the journey. Exported for the store wiring and tests. */
-export const applyPossessionEvent = (payload: PossessionEventPayload): void =>
+export const applyPossessionEvent = (payload: PossessionEventPayload): void => {
+  // a showcase bump (the Entrance demo spirit) is not the user's rite: the meter counts it, the path does not
+  if (payload.demo) return
   dispatch({ type: 'event', kind: payload.kind, creatureId: payload.creatureId })
+}
 
 // One subscription per module instance (the store is a module singleton too).
 possessionEvents.on('event', applyPossessionEvent)

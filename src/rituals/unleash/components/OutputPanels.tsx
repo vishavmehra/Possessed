@@ -3,7 +3,7 @@
  */
 import { useEffect, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { AudioLines, Download, Film, PenLine, Play, RotateCcw, Square } from 'lucide-react'
+import { AudioLines, Download, Eye, Film, PenLine, Play, RotateCcw, Send, Share2, Square } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ExportStage } from '@/engine/reel'
 import { MUSIC_MOOD_INFO, MUSIC_MOODS } from '@/engine/audio'
@@ -33,18 +33,21 @@ import {
   SelectValue,
   Slider,
   StickerButton,
-  Switch,
   ToggleGroup,
   ToggleGroupItem,
   toast,
 } from '@/components/ui'
 import { cn } from '@/lib/utils'
-import type { ReelRecord } from '@/services/db'
+import { db, type ReelRecord } from '@/services/db'
 import { useImageUrl } from '@/services/images'
+import { useCrypt } from '@/state/crypt'
 import { duration, ease } from '@/styles/motion'
 import { cardFor } from '../formats'
 import { fmtBytes, fmtSec, HOOK_LABEL } from '../reelOps'
+import { shareInputFor, useReelPost, type ReelPost } from '../reelPost'
+import { REVIEW_LABEL } from '../review'
 import { QUALITY, type Mood, type Quality, type Unleash } from '../useUnleash'
+import { holdReason, REVIEW_TONE, ReviewPanel, SharePanel } from './PostPanels'
 
 const NO_VOICE = 'Write the reel first. The file will hold captions, music, effects and, with the HD voice on, the creature’s recorded lines.'
 
@@ -156,8 +159,22 @@ export function ActionBar({ u, compact = false, stacked = false }: { u: Unleash;
   const running = exp.status === 'running'
   const size = stacked || compact ? 'md' : 'lg'
 
+  const hold = exp.status === 'done' ? holdReason(u.post, u.needsApproval) : null
+  const review = u.post.review
   const primary =
-    exp.status === 'done' ? (
+    exp.status === 'done' && hold && review?.status === 'draft' ? (
+      <StickerButton size={size} block={stacked} icon={<Send strokeWidth={2} />} onClick={() => void u.post.act('submit')}>
+        Send for review
+      </StickerButton>
+    ) : exp.status === 'done' && hold && review?.status === 'pending_review' ? (
+      <StickerButton size={size} block={stacked} icon={<Eye strokeWidth={2} />} onClick={u.openReview}>
+        Review the reel
+      </StickerButton>
+    ) : exp.status === 'done' && hold ? (
+      <StickerButton size={size} block={stacked} icon={<Download strokeWidth={2} />} disabled disabledReason={hold}>
+        Download {exp.result.extension.toUpperCase()}
+      </StickerButton>
+    ) : exp.status === 'done' ? (
       <a href={exp.url} download={exp.fileName} className="sb" data-variant="primary" data-size={size} data-block={stacked ? '' : undefined}>
         <span className="sb__slab" aria-hidden />
         <span className="sb__face">
@@ -483,8 +500,14 @@ export function ExportProgress({ u }: { u: Unleash }) {
 function ExportStatus({ u }: { u: Unleash }) {
   const { exp } = u
   if (exp.status === 'running' || exp.status === 'error') return null
-  // done: the stage stamp and the specimen label already carry the file facts and the Haunt link (said once)
-  if (exp.status === 'done') return null
+  // done: the stage stamp and the specimen label already carry the file facts and the Haunt link (said once);
+  // a file held by brand review says why the download waits
+  if (exp.status === 'done') {
+    // a draft or pending file: the primary itself is the next step, so only a final hold explains itself here
+    const hold = holdReason(u.post, u.needsApproval)
+    const next = u.post.review?.status === 'draft' || u.post.review?.status === 'pending_review'
+    return hold && !next ? <p className="text-small text-ash">{hold}</p> : null
+  }
   return (
     <p className="text-small text-ash">
       {u.blockedReason && u.script && !u.stale
@@ -499,7 +522,17 @@ function ExportStatus({ u }: { u: Unleash }) {
 }
 /* ───────────────────────── Export tab ───────────────────────── */
 
-export function ExportTab({ u, fileHeadingRef, showVoice = false }: { u: Unleash; fileHeadingRef: RefObject<HTMLHeadingElement | null>; showVoice?: boolean }) {
+export function ExportTab({
+  u,
+  fileHeadingRef,
+  reviewHeadingRef,
+  showVoice = false,
+}: {
+  u: Unleash
+  fileHeadingRef: RefObject<HTMLHeadingElement | null>
+  reviewHeadingRef?: RefObject<HTMLHeadingElement | null>
+  showVoice?: boolean
+}) {
   const { exp } = u
   return (
     <div className="flex flex-col gap-7">
@@ -517,7 +550,7 @@ export function ExportTab({ u, fileHeadingRef, showVoice = false }: { u: Unleash
       <AnimatePresence initial={false}>
         {exp.status === 'done' && (
           <motion.div key="file" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: duration.panel, ease: ease.out }}>
-            <ExportedFile u={u} headingRef={fileHeadingRef} />
+            <ExportedFile u={u} headingRef={fileHeadingRef} reviewHeadingRef={reviewHeadingRef} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -563,13 +596,9 @@ export function ExportTab({ u, fileHeadingRef, showVoice = false }: { u: Unleash
           </p>
         )}
         {u.needsApproval && (
-          <div className="flex items-start gap-3 rounded-panel border border-candy/40 p-3">
-            <Switch id="unleash-approve" checked={u.approved} onCheckedChange={u.setApproved} />
-            <label htmlFor="unleash-approve" className="text-small text-bone">
-              Approve this reel for export
-              <span className="block text-ash">Brand rules require a person to approve reels. Recorded on this device only.</span>
-            </label>
-          </div>
+          <p className="rounded-panel border border-violet/40 px-3 py-2 text-small text-ash">
+            <span className="font-semibold text-bone">Brand review is on.</span> Every export starts as a draft. Only an approved reel can be downloaded or shared.
+          </p>
         )}
       </section>
 
@@ -607,12 +636,17 @@ export function ExportTab({ u, fileHeadingRef, showVoice = false }: { u: Unleash
 
       <SavedReels u={u} />
 
-      <div className="flex flex-col gap-2">
-        <StickerButton variant="ghost" disabled disabledReason="Public reel pages are not built yet. Download the file to share it.">
-          Copy share link
-        </StickerButton>
-        <p className="text-small text-dust">Public reel pages are not built yet. Download the file to share it.</p>
-      </div>
+      {exp.status !== 'done' && (
+        <section aria-labelledby="unleash-share-h" className="flex flex-col gap-2">
+          <h3 id="unleash-share-h" className="font-mono text-label uppercase tracking-label text-ash">
+            Public link
+          </h3>
+          <StickerButton variant="ghost" icon={<Share2 strokeWidth={1.75} />} disabled disabledReason="Export an MP4 first." className="self-start">
+            Share publicly
+          </StickerButton>
+          <p className="text-small text-dust">Export an MP4 first. Then share it as a public page with a link and a QR code.</p>
+        </section>
+      )}
     </div>
   )
 }
@@ -621,7 +655,7 @@ export function ExportTab({ u, fileHeadingRef, showVoice = false }: { u: Unleash
  * Export tab after success. The signature moment (stamp + file facts) happens on the stage label; here the file is a
  * small poster with a Play control, so a second 9:16 never competes with the stage.
  */
-function ExportedFile({ u, headingRef }: { u: Unleash; headingRef: RefObject<HTMLHeadingElement | null> }) {
+function ExportedFile({ u, headingRef, reviewHeadingRef }: { u: Unleash; headingRef: RefObject<HTMLHeadingElement | null>; reviewHeadingRef?: RefObject<HTMLHeadingElement | null> }) {
   const [open, setOpen] = useState(false)
   if (u.exp.status !== 'done') return null
   const { result: r, url, posterUrl, fileName } = u.exp
@@ -660,6 +694,8 @@ function ExportedFile({ u, headingRef }: { u: Unleash; headingRef: RefObject<HTM
           <video src={url} poster={posterUrl} controls playsInline autoPlay className="mx-auto aspect-[9/16] max-h-[65dvh] rounded-sticker border-2 border-bone/70 bg-void" aria-label="The exported reel" />
         </DialogContent>
       </Dialog>
+      {(u.needsApproval || u.post.review) && <ReviewPanel post={u.post} headingRef={reviewHeadingRef} submitHere={false} className="mt-2" />}
+      <SharePanel post={u.post} video={r.blob} input={u.shareInput} hold={holdReason(u.post, u.needsApproval)} className="mt-2 border-t border-slab pt-4" />
     </section>
   )
 }
@@ -676,7 +712,7 @@ function SavedReels({ u }: { u: Unleash }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {u.saved.slice(0, 8).map((r) => (
-            <SavedRow key={r.id} r={r} onDownload={() => u.downloadSaved(r)} />
+            <SavedRow key={r.id} r={r} u={u} onDownload={() => u.downloadSaved(r)} />
           ))}
         </ul>
       )}
@@ -684,36 +720,117 @@ function SavedReels({ u }: { u: Unleash }) {
   )
 }
 
-function SavedRow({ r, onDownload }: { r: ReelRecord; onDownload: () => Promise<boolean> }) {
+function SavedRow({ r, u, onDownload }: { r: ReelRecord; u: Unleash; onDownload: () => Promise<boolean> }) {
   const thumb = useImageUrl(r.thumbnailBlobId ? { kind: 'blob', blobId: r.thumbnailBlobId } : null)
   const [gone, setGone] = useState(false)
+  // the file just exported shares its review and link state with the Export panel above
+  const current = u.exp.status === 'done' && u.exp.reelId === r.id
+  const own = useReelPost(current ? null : r.id, u.needsApproval)
+  const post = current ? u.post : own
+  const hold = holdReason(post, u.needsApproval)
+  const label = cardFor(r.format).label
   return (
-    <li className="flex items-center gap-3 rounded-panel border border-slab bg-crypt p-2">
-      <div className="aspect-[9/16] w-10 shrink-0 overflow-hidden rounded-stamp border border-slab bg-void">{thumb && <img src={thumb} alt="" className="size-full object-cover" />}</div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-small font-medium text-bone">{cardFor(r.format).label}</p>
+    <li className="flex items-start gap-3 rounded-panel border border-slab bg-crypt p-2">
+      <div className="aspect-[9/16] w-12 shrink-0 overflow-hidden rounded-stamp border border-slab bg-void">{thumb && <img src={thumb} alt="" className="size-full object-cover" />}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate text-small font-medium text-bone">{label}</span>
+          {post.review && (
+            <Chip size="sm" tone={REVIEW_TONE[post.review.status]}>
+              {REVIEW_LABEL[post.review.status]}
+            </Chip>
+          )}
+          {post.share && (
+            <Chip size="sm" tone="ecto" variant="outline">
+              Shared
+            </Chip>
+          )}
+        </p>
         <p className="font-mono text-micro uppercase tracking-label text-dust">
           {HOOK_LABEL[r.hookStyle]} · {new Date(r.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{' '}
           {new Date(r.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
         </p>
         {gone && <p className="text-small text-candy">This file is gone. Export it again.</p>}
+        <div className="flex flex-wrap gap-2">
+          {!current && <SavedReelDialog r={r} u={u} post={post} hold={hold} label={label} />}
+          <StickerButton
+            variant="secondary"
+            size="sm"
+            icon={<Download strokeWidth={2} />}
+            aria-label={`Download ${label} reel`}
+            disabled={!!hold}
+            disabledReason={hold ?? undefined}
+            onClick={async () => {
+              const ok = await onDownload()
+              if (!ok) {
+                setGone(true)
+                toast.error('This file is gone. Export it again.')
+              }
+            }}
+          >
+            Get
+          </StickerButton>
+        </div>
       </div>
-      <StickerButton
-        variant="secondary"
-        size="sm"
-        icon={<Download strokeWidth={2} />}
-        aria-label={`Download ${cardFor(r.format).label} reel`}
-        onClick={async () => {
-          const ok = await onDownload()
-          if (!ok) {
-            setGone(true)
-            toast.error('This file is gone. Export it again.')
-          }
-        }}
-      >
-        Get
-      </StickerButton>
     </li>
   )
 }
 
+/** A saved reel after a reload: watch the stored file, finish its brand review, share or unshare it. */
+function SavedReelDialog({ r, u, post, hold, label }: { r: ReelRecord; u: Unleash; post: ReelPost; hold: string | null; label: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <StickerButton variant="ghost" size="sm" aria-label={`Open the ${label} reel to review or share it`}>
+          Open
+        </StickerButton>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{label} reel</DialogTitle>
+          <DialogDescription>The stored file, played by the browser. Review and sharing act on this exact file.</DialogDescription>
+        </DialogHeader>
+        {open && <SavedReelBody r={r} u={u} post={post} hold={hold} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SavedReelBody({ r, u, post, hold }: { r: ReelRecord; u: Unleash; post: ReelPost; hold: string | null }) {
+  const [file, setFile] = useState<{ blob: Blob; url: string } | null | 'gone'>(null)
+  const creatures = useCrypt((s) => s.creatures)
+  const products = useCrypt((s) => s.products)
+  useEffect(() => {
+    let url: string | null = null
+    let alive = true
+    void (r.videoBlobId ? db.blobs.get(r.videoBlobId) : Promise.resolve(undefined))
+      .then((rec) => {
+        if (!alive) return
+        if (!rec) return setFile('gone')
+        url = URL.createObjectURL(rec.blob)
+        setFile({ blob: rec.blob, url })
+      })
+      .catch(() => alive && setFile('gone'))
+    return () => {
+      alive = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [r.videoBlobId])
+  const cast = r.creatureIds.map((id) => creatures.find((c) => c.id === id))
+  const star = cast[0]
+  const demo = cast.some((c) => !!(c?.isDemo || (c && products[c.productId]?.isDemo)))
+  const input = star ? shareInputFor({ script: r.script, star, demo, brandName: u.brand?.name }) : null
+  if (file === 'gone') return <p className="text-small text-candy">This file is gone from this device. Export it again.</p>
+  return (
+    <div className="flex flex-col gap-5">
+      {file ? (
+        <video src={file.url} controls playsInline className="mx-auto aspect-[9/16] max-h-[50dvh] rounded-sticker border-2 border-bone/70 bg-void" aria-label={`The stored ${cardFor(r.format).label} reel`} />
+      ) : (
+        <div role="img" aria-label="Loading the stored file" className="mx-auto aspect-[9/16] h-[50dvh] max-h-80 animate-pulse rounded-sticker bg-tomb motion-off:animate-none" />
+      )}
+      {post.review && <ReviewPanel post={post} />}
+      <SharePanel post={post} video={file ? file.blob : null} input={input} hold={hold} />
+    </div>
+  )
+}

@@ -242,6 +242,8 @@ export const C = {
     noProducts: 'Haunt a product first: the router is asked per product.',
     ask: 'Ask a creature now',
     askHint: 'Opens Haunt in a new tab. Ask it anything, then come back: the question lands here, anonymised.',
+    truncated: 'The router sends only the newest 50 questions per product.',
+    teaser: 'Real shopper questions land on the Live wall as they are asked. You are reading the demo sample; switch to the live source to listen.',
   },
   fix: {
     draft: 'Draft the fix',

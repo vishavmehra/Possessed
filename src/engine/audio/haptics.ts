@@ -1,7 +1,8 @@
 /**
- * Haptic possession: short `navigator.vibrate` patterns for exactly three meanings.
+ * Haptic possession: short `navigator.vibrate` patterns for exactly four meanings.
  *
- *   wake    the creature wakes in AR (a two-beat heartbeat)
+ *   wake    the creature wakes (a two-beat heartbeat)
+ *   lock    the creature climbs onto the tracked label in AR (one firm tap)
  *   vote    the Arena room accepted this phone's vote (one short tap)
  *   strike  the host strikes Midnight (a rising rumble, about a third of a second)
  *
@@ -20,7 +21,7 @@
  */
 import { useSession } from '@/state/session'
 
-export const HAPTIC_MEANINGS = ['wake', 'vote', 'strike'] as const
+export const HAPTIC_MEANINGS = ['wake', 'lock', 'vote', 'strike'] as const
 export type HapticMeaning = (typeof HAPTIC_MEANINGS)[number]
 
 /** Vibrate / pause durations in milliseconds, starting with a vibration (the Vibration API convention). */
@@ -29,11 +30,12 @@ export type HapticPattern = readonly number[]
 /** Full-strength patterns. Odd length (ends on a vibration), every entry positive, total <= MAX_HAPTIC_MS. */
 export const HAPTIC_PATTERNS: Readonly<Record<HapticMeaning, HapticPattern>> = Object.freeze({
   wake: Object.freeze([14, 90, 26]),
+  lock: Object.freeze([32]),
   vote: Object.freeze([35]),
   strike: Object.freeze([60, 40, 60, 40, 140]),
 })
 
-/** The single pulse that stands in for `wake` and `vote` under reduced motion. */
+/** The single pulse that stands in for `wake`, `lock` and `vote` under reduced motion. */
 export const HAPTIC_SOFT_PULSE: HapticPattern = Object.freeze([15])
 
 /** No pattern may run longer than this; a long buzz is a nuisance, not a cue. */

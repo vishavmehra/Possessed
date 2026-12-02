@@ -98,6 +98,8 @@ export interface ArStageProps extends Live {
   facing?: 'environment' | 'user'
   /** Hold It Up: measured glare of the raw video (0..1), sampled about 4 times a second while set */
   onGlare?: (glare: number) => void
+  /** Hold It Up: fraction of the frame the tracked label fills (null when lost), about 4 times a second */
+  onTargetSize?: (size: number | null) => void
   onStatus: (s: ArStatus) => void
   onEvent?: (e: ArEvent) => void
   /** Sample feed: track this rendered label picture instead of opening the camera (sampleFeed.ts). Needs mode 'track'. */
@@ -107,12 +109,12 @@ export interface ArStageProps extends Live {
   className?: string
 }
 
-export default function ArStage({ creature, product, mode, target, placement, fit, attempt, facing = 'environment', onGlare, onStatus, onEvent, sample, onSampleError, className, ...live }: ArStageProps) {
+export default function ArStage({ creature, product, mode, target, placement, fit, attempt, facing = 'environment', onGlare, onTargetSize, onStatus, onEvent, sample, onSampleError, className, ...live }: ArStageProps) {
   const ar = useArSession()
   const liveRef = useRef<Live>(live)
   liveRef.current = live
-  const latest = useRef({ placement, onEvent, fit, onSampleError })
-  latest.current = { placement, onEvent, fit, onSampleError }
+  const latest = useRef({ placement, onEvent, fit, onSampleError, onTargetSize })
+  latest.current = { placement, onEvent, fit, onSampleError, onTargetSize }
 
   useEffect(() => {
     let cancelled = false
@@ -127,6 +129,7 @@ export default function ArStage({ creature, product, mode, target, placement, fi
         facing,
         creature: creatureFactory(creature, product, liveRef, mode),
         onEvent: (e) => latest.current.onEvent?.(e),
+        onTargetSize: (s) => latest.current.onTargetSize?.(s),
       })
     if (sample) {
       // the rendered label replaces the camera for this one session; the tracker, target and anchor stay real

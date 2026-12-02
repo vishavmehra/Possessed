@@ -167,7 +167,7 @@ export function QrSeal({ product, seal, barOwnsDownload = false }: { product: Pr
         )}
       </div>
 
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <div className="grid size-40 shrink-0 place-items-center rounded-sticker border-3 border-ink bg-bone shadow-hard">
           {seal.qr ? (
             <img src={seal.qr.pngDataUrl} alt={`QR code that opens ${seal.url}`} className="block size-full rounded-sticker" />

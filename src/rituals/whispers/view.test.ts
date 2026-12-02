@@ -6,7 +6,8 @@ import { DEMO_PRODUCTS } from '@/data/demoCrypt'
 import { contrastRatio, midnightPalette, palette } from '@/styles/tokens'
 import { C } from './copy'
 import { NEEDS_FACT_PLACEHOLDER, draftWhisperFix } from '@shared/whispers/fix'
-import { UI_CATEGORIES, categoryOf, cleanCopy, csvName, fixSegments, focalInsight, freshByTopic, labelAsPhrase, langAttr, langOfText, liveStatusText, niceMax, pickDataset, toBars, toConcernRows, unleashFixTarget, wallRows } from './view'
+import { parseIncomingBrief, qaUnlocked } from '@/rituals/unleash/reelOps'
+import { UI_CATEGORIES, categoryOf, cleanCopy, csvName, fixSegments, focalInsight, freshByTopic, labelAsPhrase, langAttr, langOfText, liveStatusText, LIVE_IDS_PER_POLL, niceMax, pickPollIds, pickDataset, toBars, toConcernRows, unleashFixTarget, wallRows } from './view'
 
 const reader = createWhisperReader(DEMO_WHISPERS, whisperFacts(DEMO_PRODUCTS))
 const all = reader.insights()
@@ -309,14 +310,45 @@ describe('Whisper-to-Fix wiring', () => {
     expect(fields.length).toBeGreaterThan(0)
     for (const l of fields) expect(fixSegments(l.text, NEEDS_FACT_PLACEHOLDER).some((s) => s.kind === 'slot')).toBe(true)
     expect(unleashFixTarget(fix, undefined)).toBeNull()
+    expect(fix.reel).not.toBeNull()
     if (fix.reel) {
       const t = unleashFixTarget(fix, 'creature-1')
       expect(t).not.toBeNull()
       expect(t!.to).toBe('/unleash?creature=creature-1&format=customer_qa')
-      expect(t!.state.whispersBrief.text).toBe(fix.reel.brief)
-      expect(t!.state.whispersBrief.productId).toBe(gap.productId)
+      expect(t!.state.reelBrief).toBe(fix.reel)
+      expect(t!.state.productId).toBe(gap.productId)
+      // contract with Unleash: the state it receives unlocks Customer Q&A with the vetted lines
+      const b = parseIncomingBrief(t!.state)
+      expect(b?.source).toBe('whisper-fix')
+      expect(b?.lines).not.toBeNull()
+      expect(qaUnlocked(b)).toBe(true)
+      expect(b?.creatureId).toBe('creature-1')
     }
     expect(unleashFixTarget({ ...fix, reel: null }, 'creature-1')).toBeNull()
+  })
+})
+
+describe('pickPollIds (Live poll pacing)', () => {
+  const ids = Array.from({ length: 15 }, (_, i) => `p${i}`)
+  it('never asks more than LIVE_IDS_PER_POLL products, no repeats, and reaches every product', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 40 }), fc.subarray(ids), fc.integer({ min: 0, max: 500 }), (n, hotList, start) => {
+        const all = ids.slice(0, n)
+        const hot = new Set(hotList)
+        const seen = new Set<string>()
+        for (let c = start; c < start + all.length + 2; c++) {
+          const pick = pickPollIds(all, hot, c)
+          expect(pick.length).toBeLessThanOrEqual(LIVE_IDS_PER_POLL)
+          expect(new Set(pick).size).toBe(pick.length)
+          for (const p of pick) expect(all).toContain(p)
+          pick.forEach((p) => seen.add(p))
+        }
+        expect(seen.size).toBe(all.length)
+      }),
+    )
+  })
+  it('a product with live rows on this device is asked every poll when few are hot', () => {
+    for (let c = 0; c < 10; c++) expect(pickPollIds(ids, new Set(['p7']), c)).toContain('p7')
   })
 })
 
@@ -358,6 +390,11 @@ describe('Live wall helpers', () => {
         },
       ),
     )
+  })
+  it('a 429 reads as the router slowing us down, not as the router being unreachable', () => {
+    const t = liveStatusText({ phase: 'waiting', source: 'offline', failures: 1, nextPollInMs: 10_000, lastError: 'rate_limited' })
+    expect(t).toBe('The router asked us to slow down. Retrying in 10 s.')
+    expect(liveStatusText({ phase: 'waiting', source: 'offline', failures: 1, nextPollInMs: 10_000, lastError: 'network' })).toMatch(/^Router unreachable/)
   })
   it('live copy has no em dash', () => {
     const strings = [...Object.values(C.live), ...Object.values(C.fix)].map((v) => (typeof v === 'function' ? (v as (...a: never[]) => string)(...([3, 1] as never[])) : v))

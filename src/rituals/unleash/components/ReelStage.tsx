@@ -15,7 +15,7 @@ import { ensureReelFonts } from '@/engine/reel/fonts'
 import { ReelPreview } from '@/engine/reel/ReelPreview'
 import { useReducedMotion } from '@/state/session'
 import { cardFor } from '../formats'
-import { fmtBytes, fmtSec, HOOK_LABEL, pickPosterGroup } from '../reelOps'
+import { audioRowLabel, fmtBytes, fmtSec, HOOK_LABEL, pickPosterGroup } from '../reelOps'
 import { QUALITY, type Unleash } from '../useUnleash'
 import { ExportProgress } from './OutputPanels'
 import { posterTimeMs, ReelDeck } from './ReelDeck'
@@ -376,7 +376,7 @@ function fileRows(u: Unleash): [string, string][] | null {
     ['Frames', `${r.validation.measuredFrames} of ${r.validation.expectedFrames}`],
     ['Picture', `${r.width} x ${r.height}`],
     ['Size', fmtBytes(r.byteLength)],
-    ['Audio', r.hasAudio ? (u.plan?.audio.dialogueMode === 'none' ? 'Music + effects' : 'Voice + music') : 'None'],
+    ['Audio', audioRowLabel(r.hasAudio, u.exp.audioParts)],
   ]
 }
 

@@ -24,7 +24,8 @@ export function PossessionMeter({ className }: { className?: string }) {
         className,
       )}
     >
-      <span aria-hidden className="font-mono text-[10px] uppercase leading-none tracking-[0.2em] text-bone/80">
+      {/* very narrow phones: the caption steps aside so the Judge's Path tag never overlaps the gauge (aria-label still names it) */}
+      <span aria-hidden className="font-mono text-[10px] uppercase leading-none tracking-[0.2em] text-bone/80 max-[389px]:hidden">
         Possessed
       </span>
       <span aria-hidden className="relative h-2.5 w-20 overflow-hidden rounded-full border-2 border-bone/70 bg-void sm:w-28">

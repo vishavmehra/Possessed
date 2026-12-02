@@ -158,6 +158,16 @@ export function useAsk(o: { creature: Creature; product: Product; brand: BrandPr
           try {
             await db.whispers.put(w)
             const res = await spirit.logWhisper({ productId: w.productId, question: w.question, answer: w.answer, language: w.language, topicId: w.topicId })
+            // one question, one row: take the router's id so the Live wall's poll recognises this row instead of storing a second copy
+            const rid = res.data.stored ? res.data.id : undefined
+            if (rid && rid !== w.id) {
+              await db
+                .transaction('rw', db.whispers, async () => {
+                  await db.whispers.delete(w.id)
+                  await db.whispers.put({ ...w, id: rid })
+                })
+                .catch(() => undefined)
+            }
             patchLine(aid, (l) => ({ meta: { ...l.meta!, whisper: res.data.stored ? 'shared' : 'local' } }))
           } catch {
             patchLine(aid, (l) => ({ meta: { ...l.meta!, whisper: 'failed' } }))

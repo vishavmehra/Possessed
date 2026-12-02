@@ -6,6 +6,7 @@
  *   ensureBrandsLoaded()                  await before the first synchronous read (non-React callers)
  *   resolveBrandFor(product)              product.brandId first, then the active brand
  *   getBrandKit(id)                       logo, palette, tagline, CTA, language (local; never sent to the router)
+ *   ctaOptions(kit)                       the default CTA plus the brand's CTA templates, for one-tap picks
  *   toReelBrand(profile, kit)             the four fields the reel end card draws
  *
  * Storage is injected so the logic is unit-tested without IndexedDB (brandStore.test.ts).
@@ -16,7 +17,7 @@ import type { BrandProfile } from '@shared/schemas'
 import { normalise, toBrandProfile, toKit, validateDraft, type BrandDraft, type BrandKit, type Problem } from './brandDraft'
 import { dexieStorage } from './brandStorage'
 
-export { toReelBrand } from './brandDraft'
+export { ctaOptions, toReelBrand } from './brandDraft'
 export type { BrandKit } from './brandDraft'
 
 /* ───────────────────────── storage contract ───────────────────────── */

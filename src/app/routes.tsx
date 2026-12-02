@@ -23,8 +23,11 @@ export const router = createBrowserRouter([
       { path: 'haunt/:creatureId', lazy: page(() => import('@/rituals/haunt/HauntPage')) },
       // docs/06 §8.3 short QR path
       { path: 'h/:creatureId', lazy: page(() => import('@/rituals/haunt/HauntPage')) },
+      // F31 public shared reel (docs/06 §7.10)
+      { path: 'r/:reelId', lazy: page(() => import('@/rituals/share/SharePage')) },
       { path: 'whispers', lazy: page(() => import('@/rituals/whispers/WhispersPage')) },
       { path: 'seance', lazy: page(() => import('@/rituals/seance/SeancePage')) },
+      { path: 'shelf', lazy: page(() => import('@/rituals/shelf/ShelfPage')) },
       { path: 'codex', lazy: page(() => import('@/rituals/codex/CodexPage')) },
       { path: 'brand', lazy: page(() => import('@/rituals/brand/BrandPage')) },
       { path: 'arena', lazy: page(() => import('@/rituals/arena/ArenaPage')) },

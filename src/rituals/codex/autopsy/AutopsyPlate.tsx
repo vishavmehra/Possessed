@@ -55,7 +55,8 @@ export function AutopsyPlate({ layer, product }: { layer: AvailableLayer; produc
   let art: ReactNode = null
   switch (layer.id) {
     case 'photo':
-      art = photo ? <image href={photo} width={W} height={H} preserveAspectRatio="xMidYMid meet" /> : null
+      // drawn outside the cutout-shaped viewBox (below): the photo has its own aspect and should fill the plate
+      art = null
       break
     case 'mask': {
       const href = storedMask ?? derivedMask
@@ -114,15 +115,22 @@ export function AutopsyPlate({ layer, product }: { layer: AvailableLayer; produc
       data-autopsy-layer={layer.id}
       aria-hidden
     >
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-x-[8%] top-[8%] bottom-[16%] h-[76%] w-[84%] overflow-visible">
-        {art}
-      </svg>
+      {layer.id === 'photo' ? (
+        photo && <img src={photo} alt="" draggable={false} className="absolute inset-x-[8%] top-[8%] h-[64%] w-[84%] object-contain sm:h-[76%]" />
+      ) : (
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-x-[8%] top-[8%] h-[64%] w-[84%] overflow-visible sm:h-[76%]">
+          {art}
+        </svg>
+      )}
       <div className="paper absolute top-4 left-4 max-w-[min(17rem,calc(100%-9rem))] rotate-[-1.2deg] rounded-stamp px-3 py-2 text-void shadow-hard-sm">
         <span className="tape" data-pos="tl" aria-hidden />
         <p className="font-mono text-label font-bold uppercase tracking-label">{LAYER_LABEL[layer.id]}</p>
         {stat && <p className="font-mono text-micro uppercase tabular-nums">{stat}</p>}
-        <p className="mt-1 border-t border-dashed border-ink/50 pt-1 text-micro leading-4">{sourceLine(layer)}</p>
+        <p className="mt-1 hidden border-t border-dashed border-ink/50 pt-1 text-micro leading-4 sm:block">{sourceLine(layer)}</p>
       </div>
+      {/* small screens: the source line sits under the art (which gives up the bottom of the plate for it), clear of the
+          specimen name that overlaps the stage's last 36 px, so the label never hides the top of the creature */}
+      <p className="absolute inset-x-4 bottom-11 text-center text-micro leading-4 text-ash sm:hidden">{sourceLine(layer)}</p>
     </motion.div>
   )
 }

@@ -206,10 +206,24 @@ export function EndCardSection({ draft, update, errors }: SectionProps) {
       <Field label="Tagline" hint="One line under the brand name on the reel end card." error={errors['brand-tagline']} aside={`${draft.tagline.length}/${LIMITS.tagline}`}>
         <Input id="brand-tagline" value={draft.tagline} maxLength={LIMITS.tagline} placeholder="Every plate deserves a scene." onChange={(e) => update({ tagline: e.target.value })} />
       </Field>
-      <Field label="Button text" hint="The call to action on the end card." error={errors['brand-cta']} aside={`${draft.cta.length}/${LIMITS.cta}`}>
+      <Field label="Button text" hint="The default call to action on the end card." error={errors['brand-cta']} aside={`${draft.cta.length}/${LIMITS.cta}`}>
         <Input id="brand-cta" value={draft.cta} maxLength={LIMITS.cta} placeholder="Meet the sauce" onChange={(e) => update({ cta: e.target.value })} />
       </Field>
-      <p className="text-small text-dust">The exported reel draws the name, tagline, button text and primary colour. The logo is stored but not drawn on reels yet.</p>
+      <Field label="More calls to action" hint="Templates the Unleash brief offers as one-tap picks. Each one is checked against your banned words when the reel is written." aside={`${draft.ctaTemplates.length}/${LIMITS.ctaTemplates}`}>
+        <ChipListInput
+          id="brand-cta-templates"
+          values={draft.ctaTemplates}
+          onChange={(ctaTemplates) => update({ ctaTemplates })}
+          max={LIMITS.ctaTemplates}
+          maxLen={LIMITS.cta}
+          noun="call to action"
+          refuse={(v) => (v.trim().toLowerCase() === draft.cta.trim().toLowerCase() ? 'That is already the button text.' : null)}
+          placeholder="Scan the pack, then Enter"
+          chipTone="ecto"
+          emptyNote="No templates yet. Unleash uses the button text."
+        />
+      </Field>
+      <p className="text-small text-dust">The exported reel draws the name, tagline, the call to action and the primary colour. The logo is stored but not drawn on reels yet.</p>
     </>
   )
 }
@@ -218,9 +232,9 @@ export function ApprovalSection({ draft, update }: SectionProps) {
   return (
     <div className="flex items-start justify-between gap-5">
       <label htmlFor="brand-approval" className="flex min-w-0 cursor-pointer flex-col gap-1.5 coarse:min-h-11">
-        <span className="font-sans text-body font-semibold text-bone">Hold marketing content for my approval</span>
+        <span className="font-sans text-body font-semibold text-bone">Hold reels for my approval</span>
         <span className="text-small text-ash">
-          Reels and calling cards are marked as drafts until a person approves them. Live shopper replies cannot wait in a queue, so the checker rewrites an unsupported answer instead.
+          Every reel exported in Unleash starts as a draft. Someone sends it for review, then a person approves it, rejects it or asks for changes with a reason. Only approved reels can be downloaded or shared. Live shopper replies cannot wait in a queue, so the checker rewrites an unsupported answer instead.
         </span>
       </label>
       <Switch id="brand-approval" checked={draft.requireHumanApproval} onCheckedChange={(v) => update({ requireHumanApproval: v })} className="relative mt-0.5 focus-visible:outline-solid coarse:after:absolute coarse:after:-inset-2 coarse:after:content-['']" />
@@ -233,6 +247,6 @@ export const sectionSummary = {
   voice: (d: BrandDraft) => `${plural(d.rules.filter((r) => r.trim()).length, 'rule')} · ${plural(d.approvedPhrases.length, 'phrase')}`,
   guardrails: (d: BrandDraft) => `${d.bannedWords.length} banned · ${plural(d.restrictions.filter((r) => r.trim()).length, 'restriction')}`,
   facts: (d: BrandDraft) => plural(d.facts.filter((f) => f.key.trim() || f.value.trim()).length, 'fact'),
-  endcard: (d: BrandDraft) => d.tagline.trim() || 'No tagline',
+  endcard: (d: BrandDraft) => `${d.tagline.trim() || 'No tagline'} · ${plural(d.ctaTemplates.length + (d.cta.trim() ? 1 : 0), 'CTA')}`,
   approval: (d: BrandDraft) => (d.requireHumanApproval ? 'On' : 'Off'),
 } satisfies Record<SectionId, (d: BrandDraft) => string>

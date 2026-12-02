@@ -27,6 +27,8 @@ import {
   sampleScript,
   scriptRequestFor,
   setLine,
+  audioRowLabel,
+  voiceIdentity,
   voiceKey,
   type VariantLike,
 } from './reelOps'
@@ -314,6 +316,23 @@ describe('voiceKey', () => {
     expect(voiceKey(s, ['gym-bro'], false)).not.toBe(k)
     expect(voiceKey(s, ['dramatic-diva'], true)).not.toBe(k)
     expect(voiceKey({ ...s, language: 'hi' }, ['dramatic-diva'], false)).not.toBe(k)
+  })
+  it('a creature tuned in Possess (sliders, rate, pitch, cursed) records a different voice', () => {
+    const c = DEMO_CREATURES[0]
+    const id = voiceIdentity(c)
+    expect(voiceIdentity({ ...c })).toBe(id)
+    expect(voiceIdentity({ ...c, sliders: { ...c.sliders, drama: (c.sliders.drama + 10) % 100 } })).not.toBe(id)
+    expect(voiceIdentity({ ...c, voiceConfig: { ...c.voiceConfig, rate: c.voiceConfig.rate === 1 ? 1.2 : 1 } })).not.toBe(id)
+    expect(voiceIdentity({ ...c, voiceConfig: { ...c.voiceConfig, pitch: c.voiceConfig.pitch === 1 ? 1.2 : 1 } })).not.toBe(id)
+    expect(voiceIdentity({ ...c, cursedVariant: !c.cursedVariant })).not.toBe(id)
+  })
+})
+describe('audioRowLabel (exported file Audio row)', () => {
+  it('names only what was mixed in', () => {
+    expect(audioRowLabel(true, { voice: true, music: false, sfx: false })).toBe('Voice')
+    expect(audioRowLabel(true, { voice: true, music: true, sfx: true })).toBe('Voice + Music + Effects')
+    expect(audioRowLabel(true, { voice: false, music: false, sfx: false })).toBe('Silent')
+    expect(audioRowLabel(false, { voice: true, music: true, sfx: true })).toBe('None')
   })
 })
 describe('shouldReport (export progress throttle)', () => {

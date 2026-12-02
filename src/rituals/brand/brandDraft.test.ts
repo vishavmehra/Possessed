@@ -10,6 +10,7 @@ import {
   MODEL_REACH,
   PHRASE_PREFIX,
   approvedPhraseProblem,
+  ctaOptions,
   defaultKit,
   draftFromStored,
   emptyDraft,
@@ -43,6 +44,7 @@ const draftArb: fc.Arbitrary<BrandDraft> = fc.record({
   ),
   tagline: fc.stringMatching(/^[A-Za-z ]{0,40}$/),
   cta: fc.stringMatching(/^[A-Za-z ]{0,20}$/),
+  ctaTemplates: fc.array(fc.stringMatching(/^[A-Za-z][A-Za-z ]{2,30}$/), { maxLength: 8 }),
   primary: fc.constantFrom('#b6ff3b', '#FF2E63', '#101010'),
   secondary: fc.constantFrom('#8b5cf6', '#FF7A1A'),
   logo: fc.constant(null),
@@ -160,6 +162,18 @@ describe('toReelBrand / kit', () => {
     expect(parseKit({ v: 2 })).toMatchObject({ invalid: true, kit: { v: 1, language: 'en' } })
     expect(parseKit(undefined).invalid).toBe(false)
     expect(parseKit(defaultKit()).invalid).toBe(false)
+  })
+
+  it('CTA templates (F54): kits saved before templates still parse, and the options list the default first, deduped', () => {
+    const { ctaTemplates: _drop, ...old } = defaultKit()
+    void _drop
+    expect(parseKit({ ...old, cta: 'Meet the sauce' })).toMatchObject({ invalid: false, kit: { cta: 'Meet the sauce', ctaTemplates: [] } })
+    const kit = toKit({ ...exampleDraft('b'), ctaTemplates: ['Scan the bottle', 'scan the bottle', 'Meet the sauce', 'Squeeze the drama'] }, undefined)
+    expect(kit.ctaTemplates).toEqual(['Scan the bottle', 'Meet the sauce', 'Squeeze the drama'])
+    expect(ctaOptions(kit)).toEqual(['Meet the sauce', 'Scan the bottle', 'Squeeze the drama'])
+    expect(ctaOptions({ cta: '', ctaTemplates: [] })).toEqual([])
+    expect(ctaOptions(undefined)).toEqual([])
+    expect(toKit({ ...exampleDraft('b'), ctaTemplates: Array.from({ length: 9 }, (_, i) => `Call ${i}`) }, undefined).ctaTemplates).toHaveLength(LIMITS.ctaTemplates)
   })
 })
 

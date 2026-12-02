@@ -91,6 +91,7 @@ export function LiveWall({
           </form>
         )}
         {wall.saveError && <p className="text-small text-candy">{C.live.saveFailed}</p>}
+        {wall.truncated && <p className="text-small text-dust">{C.live.truncated}</p>}
 
         {status.enabled &&
           (rows.length > 0 || (status.phase !== 'blocked' && status.source !== 'offline')) &&
@@ -141,6 +142,25 @@ export function LiveWall({
               })}
             </ol>
           ))}
+      </Panel>
+    </section>
+  )
+}
+
+/** Demo data source: the wall itself never shows sample data, so a compact way in sits where it would be. */
+export function LiveTeaser({ onListen }: { onListen: () => void }) {
+  const hid = useId()
+  return (
+    <section aria-labelledby={hid}>
+      <Panel padding="md" className="flex flex-col items-start gap-3">
+        <h2 id={hid} className="flex items-center gap-2.5 font-sans text-heading text-bone">
+          <span aria-hidden className="inline-block size-2 rounded-full border border-ecto" />
+          {C.live.title}
+        </h2>
+        <p className="max-w-[62ch] text-small text-ash">{C.live.teaser}</p>
+        <StickerButton variant="secondary" size="sm" onClick={onListen} className="coarse:min-h-11">
+          {C.live.toggle}
+        </StickerButton>
       </Panel>
     </section>
   )

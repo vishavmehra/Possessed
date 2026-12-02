@@ -14,6 +14,8 @@ export interface MatchmakerOptions {
   includeFusions?: boolean
   /** Creature id pairs to leave out (for example fusions the user already made). Order inside a pair is irrelevant. */
   excludePairs?: ReadonlyArray<readonly [string, string]>
+  /** Only pairs with this creature (for example the one already on the table). Ignored when it is not a candidate. */
+  mustInclude?: string
 }
 
 export interface SignalScores {
@@ -80,8 +82,8 @@ export const DOMAIN_KEYWORDS: Readonly<Record<UseDomain, readonly string[]>> = {
   food: ['fries', 'sandwich', 'snack', 'condiment', 'meal', 'cook', 'eat', 'sauce', 'noodle', 'bread', 'chip', 'spice', 'biscuit', 'chocolate'],
   drink: ['drink', 'coffee', 'tea ', 'tea,', 'tea.', 'sip', 'beverage', 'juice', 'soda', 'energy', 'water', 'mug', 'cup', 'can '],
   fitness: ['gym', 'workout', 'sport', 'run', 'training', 'exercise', 'fitness', 'sneaker', 'protein'],
-  comfort: ['nap', 'rest', 'sleep', 'cozy', 'cosy', 'relax', 'patient', 'gift', 'calm', 'blanket', 'pillow'],
-  beauty: ['skin', 'hair', 'lip', 'cream', 'soap', 'perfume', 'cosmetic', 'shampoo', 'makeup', 'lotion'],
+  comfort: ['nap', 'rest', 'sleep', 'cozy', 'cosy', 'relax', 'gift', 'calm', 'blanket', 'pillow'],
+  beauty: ['skin', 'hair', 'lip', 'face cream', 'hand cream', 'soap', 'perfume', 'cosmetic', 'shampoo', 'makeup', 'lotion'],
   tech: ['phone', 'charge', 'laptop', 'headphone', 'speaker', 'cable', 'gadget', 'battery', 'power bank', 'earbud'],
   travel: ['travel', 'trip', 'bag', 'commute', 'outdoor', 'camp', 'hike', 'luggage', 'backpack'],
   home: ['clean', 'kitchen', 'home', 'detergent', 'laundry', 'dish', 'household', 'tidy'],
@@ -157,13 +159,27 @@ function contentWords(s: string | undefined): Set<string> {
 
 /* ───────────────────────── Scoring helpers ───────────────────────── */
 
+/**
+ * A keyword matches at the START of a word ("run" finds "running", never "crunchy"; "eat" never "great"). A keyword
+ * written with a trailing space or punctuation ("tea ", "can ") must be the whole word ("tea" but not "team").
+ */
+const keywordPattern = (k: string): RegExp => {
+  const stem = k.trim().replace(/[.,]+$/, '')
+  const whole = stem !== k
+  const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`\\b${escaped}${whole ? '\\b' : ''}`)
+}
+const DOMAIN_PATTERNS = Object.fromEntries(
+  (Object.keys(DOMAIN_KEYWORDS) as UseDomain[]).map((d) => [d, DOMAIN_KEYWORDS[d].map(keywordPattern)]),
+) as Record<UseDomain, RegExp[]>
+
 /** Use-case domains detected in a product, in a fixed order. */
 export function useCaseDomains(product: Product): UseDomain[] {
   const id = product.identity
   const text = ` ${norm(id?.likelyUse)} ${norm(id?.category ?? product.category)} ${norm(product.name)} `
   const found: UseDomain[] = []
   for (const domain of Object.keys(DOMAIN_KEYWORDS) as UseDomain[]) {
-    if (DOMAIN_KEYWORDS[domain].some((k) => text.includes(k))) found.push(domain)
+    if (DOMAIN_PATTERNS[domain].some((re) => re.test(text))) found.push(domain)
   }
   return found
 }
@@ -374,11 +390,13 @@ export function suggestPairings(
     candidates.push({ creature: c, product })
   }
 
+  const must = options.mustInclude && candidates.some((c) => c.creature.id === options.mustInclude) ? options.mustInclude : undefined
   const scored: Pairing[] = []
   for (let i = 0; i < candidates.length; i++) {
     for (let j = i + 1; j < candidates.length; j++) {
       const x = candidates[i]
       const y = candidates[j]
+      if (must && x.creature.id !== must && y.creature.id !== must) continue
       if (excluded.has(pairKey(x.creature.id, y.creature.id))) continue
       const ctx: PairContext = { a: x.creature, b: y.creature, productA: x.product, productB: y.product }
       const signals = scoreSignals(ctx)

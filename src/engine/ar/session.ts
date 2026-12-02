@@ -26,7 +26,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { ImageRef } from '@shared/schemas'
-import { CameraError, classifyCameraError, openCamera, sizeVideoForTracker, stopStream } from './camera'
+import { CameraError, classifyCameraError, openCamera, projectedTargetSize, sizeVideoForTracker, stopStream } from './camera'
 import { ArEngineLoadError, loadMindAr, type MindArController } from './mindar'
 import { copyPose, createPose, poseFromMatrix, poseToMatrix, smoothPoseToward, DEFAULT_SMOOTHING, type SmoothOptions } from './pose'
 import { computePassthroughLayout, computePlacement, fitScale, resolvePlacement, type FitOptions } from './placement'
@@ -84,6 +84,11 @@ export interface ArSessionOptions {
   /** frames the tracker must see/miss before found/lost (library defaults 5/5) */
   warmupFrames?: number
   missFrames?: number
+  /**
+   * Hold It Up: how much of the frame the tracked label fills (projectedTargetSize, 0..1), at most 4 times a second
+   * while tracking; null once the label is lost.
+   */
+  onTargetSize?: (size: number | null) => void
 }
 
 export interface ArSession {
@@ -198,6 +203,8 @@ export function createArSession(options: ArSessionOptions): ArSession {
   const currentPose = createPose()
   let havePose = false
   let lastMatrixAt = 0
+  let lastSizeAt = -Infinity
+  let sizeKnown = false
   let targetSize = { w: 1, h: 1 }
   let projection: number[] = controllerProjectionMatrix(1280, 720)
   let frames = 0
@@ -294,12 +301,19 @@ export function createArSession(options: ArSessionOptions): ArSession {
           return
         }
         if (u.worldMatrix === null) {
+          if (sizeKnown) options.onTargetSize?.(null)
+          sizeKnown = false
           dispatchTrack({ type: 'lost', now: nowMs() })
           return
         }
         tmpMatrix.fromArray(u.worldMatrix).multiply(postMatrix)
         poseFromMatrix(tmpMatrix, targetPose)
         lastMatrixAt = nowMs()
+        if (options.onTargetSize && lastMatrixAt - lastSizeAt >= 250) {
+          lastSizeAt = lastMatrixAt
+          sizeKnown = true
+          options.onTargetSize(projectedTargetSize(tmpMatrix.elements, projection, targetSize.w / targetSize.h))
+        }
         // First lock, or re-found after the creature fully dissolved: snap, do not glide from the old spot.
         if (!havePose || machine.phase === 'searching') {
           copyPose(targetPose, currentPose)

@@ -76,8 +76,8 @@ export function layerCaption(layer: Extract<AutopsyLayer, { status: 'available' 
   switch (layer.id) {
     case 'photo': {
       line = ctx.keepOriginal
-        ? 'Your photo, cropped to the product box. It is saved with the specimen.'
-        : 'Your photo, cropped to the product box. It is not saved unless Keep original is on.'
+        ? 'Your photo, cropped here to the product box. The whole photo is saved with the specimen.'
+        : 'Your photo, cropped here to the product box. It is not saved unless Keep original is on.'
       alt = 'Original photo, cropped to the product'
       break
     }

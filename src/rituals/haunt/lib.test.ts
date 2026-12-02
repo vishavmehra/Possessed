@@ -22,7 +22,6 @@ import {
   trackingCopy,
   PREBAKED_LABEL_SLUGS,
   defaultHoldUpSubject,
-  hapticPattern,
   prebakedLabel,
   questionLogged,
   receiptSummary,
@@ -171,18 +170,6 @@ describe('haunt lib', () => {
         expect(s).not.toContain('\u2014')
       }),
       { seed: 20261127, numRuns: 200 },
-    )
-  })
-
-  it('haptics: silent when muted, one soft pulse under reduced motion, short patterns otherwise', () => {
-    fc.assert(
-      fc.property(fc.constantFrom('wake', 'lock' as const), fc.boolean(), fc.boolean(), (m, muted, reducedMotion) => {
-        const p = hapticPattern(m, { muted, reducedMotion })
-        if (muted) return p === null
-        if (reducedMotion) return p !== null && p.length === 1
-        return p !== null && p.length % 2 === 1 && p.reduce((a, b) => a + b, 0) <= 200 && p.every((n) => n > 0)
-      }),
-      { seed: 20261127, numRuns: 100 },
     )
   })
 

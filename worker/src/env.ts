@@ -26,6 +26,33 @@ export interface D1Database {
   prepare(query: string): D1PreparedStatement
 }
 
+/** structural subset of Cloudflare R2 (only what worker/src/reels uses) */
+export interface R2HTTPMetadata {
+  contentType?: string
+  cacheControl?: string
+}
+export interface R2Object {
+  key: string
+  size: number
+  httpEtag: string
+  uploaded: Date
+  customMetadata?: Record<string, string>
+  httpMetadata?: R2HTTPMetadata
+}
+export interface R2ObjectBody extends R2Object {
+  body: ReadableStream<Uint8Array>
+}
+export interface R2Bucket {
+  put(
+    key: string,
+    value: ArrayBuffer | Uint8Array,
+    options?: { httpMetadata?: R2HTTPMetadata; customMetadata?: Record<string, string> },
+  ): Promise<R2Object | null>
+  get(key: string, options?: { range?: { offset: number; length: number } }): Promise<R2ObjectBody | null>
+  head(key: string): Promise<R2Object | null>
+  delete(key: string): Promise<void>
+}
+
 export interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
 }
@@ -83,4 +110,6 @@ export interface Env {
   SPIRIT_DB?: D1Database
   /** Haunted Arena Durable Object namespace (see wrangler.toml); without it /arena/new answers 503 and the browser uses local mode */
   ARENA_ROOM?: DurableObjectNamespaceLike
+  /** shared reel MP4s (R2 bucket possessed-reels, worker/src/reels); without it /reels/* answers 503 "sharing unavailable" */
+  REELS?: R2Bucket
 }

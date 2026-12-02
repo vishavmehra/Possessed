@@ -93,11 +93,11 @@ export function AppShell() {
             <div className="pointer-events-auto flex min-w-0 items-center gap-2">
               {showChip && specimen.creature && (
                 <>
-                  <span className={pathActive ? 'hidden 2xl:inline-flex' : 'hidden sm:inline-flex'}>
+                  <span className={pathActive ? 'hidden min-[1760px]:inline-flex' : 'hidden sm:inline-flex'}>
                     <SpecimenChip creature={specimen.creature} product={specimen.product} />
                   </span>
-                  {/* while the path is on, the ticket shares the HUD's free left space: the chip goes thumbnail-only below 2xl, and on phones the ticket takes its slot */}
-                  <span className={pathActive ? 'hidden sm:inline-flex 2xl:hidden' : 'inline-flex sm:hidden'}>
+                  {/* while the path is on, the ticket shares the HUD's free left space: the chip goes thumbnail-only below 1760px (common laptop widths), and on phones the ticket takes its slot */}
+                  <span className={pathActive ? 'hidden sm:inline-flex min-[1760px]:hidden' : 'inline-flex sm:hidden'}>
                     <SpecimenChip creature={specimen.creature} product={specimen.product} compact />
                   </span>
                 </>
@@ -148,7 +148,10 @@ export function AppShell() {
   )
 }
 
-/** Secondary rooms (desktop HUD). Icons + labels at xl, icons with tooltips below. Mobile: in the dock's More sheet. */
+/**
+ * Secondary rooms (desktop HUD). Seven rooms: icons + labels from 1700px, icons with tooltips below, so on common
+ * laptop widths (1280 to 1536) the nav never covers the specimen chip or the Judge's Path tag. Mobile: the dock's More sheet.
+ */
 function RoomsNav({ pathname }: { pathname: string }) {
   const active = currentRoom(pathname)
   return (
@@ -167,7 +170,7 @@ function RoomsNav({ pathname }: { pathname: string }) {
               )}
             >
               <Sigil name={room.sigil} size={18} />
-              <span className="hidden xl:inline">{room.label}</span>
+              <span className="hidden min-[1700px]:inline">{room.label}</span>
             </Link>
           </WithTooltip>
         )

@@ -30,6 +30,16 @@ describe('suggestFor', () => {
     }
   })
 
+  it('with one creature already on the table, every suggestion includes it', () => {
+    const anchor = SHELF[SHELF.length - 1].creature.id
+    const s = suggestFor(SHELF, ready, anchor)
+    expect(s).toHaveLength(3)
+    for (const x of s) expect([x.a.creature.id, x.b.creature.id]).toContain(anchor)
+    // an anchor that cannot be placed (missing cutout) falls back to the shelf's top pairs
+    const gone = SHELF[SHELF.length - 1].product.id
+    expect(suggestFor(SHELF, (pid) => (pid === gone ? 'missing' : 'ready'), anchor)).toHaveLength(3)
+  })
+
   it('leaves out creatures whose cutout is missing', () => {
     const gone = SHELF[0].product.id
     const s = suggestFor(SHELF, (pid) => (pid === gone ? 'missing' : 'ready'))

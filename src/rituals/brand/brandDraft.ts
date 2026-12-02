@@ -30,6 +30,8 @@ export const LIMITS = {
   facts: 50,
   tagline: 80,
   cta: 40,
+  /** extra calls to action Unleash offers as one-tap picks (F54 CTA templates) */
+  ctaTemplates: 6,
   phrase: 40,
   phrases: 8,
 } as const
@@ -74,6 +76,8 @@ export interface BrandDraft {
   facts: DraftFact[]
   tagline: string
   cta: string
+  /** alternatives to `cta`; Unleash offers them in the brief */
+  ctaTemplates: string[]
   primary: string
   secondary: string
   logo: LogoDraft | null
@@ -98,6 +102,8 @@ export const BrandKit = z.object({
   palette: z.object({ primary: z.string().regex(HEX), secondary: z.string().regex(HEX) }),
   tagline: z.string().max(LIMITS.tagline),
   cta: z.string().max(LIMITS.cta),
+  /** added after v1 shipped: older kits parse with none */
+  ctaTemplates: z.array(z.string().max(LIMITS.cta)).max(LIMITS.ctaTemplates).default([]),
   logo: z.object({ kind: z.literal('blob'), blobId: z.string().min(1) }).optional(),
   updatedAt: z.string(),
 })
@@ -109,6 +115,7 @@ export const defaultKit = (now = new Date().toISOString()): BrandKit => ({
   palette: { primary: palette.ecto, secondary: palette.violet },
   tagline: '',
   cta: '',
+  ctaTemplates: [],
   updatedAt: now,
 })
 
@@ -134,6 +141,7 @@ export function emptyDraft(id: string): BrandDraft {
     facts: [],
     tagline: '',
     cta: '',
+    ctaTemplates: [],
     primary: palette.ecto,
     secondary: palette.violet,
     logo: null,
@@ -158,6 +166,7 @@ export function exampleDraft(id: string): BrandDraft {
     ],
     tagline: 'Every plate deserves a scene.',
     cta: 'Meet the sauce',
+    ctaTemplates: ['Scan the bottle', 'Squeeze the drama'],
     primary: '#F2B632',
     secondary: '#2FA39A',
   }
@@ -208,6 +217,7 @@ export function normalise(d: BrandDraft): BrandDraft {
     facts,
     tagline: squash(d.tagline).slice(0, LIMITS.tagline),
     cta: squash(d.cta).slice(0, LIMITS.cta),
+    ctaTemplates: uniqueCI(d.ctaTemplates ?? [], LIMITS.ctaTemplates, LIMITS.cta),
     primary: d.primary.trim(),
     secondary: d.secondary.trim(),
   }
@@ -246,6 +256,7 @@ export function toKit(draft: BrandDraft, logo: BrandKit['logo'], now = new Date(
     palette: { primary: isHex(d.primary) ? d.primary : palette.ecto, secondary: isHex(d.secondary) ? d.secondary : palette.violet },
     tagline: d.tagline,
     cta: d.cta,
+    ctaTemplates: d.ctaTemplates,
     logo,
     updatedAt: now,
   }
@@ -276,11 +287,18 @@ export function draftFromStored(profile: BrandProfile, kit?: BrandKit): BrandDra
     facts: profile.facts.map((f) => ({ key: f.key, value: f.value, verified: f.verified })),
     tagline: k.tagline,
     cta: k.cta,
+    ctaTemplates: [...(k.ctaTemplates ?? [])],
     primary: k.palette.primary,
     secondary: k.palette.secondary,
     logo: k.logo ? { blobId: k.logo.blobId } : null,
     requireHumanApproval: profile.requireHumanApproval,
   }
+}
+
+/** Every call to action the brand offers, default first, deduplicated (Unleash brief picks). */
+export function ctaOptions(kit: Pick<BrandKit, 'cta' | 'ctaTemplates'> | undefined): string[] {
+  if (!kit) return []
+  return uniqueCI([kit.cta, ...(kit.ctaTemplates ?? [])], LIMITS.ctaTemplates + 1, LIMITS.cta)
 }
 
 /** What the reel end card draws (src/engine/reel/overlays.ts drawEndCard reads only these four fields). */

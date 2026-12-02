@@ -250,6 +250,17 @@ describe('useJourney store', () => {
     expect(JSON.parse(storage.data.get('possessed.journey') ?? '{}').status).toBe('off')
   })
 
+  it('a showcase bump (Entrance demo spirit) moves the meter but never ticks a rite', async () => {
+    const m = await freshModules()
+    m.useJourney.getState().start('cr-1')
+    const before = m.usePossession.getState().value
+    m.bumpPossession('personality', { demo: true })
+    expect(m.usePossession.getState().value).toBeGreaterThan(before)
+    expect(m.useJourney.getState().done).toEqual([])
+    m.bumpPossession('personality')
+    expect(m.useJourney.getState().done).toEqual(['possess'])
+  })
+
   it('still ticks when the possession meter is already full', async () => {
     const m = await freshModules()
     for (let i = 0; i < 12; i++) m.bumpPossession('fusion') // meter at 100

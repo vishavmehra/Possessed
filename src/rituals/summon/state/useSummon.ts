@@ -430,7 +430,7 @@ export function useSummon() {
       await upsertProduct(product)
       await upsertCreature(creature)
       savedRef.current = true
-      bumpPossession('summon')
+      bumpPossession('summon', { creatureId: creature.id }) // the Judge's Path carries the new creature to Possess
       play('successChime')
       toast.success(copy.saved(creature.name))
       scheduleTrackingTarget(product.id, creature.name)

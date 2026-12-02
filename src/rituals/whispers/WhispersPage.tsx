@@ -35,7 +35,7 @@ import { exportCsv } from './exportCsv'
 import { FixSheet } from './FixSheet'
 import { FocalBand } from './FocalBand'
 import { GapList } from './GapList'
-import { LiveWall } from './LiveWall'
+import { LiveTeaser, LiveWall } from './LiveWall'
 import { AskedBoard, ConcernList } from './Lists'
 import { MoreDetail } from './MethodNotes'
 import { RouterSync } from './RouterSync'
@@ -238,7 +238,7 @@ function Dashboard({ data }: { data: Ready }) {
       allCount={source.total}
       onProduct={(id) => setScope({ product: id ?? null })}
     >
-      <RouterSync disabledReason={routerReason} productIds={routerIds} announce={announce} />
+      <RouterSync disabledReason={routerReason} productIds={routerIds} announce={announce} token={wall.token} onToken={wall.setToken} />
     </ScopePanel>
   )
 
@@ -384,7 +384,11 @@ function Dashboard({ data }: { data: Ready }) {
   const ledger = <SummaryLedger ins={ins} grid={bp === 'mobile'} />
   // Live wall: live data source only. Demo rows never reach it; the demo count sits outside its figures.
   const liveWall =
-    dataset === 'live' ? <LiveWall wall={wall} liveTotal={data.live.total} demoTotal={data.demo.total} products={data.products} disabledReason={wallReason} askHref={askHref} /> : null
+    dataset === 'live' ? (
+      <LiveWall wall={wall} liveTotal={data.live.total} demoTotal={data.demo.total} products={data.products} disabledReason={wallReason} askHref={askHref} />
+    ) : (
+      <LiveTeaser onListen={() => pickData('live')} />
+    )
 
   const filterCount = productId ? 1 : 0
 
@@ -473,11 +477,13 @@ function Dashboard({ data }: { data: Ready }) {
                 ) : (
                   <>
                     <div className="flex min-w-0 flex-col gap-10">
+                      {/* live: arrivals sit above the fold, next to the gaps they feed */}
+                      {dataset === 'live' && liveWall}
                       {gaps}
                       {fixes}
                     </div>
                     <div className="flex min-w-0 flex-col gap-10">
-                      {liveWall}
+                      {dataset !== 'live' && liveWall}
                       {ledger}
                       {topics}
                       {concerns}

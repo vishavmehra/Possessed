@@ -457,3 +457,53 @@ export const HealthResponse = z.object({
   promptVersions: z.record(z.string(), z.string()),
 })
 export type HealthResponse = z.infer<typeof HealthResponse>
+
+/* ───────────────────────── Shareable reels (F31, docs/06 §7.10) ───────────────────────── */
+// A reel becomes public only when its creator presses Share. Everything in ReelShareInput is shown on the public
+// page `/r/:reelId`, next to the video. Nothing else about the creature, product or device is uploaded.
+
+/** hard cap on one uploaded reel (bytes); the Worker enforces it, the browser checks it first */
+export const REEL_MAX_BYTES = 25 * 1024 * 1024
+
+/** unguessable public id: 128 random bits as base64url (22 chars) */
+export const ReelId = z.string().regex(/^[A-Za-z0-9_-]{22}$/)
+
+export const ReelShareInput = z.object({
+  creatureName: z.string().trim().min(1).max(60),
+  personality: PersonalityId,
+  caption: z.string().trim().max(300),
+  format: ReelFormat,
+  hookStyle: HookStyle,
+  language: Language,
+  /** shown on the page when the reel was made under Brand Possession */
+  brandName: z.string().trim().min(1).max(60).optional(),
+  /** a reel built from demo creatures or sample data; the public page labels it */
+  isDemo: z.boolean(),
+})
+export type ReelShareInput = z.infer<typeof ReelShareInput>
+
+export const ReelShareMeta = ReelShareInput.extend({
+  id: ReelId,
+  createdAt: z.string(),
+  bytes: z.number().int().positive(),
+})
+export type ReelShareMeta = z.infer<typeof ReelShareMeta>
+
+/** POST /reels/upload data. `deleteToken` is shown once: keep it to unshare the reel later. */
+export const ReelShareResult = z.object({ reel: ReelShareMeta, path: z.string(), deleteToken: z.string().min(20).max(64) })
+export type ReelShareResult = z.infer<typeof ReelShareResult>
+
+/** view = the public page was opened, play = its video started. Counts are attention, never sales. */
+export const REEL_EVENTS = ['view', 'play'] as const
+export const ReelEvent = z.enum(REEL_EVENTS)
+export type ReelEvent = z.infer<typeof ReelEvent>
+export const ReelEventRequest = z.object({ type: ReelEvent })
+
+/** GET /reels/stats data: per format and hook style, from shared links of non-demo reels (Reels That Learn, F53) */
+export const ReelStats = z.object({
+  combos: z.array(
+    z.object({ format: ReelFormat, hookStyle: HookStyle, impressions: z.number().int().min(0), plays: z.number().int().min(0) }),
+  ),
+  note: z.string(),
+})
+export type ReelStats = z.infer<typeof ReelStats>

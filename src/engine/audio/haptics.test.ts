@@ -35,19 +35,20 @@ const make = (nav: VibrateTarget | null | undefined, quiet: HapticQuiet = LOUD) 
   createHaptics({ getNavigator: () => nav, getQuiet: () => quiet })
 
 describe('haptic patterns', () => {
-  it('has exactly the three meanings', () => {
-    expect([...HAPTIC_MEANINGS]).toEqual(['wake', 'vote', 'strike'])
-    expect(Object.keys(HAPTIC_PATTERNS).sort()).toEqual(['strike', 'vote', 'wake'])
+  it('has exactly the four meanings', () => {
+    expect([...HAPTIC_MEANINGS]).toEqual(['wake', 'lock', 'vote', 'strike'])
+    expect(Object.keys(HAPTIC_PATTERNS).sort()).toEqual(['lock', 'strike', 'vote', 'wake'])
   })
 
   it('keeps the shipped wake heartbeat and vote tap', () => {
     expect([...HAPTIC_PATTERNS.wake]).toEqual([14, 90, 26])
     expect([...HAPTIC_PATTERNS.vote]).toEqual([35])
+    expect([...HAPTIC_PATTERNS.lock]).toEqual([32])
   })
 
-  it('the three meanings feel different from each other', () => {
+  it('the four meanings feel different from each other', () => {
     const keys = HAPTIC_MEANINGS.map((m) => HAPTIC_PATTERNS[m].join(','))
-    expect(new Set(keys).size).toBe(3)
+    expect(new Set(keys).size).toBe(4)
     expect(hapticDurationMs(HAPTIC_PATTERNS.strike)).toBeGreaterThan(hapticDurationMs(HAPTIC_PATTERNS.wake))
   })
 

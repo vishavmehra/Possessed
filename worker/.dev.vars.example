@@ -31,3 +31,5 @@ GOOGLE_CLIENT_SECRET=
 # AI_DAILY_CALL_BUDGET=          # max live provider calls per UTC day, blank = unlimited
 # AI_CACHE_ENABLED=true
 # WHISPER_RETENTION_DAYS=90
+
+# --- shareable reels (/reels/*): no secrets needed. `wrangler dev` simulates the REELS R2 bucket locally (wrangler.toml) ---

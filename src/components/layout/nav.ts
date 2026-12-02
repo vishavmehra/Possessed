@@ -25,7 +25,7 @@ export const RITUALS: RitualNav[] = [
 
 /** Supporting rooms: secondary navigation, never louder than the rituals (docs/02 §10). */
 export interface RoomNav {
-  id: 'crypt' | 'codex' | 'seance' | 'whispers' | 'brand' | 'graveyard'
+  id: 'crypt' | 'codex' | 'seance' | 'shelf' | 'whispers' | 'brand' | 'graveyard'
   label: string
   hint: string
   sigil: SigilName
@@ -36,6 +36,7 @@ export const ROOMS: RoomNav[] = [
   { id: 'crypt', label: 'Crypt', hint: 'Your sleeping creatures', sigil: 'crypt', to: '/crypt' },
   { id: 'codex', label: 'Codex', hint: 'The specimen archive', sigil: 'codex', to: '/codex' },
   { id: 'seance', label: 'Séance', hint: 'Up to four creatures, one table', sigil: 'seance', to: '/seance' },
+  { id: 'shelf', label: 'Shelf', hint: 'One shelf photo, up to four products wake together', sigil: 'specimen', to: '/shelf' },
   { id: 'whispers', label: 'Whispers', hint: 'What shoppers ask', sigil: 'whispers', to: '/whispers' },
   { id: 'brand', label: 'Brand', hint: 'Rules every creature obeys', sigil: 'brand', to: '/brand' },
   { id: 'graveyard', label: 'Graveyard', hint: 'Invented products that rest as ghosts', sigil: 'exorcise', to: '/graveyard' },
@@ -68,6 +69,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/crypt/, 'The Crypt'],
   [/^\/codex/, 'Creature Codex'],
   [/^\/seance/, 'Séance Room'],
+  [/^\/shelf/, 'Shelf Séance'],
   [/^\/whispers/, 'Whispers'],
   [/^\/brand/, 'Brand Possession'],
   [/^\/arena/, 'Haunted Arena'],

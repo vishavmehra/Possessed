@@ -17,25 +17,28 @@ import type { LabelKit } from './target'
 
 const phaseOf = (s: ArSessionState): TrackPhase => (s === 'tracking' ? 'tracking' : s === 'lost' ? 'lost' : s === 'searching' ? 'searching' : 'idle')
 
-/** Steps the guide a few times a second while active. `onGlare` goes to ArStage. */
+/** Steps the guide a few times a second while active. `onGlare` and `onTargetSize` go to ArStage. */
 export function useHoldUpGuide(active: boolean, state: ArSessionState) {
   const [guide, setGuide] = useState<HoldUpGuide>('show-label')
   const machine = useRef(initialHoldUpGuide())
   const glare = useRef<number | null>(null)
+  /** projectedTargetSize from the session while tracking (ArStage onTargetSize) */
+  const size = useRef<number | null>(null)
   const phase = useRef<TrackPhase>(phaseOf(state))
   phase.current = phaseOf(state)
   if (phase.current === 'tracking') glare.current = null
+  else size.current = null
 
   useEffect(() => {
     if (!active) {
       machine.current = initialHoldUpGuide()
       glare.current = null
+      size.current = null
       setGuide('show-label')
       return
     }
     const tick = () => {
-      // targetSize: the session does not expose the tracked pose yet (request to the AR owner), so 'too-far' cannot fire
-      machine.current = stepHoldUpGuide(machine.current, { now: performance.now(), phase: phase.current, targetSize: null, glare: glare.current })
+      machine.current = stepHoldUpGuide(machine.current, { now: performance.now(), phase: phase.current, targetSize: size.current, glare: glare.current })
       setGuide(machine.current.guide)
     }
     tick()
@@ -43,7 +46,7 @@ export function useHoldUpGuide(active: boolean, state: ArSessionState) {
     return () => window.clearInterval(id)
   }, [active])
 
-  return { guide, onGlare: (g: number) => (glare.current = g) }
+  return { guide, onGlare: (g: number) => (glare.current = g), onTargetSize: (s: number | null) => (size.current = s) }
 }
 
 export function holdUpMessage(guide: HoldUpGuide, subject: 'label' | 'package', product: Product): string {
@@ -86,20 +89,28 @@ export function HoldUpCaption({ guide, text }: { guide: HoldUpGuide; text: strin
  * What to hold up. A served kit (a same-origin URL) gets a QR so a phone can open it; a kit baked on this device
  * lives only here, so it offers a download to print instead. The QR only helps on a public address.
  */
+/** the card's inner width (w-48 minus border and padding): the QR's largest whole-pixel size */
+const QR_MAX_SIDE = 164
+
 export function HoldUpCard({ kit, product, className }: { kit: LabelKit | null; product: Product; className?: string }) {
   const kitUrl = useImageUrl(kit?.png)
   const photoUrl = useImageUrl(kit ? null : (product.original ?? product.cutout))
   const src = kit ? kitUrl : photoUrl
   const servedPath = kit?.png.kind === 'url' ? kit.png.url : null
   const absolute = servedPath ? new URL(servedPath, location.origin).href : null
-  const [qr, setQr] = useState<string | null>(null)
+  const [qr, setQr] = useState<{ src: string; side: number } | null>(null)
   const scope = originScope(location.origin)
 
   useEffect(() => {
     if (!absolute) return setQr(null)
     let live = true
-    generateQr(absolute, { colors: QR_PALETTES['void-on-bone'], ecc: 'M', pngWidth: 256 })
-      .then((r) => live && setQr(r.pngDataUrl))
+    // a phone reads this off a laptop screen: ecc L keeps the symbol small (a screen is not scuffed like a print), and
+    // every module gets the same whole number of CSS pixels, at least 4 where the card allows
+    generateQr(absolute, { colors: QR_PALETTES['void-on-bone'], ecc: 'L' })
+      .then((r) => {
+        const total = r.moduleCount + 2 * r.quietZoneModules
+        if (live) setQr({ src: r.pngDataUrl, side: total * Math.max(3, Math.floor(QR_MAX_SIDE / total)) })
+      })
       .catch(() => live && setQr(null))
     return () => {
       live = false
@@ -111,14 +122,21 @@ export function HoldUpCard({ kit, product, className }: { kit: LabelKit | null; 
       <p className="font-mono text-micro uppercase tracking-label text-ash">Hold this up</p>
       <div className="overflow-hidden rounded-stamp border-2 border-ink bg-bone">
         {src ? (
-          <img src={src} alt={kit ? `The haunted label for ${product.name}` : `The ${product.name} package the tracker learned`} className="block max-h-40 w-full object-contain" />
+          <img src={src} alt={kit ? `The haunted label for ${product.name}` : `The ${product.name} package the tracker learned`} className={cn('block w-full object-contain', kit && qr ? 'max-h-28' : 'max-h-40')} />
         ) : (
           <div className="h-24" />
         )}
       </div>
       {kit && qr && (
         <div className="space-y-1.5">
-          <img src={qr} alt={`QR code that opens the label at ${absolute}`} className="size-20 rounded-stamp border border-ink bg-bone" />
+          <img
+            src={qr.src}
+            alt={`QR code that opens the label at ${absolute}`}
+            width={qr.side}
+            height={qr.side}
+            className="mx-auto block bg-bone [image-rendering:pixelated]"
+            style={{ width: qr.side, height: qr.side }}
+          />
           <p className="text-small leading-snug text-bone/85">
             <Smartphone aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
             Scan to open the label on your phone, then turn the screen to the webcam.

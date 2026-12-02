@@ -168,7 +168,7 @@ export function PitchPackDialog({ creature, product, open, onOpenChange, returnF
           <div className="flex flex-col gap-2 text-small text-ash" aria-live="polite">
             <p className="font-mono text-micro uppercase text-dust tabular-nums">{r ? `${r.width} × ${r.height} PNG, A4 at 150 dpi` : 'A4 portrait PNG'}</p>
             <p>Only facts marked verified are printed. Unverified facts stay off the page.</p>
-            <p>{demo ? 'Demo creatures exist in every copy of the app, so the page is stamped as a demo specimen.' : 'This QR opens the creature on this device. It cannot open on another phone until the creature is published.'}</p>
+            <p>{demo ? 'Demo creatures exist in every copy of the app, so the page is stamped as a demo specimen.' : 'This QR opens the creature on this device only. Creatures live in this browser, so another phone cannot open it.'}</p>
             {r?.flatArt && (
               <p className="flex flex-wrap items-center gap-2">
                 <Chip tone="candy" size="sm">
