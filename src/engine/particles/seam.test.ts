@@ -27,7 +27,12 @@ describe('layoutStitches', () => {
     fc.assert(
       fc.property(fc.oneof(path3, path2), spacing, (path, sp) => {
         const L = layoutStitches(path, sp)
-        if (L.length === 0) return expect(L.count).toBe(0)
+        if (L.length === 0) {
+          // a zero-length path (all points equal) lays no stitches. Do not `return expect(...)`: fast-check fails a property
+          // whose predicate returns false, and the matcher's return value is not a boolean pass flag
+          expect(L.count).toBe(0)
+          return
+        }
         expect(L.count).toBe(Math.max(1, Math.floor(L.length / sp)))
         expect(L.spacing * L.count).toBeCloseTo(L.length, 6)
         if (L.length >= sp) {

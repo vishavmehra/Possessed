@@ -134,7 +134,9 @@ export async function handleReels(req: Request, env: Env, path: string, url: URL
   if (meta.isDemo) return json({ counted: false, reason: 'demo' })
   const d = await deps.rateLimit?.(`reel_${p.data.type}:${id}`, REEL_RATE.reel_event)
   if (d && !d.allowed) return json({ counted: false, reason: 'repeat' })
-  await bumpCounter(deps.kv, meta.format, meta.hookStyle, p.data.type === 'view' ? 'impressions' : 'plays')
+  // a counter is best effort: a KV failure (for example the free-tier daily write cap) must not turn a view into a 500
+  const counted = await bumpCounter(deps.kv, meta.format, meta.hookStyle, p.data.type === 'view' ? 'impressions' : 'plays').then(() => true, () => false)
+  if (!counted) return json({ counted: false, reason: 'store' })
   return json({ counted: true })
 }
 
