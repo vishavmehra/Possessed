@@ -161,13 +161,14 @@ function BarRow({ bar, grown, fresh, onOpen }: { bar: Bar; grown: boolean; fresh
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`${bar.label}: ${plural(bar.count, 'question')}${bar.sharePct === null ? '' : `, ${bar.sharePct} percent`}${bar.gap ? ', open gap' : ''}${trend ? `, ${trend.toLowerCase()}` : ''}${fresh > 0 ? `, ${fresh} new` : ''}. Open the questions.`}
+      // Label in Name: the visible text first, in order (topic, count and share, gap, trend, fresh), then the spelled-out count
+      aria-label={`${bar.label} ${value}${bar.gap ? ` ${C.topics.open}` : ''}${trend ? ` ${trend}` : ''}${fresh > 0 ? ` ${C.live.fresh(fresh)}` : ''}. ${plural(bar.count, 'question')}${bar.sharePct === null ? '' : `, ${bar.sharePct} percent`}. Open the questions.`}
       className="group grid w-full gap-1.5 rounded-control px-2 py-2 text-left transition-colors hover:bg-tomb focus-visible:bg-tomb coarse:min-h-12"
     >
       <span className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-small text-bone">{bar.label}</span>
+        <span className="min-w-0 truncate text-small text-bone">{bar.label}</span>{' '}
         <span className="font-mono text-label whitespace-nowrap text-bone tabular-nums">{value}</span>
-      </span>
+      </span>{' '}
       <span aria-hidden className="relative block h-2.5 border-l border-rune">
         <span
           className="absolute inset-y-0 left-0 origin-left rounded-r-[4px] transition-[transform,width] duration-[450ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-off:transition-none"
@@ -185,8 +186,8 @@ function BarRow({ bar, grown, fresh, onOpen }: { bar: Bar; grown: boolean; fresh
               <TriangleAlert className="size-3" strokeWidth={2} aria-hidden />
               {C.topics.open}
             </span>
-          )}
-          {trend && <span>{trend}</span>}
+          )}{' '}
+          {trend && <span>{trend}</span>}{' '}
           {fresh > 0 && (
             <span key={fresh} className="text-ecto motion-safe:animate-[pulse_1.2s_ease-out_2] motion-off:animate-none">
               {C.live.fresh(fresh)}

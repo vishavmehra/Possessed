@@ -84,9 +84,9 @@ export function RitualLoader({
                   key={step}
                   className={cn(
                     'flex items-center gap-2.5 font-mono text-label uppercase',
-                    state === 'done' && 'text-dust',
+                    state === 'done' && 'text-ash',
                     state === 'active' && 'text-bone',
-                    state === 'pending' && 'text-dust/70',
+                    state === 'pending' && 'text-dust',
                   )}
                 >
                   <span className="grid size-4 place-items-center" aria-hidden>

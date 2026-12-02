@@ -6,13 +6,14 @@
  *    so /crypt opens offline after a single visit. The warm-up is best effort and never fails the install.
  *  - /_app/*     cache-first (files are content-hashed, so a cached copy never goes stale).
  *  - /assets/*   stale-while-revalidate (not hashed: demo cutouts and models).
+ *  - /csp-init.js cache-first from the shell cache (index.html runs it before the modules; see public/csp-init.js).
  *  - navigations network-first; offline falls back to the cached shell so the client router can render.
  *  - NEVER touches /api/, non-GET requests, Range requests, cross-origin requests or /.well-known/.
  *  - cache names are versioned; old versions are deleted on activate.
  *
  * Bump CACHE_VERSION when this file's caching rules change. The browser re-checks sw.js on every load.
  */
-const CACHE_VERSION = 'v2'
+const CACHE_VERSION = 'v3'
 const SHELL_CACHE = `possessed-shell-${CACHE_VERSION}`
 const APP_CACHE = `possessed-app-${CACHE_VERSION}`
 const ASSET_CACHE = `possessed-assets-${CACHE_VERSION}`
@@ -21,6 +22,7 @@ const CURRENT_CACHES = [SHELL_CACHE, APP_CACHE, ASSET_CACHE]
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
+  '/csp-init.js', // classic script index.html runs before the modules (zod jitless, see the file); keeps the offline shell identical to online
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-192.png',
@@ -91,6 +93,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request, APP_CACHE))
   } else if (path.startsWith('/assets/')) {
     event.respondWith(staleWhileRevalidate(event, request, ASSET_CACHE))
+  } else if (path === '/csp-init.js') {
+    // Precached with the shell and needed BEFORE the app modules run: without it offline, zod probes for eval and trips the CSP.
+    event.respondWith(caches.match(request, { cacheName: SHELL_CACHE, ignoreVary: true }).then((hit) => hit || fetch(request)))
   }
 })
 

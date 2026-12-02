@@ -11,6 +11,8 @@ test('C: Stitch two demo creatures with the keyboard', async ({ page }, testInfo
   const errors = watchErrors(page)
   const shelf = page.getByRole('list', { name: 'Creatures' })
   const parentButton = (name: string) => shelf.getByRole('button', { name: new RegExp(`^${name}, .*Place on the next free slot\\.$`) })
+  // the visible 'Checking…' chip is part of a row's name until its cutout check settles, so it is not part of the identity compared here
+  const parentLabels = () => Promise.all([DIVA.name, ZAP.name].map(async (n) => ((await parentButton(n).getAttribute('aria-label')) ?? '').replace(', Checking…', '')))
   let parentNamesBefore: string[] = []
   let fusedName = ''
 
@@ -18,16 +20,16 @@ test('C: Stitch two demo creatures with the keyboard', async ({ page }, testInfo
     await page.goto('/stitch')
     await expect(page.getByRole('heading', { level: 1, name: 'Operating Table' })).toBeVisible({ timeout: 20_000 })
     await expect(parentButton(DIVA.name)).toBeVisible({ timeout: 20_000 })
-    parentNamesBefore = [(await parentButton(DIVA.name).getAttribute('aria-label')) ?? '', (await parentButton(ZAP.name).getAttribute('aria-label')) ?? '']
+    parentNamesBefore = await parentLabels()
   })
 
   await test.step('place both creatures with the keyboard', async () => {
     await shelf.getByRole('button', { name: `Place ${DIVA.name} in slot A` }).focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: `Slot A: ${DIVA.name}. Choose a different creature.` })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Slot A, ${DIVA.name}. Choose a different creature.` })).toBeVisible()
     await shelf.getByRole('button', { name: `Place ${ZAP.name} in slot B` }).focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: `Slot B: ${ZAP.name}. Choose a different creature.` })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Slot B, ${ZAP.name}. Choose a different creature.` })).toBeVisible()
   })
 
   await test.step('run the fusion', async () => {
@@ -56,7 +58,7 @@ test('C: Stitch two demo creatures with the keyboard', async ({ page }, testInfo
     await expect(page.getByRole('group', { name: 'Filter the shelf' }).getByRole('button', { name: /^Fused 1/ })).toBeVisible()
     await expect(shelf.getByRole('button', { name: new RegExp(`^${fusedName}, `) })).toBeVisible()
     // parents unchanged on the shelf
-    expect([(await parentButton(DIVA.name).getAttribute('aria-label')) ?? '', (await parentButton(ZAP.name).getAttribute('aria-label')) ?? '']).toEqual(parentNamesBefore)
+    expect(await parentLabels()).toEqual(parentNamesBefore)
     await page.getByRole('link', { name: 'Open in the Possession Studio' }).click()
     await expect(page).toHaveURL(/\/possess\/[^/]+$/)
     await expect(page.getByRole('heading', { level: 1, name: fusedName })).toBeVisible({ timeout: 20_000 })

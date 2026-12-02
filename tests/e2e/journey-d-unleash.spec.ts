@@ -63,5 +63,14 @@ test('D: Unleash a Product Confession reel and download the MP4', async ({ page 
     expect(readFileSync(path).subarray(4, 8).toString('ascii')).toBe('ftyp')
   })
 
+  await test.step('another size offers a fresh export without rewriting the reel', async () => {
+    // Regression: a finished 720 file used to stay on screen after picking 1080, with no Export button, so a second size
+    // meant writing the reel again. Only the button's return is checked here (a second encode would double the run).
+    const other = page.getByRole('radio', { name: /1080/ })
+    if (!(await other.isVisible().catch(() => false))) return
+    await other.click()
+    await expect(page.getByRole('button', { name: /^Export (MP4|WEBM)/ }).first()).toBeEnabled({ timeout: 30_000 })
+  })
+
   expectNoErrors(errors)
 })

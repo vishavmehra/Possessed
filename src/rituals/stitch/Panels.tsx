@@ -33,7 +33,7 @@ function Entry({ id, spec }: { id: SlotId; spec: Specimen | null }) {
   if (!spec)
     return (
       <div className="flex min-h-20 items-center gap-3 border-t-2 border-dashed border-ink/30 py-3 first:border-t-0">
-        <span className="font-mono text-label font-bold uppercase tracking-label text-void/55">Slot {id}</span>
+        <span className="font-mono text-label font-bold uppercase tracking-label text-void/60">Slot {id}</span>
         <span className="font-sans text-small text-void/60">Waiting for a soul.</span>
       </div>
     )

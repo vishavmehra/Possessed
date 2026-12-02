@@ -46,7 +46,9 @@ export function SpecimenChip({ creature, product, compact = false }: { creature:
   return (
     <Link
       to={`/possess/${creature.id}`}
-      aria-label={`Active specimen: ${creature.name}${product ? `, ${product.name}` : ''}. Open in the Possession Studio`}
+      // WCAG 2.5.3 Label in Name: the name starts with the visible text, in order (name, product, Demo tag), then adds context.
+      // The {' '} between the spans below are real text nodes (layout-neutral in a flex row): axe joins sibling text with no separator.
+      aria-label={`${creature.name}${product ? `, ${product.name}` : ''}${creature.isDemo && !compact ? ', Demo' : ''}. Active specimen. Open in the Possession Studio`}
       className={cn(
         'group paper relative inline-flex max-w-full -rotate-1 items-center gap-2.5 rounded-[6px] border-2 border-ink py-1 pr-3 pl-1 text-void shadow-hard-sm',
         'transition-transform duration-150 hover:-translate-y-px hover:rotate-0',
@@ -58,10 +60,10 @@ export function SpecimenChip({ creature, product, compact = false }: { creature:
       </span>
       {!compact && (
         <span className="flex min-w-0 flex-col leading-none">
-          <span className="truncate font-sans text-[0.8125rem] font-bold">{creature.name}</span>
+          <span className="truncate font-sans text-[0.8125rem] font-bold">{creature.name}</span>{' '}
           <span className="truncate font-mono text-micro uppercase text-void/70">{product?.name ?? 'Specimen'}</span>
         </span>
-      )}
+      )}{' '}
       {creature.isDemo && !compact && <span className="ml-1 rounded-[3px] bg-candy px-1 py-0.5 font-mono text-micro font-bold text-void uppercase">Demo</span>}
     </Link>
   )

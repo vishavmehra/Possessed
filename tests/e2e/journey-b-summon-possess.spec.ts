@@ -3,7 +3,7 @@
 // type a message and verify the creature replies. The upload path is used, so no camera frames are involved.
 import { test, expect, type Page } from 'playwright/test'
 import { syntheticProductPng } from './fixtures/syntheticProduct'
-import { expectNoErrors, watchErrors } from './helpers'
+import { awaitReply, expectNoErrors, watchErrors } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -111,19 +111,7 @@ test('B: Summon from an uploaded photo, then Possess it', async ({ page }, testI
     const talk = page.getByRole('region', { name: 'Talk' })
     await talk.getByRole('textbox', { name: 'Message' }).fill('Who are you?')
     await talk.getByRole('button', { name: 'Send', exact: true }).click()
-    const items = talk.getByRole('log', { name: 'Conversation' }).getByRole('listitem')
-    // Picking a spirit in the previous step already put its reveal line in the log: find the question, take the turn after it.
-    const turns = async () => (await items.allInnerTexts()).map((t) => t.trim())
-    const questionAt = (t: string[]) => t.findIndex((x) => x.includes('Who are you?'))
-    await expect
-      .poll(async () => {
-        const t = await turns()
-        const i = questionAt(t)
-        return i >= 0 && t.length > i + 1
-      }, { timeout: 30_000 })
-      .toBe(true)
-    const all = await turns()
-    expect(all[questionAt(all) + 1]!.length).toBeGreaterThan(10)
+    expect((await awaitReply(talk, 'Who are you?')).length).toBeGreaterThan(10)
   })
 
   expectNoErrors(errors)

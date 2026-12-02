@@ -69,3 +69,22 @@ export async function tabTo(page: Page, target: Locator, max = 250): Promise<num
   }
   throw new Error(`Tab never reached the target after ${max} presses. Last stops:\n${trail.slice(-15).join('\n')}`)
 }
+
+/**
+ * Waits for the creature's REAL reply to `question` in a Talk panel's conversation log and returns its text.
+ * The log shows a placeholder `<li aria-label="<name> is thinking">Thinking…</li>` while the spirit router works, and
+ * a live (model-written) reply takes seconds where the offline spirit answers instantly, so the first item after the
+ * question is not necessarily the reply. Only a non-placeholder item after the question counts.
+ */
+export async function awaitReply(talk: Locator, question: string, timeout = 45_000): Promise<string> {
+  const items = talk.getByRole('log', { name: 'Conversation' }).getByRole('listitem')
+  const reply = async () => {
+    const rows = await items.evaluateAll((els) =>
+      els.map((el) => ({ text: (el.textContent ?? '').trim(), thinking: /is thinking$/.test(el.getAttribute('aria-label') ?? '') })),
+    )
+    const i = rows.findIndex((r) => r.text.includes(question))
+    return i >= 0 ? (rows.slice(i + 1).find((r) => !r.thinking)?.text ?? '') : ''
+  }
+  await expect.poll(reply, { timeout, message: `a reply to "${question}" (not the Thinking… placeholder)` }).not.toBe('')
+  return reply()
+}

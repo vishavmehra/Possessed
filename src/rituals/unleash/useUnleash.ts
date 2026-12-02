@@ -661,14 +661,16 @@ export function useUnleash(o: {
     }
   }, [q.w, q.h, preferWebm])
 
-  // a finished file belongs to the plan that made it: any edit returns the panel to idle (the file stays in Saved reels)
+  // a finished file belongs to the plan and the size that made it: any edit, or another size, returns the panel to idle
+  // (the file stays in Saved reels). Without the size in the deps a 720 file stayed on screen after picking 1080 and the
+  // Export button never came back, so a second size meant rewriting the reel.
   useEffect(() => {
     setExp((e) => {
       if (e.status !== 'done' && e.status !== 'error') return e
       revoke()
       return { status: 'idle' }
     })
-  }, [plan])
+  }, [plan, q.w, q.h])
 
   const running = exp.status === 'running'
   const blockedReason = !script

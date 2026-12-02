@@ -78,3 +78,33 @@ test('E: Haunt owner QR, shopper page in a new context, AR attempt, fallback, as
     await shopperCtx.close()
   }
 })
+
+// Regression: poking the sleeping creature wakes it. ShopperExperience once fed its own `pokeKey` prop from onPoke, and
+// CreatureStage re-pokes on every pokeKey change, so the first poke on a phone looped forever (React error #185, the
+// route's error screen). The wrapper's keyboard handler runs the same poke() as a pointer hit, so the test is deterministic.
+for (const [label, route] of [
+  ['owner preview (/haunt)', `/haunt/${DIVA.id}`],
+  ['shopper page (/h)', `/h/${DIVA.id}`],
+] as const) {
+  test(`E: poking the sleeping creature wakes it without a render loop: ${label}`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL })
+    try {
+      const page = await ctx.newPage()
+      const errors = watchErrors(page)
+      await page.goto(route)
+      const poke = page.getByRole('button', { name: `Poke ${DIVA.name}` })
+      await expect(poke).toBeVisible({ timeout: 20_000 })
+      const justTalk = page.getByRole('button', { name: 'Just talk' }) // the wake actions exist only while it sleeps
+      await expect(justTalk).toBeVisible()
+      await poke.focus()
+      await page.keyboard.press('Enter')
+      await expect(justTalk).toBeHidden()
+      await page.waitForTimeout(1500) // a render loop throws within a few frames
+      await expect(page.getByRole('form', { name: `Ask ${DIVA.name}` })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      expectNoErrors(errors)
+    } finally {
+      await ctx.close()
+    }
+  })
+}

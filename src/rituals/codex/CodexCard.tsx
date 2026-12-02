@@ -27,17 +27,31 @@ export function CodexCard({ row, parents, isNew, back, onOpen }: CodexCardProps)
   const view = getCardView(c.personalityCardId, c.voiceConfig.language, c.cursedVariant)
   const [a, , deep] = view.palette
   const stats = KEYS.map((k) => ({ k, v: Math.round(c.sliders[k]) }))
+  const language = c.voiceConfig.language === 'hinglish' ? 'Hinglish' : c.voiceConfig.language === 'hi' ? 'Hindi' : 'English'
+  // WCAG 2.5.3 Label in Name: the accessible name opens with the card's visible text in drawing order (axe
+  // label-content-name-mismatch), then spells out what the abbreviations and badges mean.
   const label = [
-    `${c.name}, ${view.name}, from ${product?.name ?? 'a missing product'}.`,
-    c.isDemo ? 'Demo specimen.' : '',
-    c.isFusion ? `Fused from ${parents}.` : '',
-    c.cursedVariant ? 'Cursed.' : '',
-    archived ? 'Asleep.' : '',
-    back ? 'Restored.' : '',
-    `${stats.map((s) => `${STAT_LABELS[s.k]} ${s.v}`).join(', ')}. Filed ${filedOn(c.createdAt)}. Open specimen.`,
+    [
+      !product && 'Product missing',
+      c.isDemo && 'Demo',
+      isNew && 'New',
+      back && 'Back',
+      c.cursedVariant ? 'Cursed' : archived ? 'Asleep' : c.isFusion ? 'Fused' : false,
+      c.name,
+      `From ${product?.name ?? 'a lost product'}`,
+      view.name,
+      c.isFusion && parents,
+      stats.map((s) => `${SHORT[s.k]} ${s.v}`).join(' '),
+      `Filed ${filedOn(c.createdAt)}`,
+      language,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    c.isFusion && parents ? `Fused from ${parents}.` : '',
+    `${stats.map((s) => `${STAT_LABELS[s.k]} ${s.v}`).join(', ')}. Open specimen.`,
   ]
     .filter(Boolean)
-    .join(' ')
+    .join('. ')
 
   return (
     <HoloCard
@@ -65,17 +79,17 @@ export function CodexCard({ row, parents, isNew, back, onOpen }: CodexCardProps)
           {(c.isDemo || isNew) && (
             <span className="absolute top-2 left-2 flex items-center gap-1.5">
               {/* subtle per-card mark; the section heading carries the one DemoTag stamp */}
-              {c.isDemo && <span className="rounded-stamp bg-void/70 px-1.5 py-0.5 font-mono text-micro uppercase tracking-label text-bone/80">Demo</span>}
+              {c.isDemo && <span className="rounded-stamp bg-void/70 px-1.5 py-0.5 font-mono text-micro uppercase tracking-label text-bone/80">Demo</span>}{' '}
               {isNew && <span className="rounded-pill border-2 border-ink bg-ecto px-1.5 py-px font-mono text-micro font-bold uppercase text-void">New</span>}
             </span>
-          )}
+          )}{' '}
           {back && (
             <span className="absolute top-2 right-2">
               <Stamp tone="ecto" rotate={5} animate>
                 Back
               </Stamp>
             </span>
-          )}
+          )}{' '}
           {(c.cursedVariant || c.isFusion || archived) && (
             <span className="absolute right-2 bottom-2">
               <Chip size="sm" variant="solid" tone={c.cursedVariant ? 'blood' : archived ? 'bone' : 'violet'} className="font-mono text-micro uppercase">
@@ -83,35 +97,35 @@ export function CodexCard({ row, parents, isNew, back, onOpen }: CodexCardProps)
               </Chip>
             </span>
           )}
-        </span>
-
+        </span>{' '}
+        {/* the {' '} text nodes between the card's parts keep its words apart: axe's Label-in-Name check joins sibling text with no separator */}
         <span className="block px-3 pt-2.5">
           {/* card name: text-small on narrow cards, text-body once the card is wide enough (container query) */}
-          <span className="line-clamp-2 block font-display text-small leading-[1.15] font-semibold text-bone @min-[13rem]:text-body">{c.name}</span>
+          <span className="line-clamp-2 block font-display text-small leading-[1.15] font-semibold text-bone @min-[13rem]:text-body">{c.name}</span>{' '}
           <span className="mt-1 line-clamp-2 block font-mono text-micro uppercase text-dust">From {product?.name ?? 'a lost product'}</span>
-        </span>
+        </span>{' '}
         <span className="flex min-w-0 items-center gap-1.5 px-3 pt-1.5 text-small font-medium text-ash">
           <span className="size-2 shrink-0 rounded-full border border-ink" style={{ background: a }} />
           <span className="truncate">{view.name}</span>
-        </span>
-        {c.isFusion && <span className="truncate px-3 pt-1 font-mono text-micro uppercase text-violet">{parents}</span>}
+        </span>{' '}
+        {c.isFusion && <span className="truncate px-3 pt-1 font-mono text-micro uppercase text-violet">{parents}</span>}{' '}
 
         <span className="mt-auto grid grid-cols-2 gap-x-3 gap-y-1 px-3 pt-2 pb-2 @min-[13rem]:grid-cols-4 @min-[13rem]:gap-y-1.5">
           {stats.map((s) => (
             <span key={s.k} className="flex flex-col gap-1">
               <span className="flex items-baseline justify-between font-mono text-micro leading-none">
-                <span className="text-dust">{SHORT[s.k]}</span>
+                <span className="text-dust">{SHORT[s.k]}</span>{' '}
                 <span className="text-bone tabular-nums">{s.v}</span>
               </span>
               <span className="hidden h-1 overflow-hidden rounded-pill bg-slab @min-[13rem]:block">
                 <span className="block h-full rounded-pill" style={{ width: `${s.v}%`, background: a }} />
-              </span>
+              </span>{' '}
             </span>
           ))}
-        </span>
+        </span>{' '}
         <span className="flex items-center justify-between border-t border-slab/80 px-3 py-1.5 font-mono text-micro uppercase text-dust">
-          <span>Filed {filedOn(c.createdAt)}</span>
-          <span className="hidden @min-[13rem]:inline">{c.voiceConfig.language === 'hinglish' ? 'Hinglish' : c.voiceConfig.language === 'hi' ? 'Hindi' : 'English'}</span>
+          <span>Filed {filedOn(c.createdAt)}</span>{' '}
+          <span className="hidden @min-[13rem]:inline">{language}</span>
         </span>
       </span>
     </HoloCard>

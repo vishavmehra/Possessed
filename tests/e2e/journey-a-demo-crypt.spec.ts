@@ -1,7 +1,7 @@
 // Journey A (docs/18 §17): Demo Crypt. Open the app, enter the Crypt, pick a demo creature, wake it, change its
 // personality, ask a typed question, see the reply and its caption, open a second creature. No camera, no mic.
 import { test, expect } from 'playwright/test'
-import { DIVA, ZAP, countMediaRequests, expectNoErrors, settle, watchErrors } from './helpers'
+import { DIVA, ZAP, awaitReply, countMediaRequests, expectNoErrors, settle, watchErrors } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -47,19 +47,7 @@ test('A: Demo Crypt journey works with no camera', async ({ page }, testInfo) =>
     const talk = page.getByRole('region', { name: 'Talk' })
     await talk.getByRole('textbox', { name: 'Message' }).fill(question)
     await talk.getByRole('button', { name: 'Send', exact: true }).click()
-    const items = talk.getByRole('log', { name: 'Conversation' }).getByRole('listitem')
-    // Picking a spirit in the previous step already put its reveal line in the log, so find the question and take the turn after it.
-    const turns = async () => (await items.allInnerTexts()).map((t) => t.trim())
-    const questionAt = (t: string[]) => t.findIndex((x) => x.includes(question))
-    await expect
-      .poll(async () => {
-        const t = await turns()
-        const i = questionAt(t)
-        return i >= 0 && t.length > i + 1
-      }, { timeout: 30_000 })
-      .toBe(true)
-    const all = await turns()
-    const reply = all[questionAt(all) + 1]!
+    const reply = await awaitReply(talk, question)
     expect(reply.length, 'creature reply text').toBeGreaterThan(10)
     // The caption under the stage is the line the creature speaks: it must be the same text as the reply.
     const caption = page.locator('main p[lang]').filter({ hasText: /\w/ }).first()

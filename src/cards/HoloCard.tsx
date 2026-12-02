@@ -186,7 +186,7 @@ export function HoloCard({
       }}
     >
       <span className="holo__body block">
-        {children}
+        {children}{' '}
         <span aria-hidden className="holo__foil" />
         <span aria-hidden className="holo__sparkle" />
         <span aria-hidden className="holo__glare" />

@@ -4,8 +4,21 @@ import { Select as SelectPrimitive } from 'radix-ui'
 import { cn } from '@/lib/utils'
 
 /* shadcn/ui select (radix), re-skinned: recessed trigger like Input; menu = crypt slab, violet-selected rows. */
-function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+/*
+ * Radix's Root renders no element, so the id and aria props that <Field> (or any wrapper) injects into its child would
+ * be dropped and the trigger would have no label. Forward them to the trigger instead: the combobox is named by its
+ * <label htmlFor> and carries the hint/error ids.
+ */
+type TriggerAria = Pick<React.ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid' | 'aria-required'>
+const TriggerAriaContext = React.createContext<TriggerAria>({})
+
+function Select({ id, 'aria-describedby': describedBy, 'aria-invalid': invalid, 'aria-required': required, ...props }: React.ComponentProps<typeof SelectPrimitive.Root> & TriggerAria) {
+  const aria = React.useMemo(() => ({ id, 'aria-describedby': describedBy, 'aria-invalid': invalid, 'aria-required': required }), [id, describedBy, invalid, required])
+  return (
+    <TriggerAriaContext.Provider value={aria}>
+      <SelectPrimitive.Root data-slot="select" {...props} />
+    </TriggerAriaContext.Provider>
+  )
 }
 
 function SelectGroup(props: React.ComponentProps<typeof SelectPrimitive.Group>) {
@@ -17,8 +30,10 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
 }
 
 function SelectTrigger({ className, size = 'default', children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: 'sm' | 'default' }) {
+  const aria = React.useContext(TriggerAriaContext)
   return (
     <SelectPrimitive.Trigger
+      {...aria}
       data-slot="select-trigger"
       data-size={size}
       className={cn(

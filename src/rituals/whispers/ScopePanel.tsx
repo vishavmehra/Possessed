@@ -169,7 +169,7 @@ function Row({ id, selected, name, count, product }: { id: string; selected: boo
         </span>
       ) : <ProductThumb product={product} size={32} />}
       <span className={cn('min-w-0 flex-1 truncate text-small', selected ? 'font-semibold text-bone' : 'text-ash')}>{name}</span>
-      <span className="font-mono text-label text-dust tabular-nums">{count}</span>
+      <span className="font-mono text-label text-ash tabular-nums">{count}</span>
     </label>
   )
 }

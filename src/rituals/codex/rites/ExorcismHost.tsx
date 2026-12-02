@@ -170,6 +170,20 @@ export function ExorcismHost({ onRitualStart, onWindowOpen, onResurrected, onCom
     if (request && useCrypt.getState().ready && !reqCreature) useRites.setState({ request: null })
   }, [request, reqCreature])
 
+  // The rite's only control (Skip) holds focus and unmounts with it; the page behind has already let go of the creature (the
+  // detail view closed at the handover), so without this keyboard focus would drop to <body>. Hand it to the main region.
+  const hadRitual = useRef(false)
+  useEffect(() => {
+    if (ritual) {
+      hadRitual.current = true
+      return
+    }
+    if (!hadRitual.current) return
+    hadRitual.current = false
+    const a = document.activeElement
+    if (!a || a === document.body) document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true })
+  }, [ritual])
+
   const confirm = (creature: Creature, mode: ExorciseMode) => {
     performance.mark('exorcism:confirm')
     stopAllSpeech() // the creature stops talking the moment the rite begins

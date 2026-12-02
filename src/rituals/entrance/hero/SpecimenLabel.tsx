@@ -21,9 +21,9 @@ export function SpecimenLabel() {
       </p>
       <p className="mt-1.5 font-display text-heading leading-tight font-[650] text-void">{HERO.name}</p>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-micro text-void/80 uppercase tracking-label">
-        <dt className="text-void/55">Spirit</dt>
+        <dt className="text-void/60">Spirit</dt>
         <dd>{COPY.specimen.personality}</dd>
-        <dt className="text-void/55">Vessel</dt>
+        <dt className="text-void/60">Vessel</dt>
         <dd>{HERO.productName}</dd>
       </dl>
     </Panel>

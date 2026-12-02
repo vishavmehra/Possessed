@@ -67,23 +67,35 @@ function Identity({ spec, status, slot, demo = 'tag' }: { spec: Specimen; status
   const p = getPersonality(spec.creature.personalityCardId)
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span className="truncate font-sans text-small font-semibold text-bone">{spec.creature.name}</span>
-      <span className="line-clamp-2 break-words font-mono text-micro uppercase tracking-label text-dust">{spec.kind === 'fused' ? 'Stitched hybrid' : spec.product.name}</span>
+      {/* the {' '} text nodes keep the row's words apart for axe's Label-in-Name check (it joins sibling text with no separator) */}
+      <span className="truncate font-sans text-small font-semibold text-bone">{spec.creature.name}</span>{' '}
+      <span className="line-clamp-2 break-words font-mono text-micro uppercase tracking-label text-dust">{spec.kind === 'fused' ? 'Stitched hybrid' : spec.product.name}</span>{' '}
       <span className="flex flex-wrap items-center gap-1.5">
         <Chip size="sm" tone="violet">
           {p.name}
         </Chip>
         {spec.kind === 'fused' && (
-          <Chip size="sm" tone="bone" variant="outline">
-            Fused
-          </Chip>
+          <>
+            {' '}
+            <Chip size="sm" tone="bone" variant="outline">
+              Fused
+            </Chip>
+          </>
         )}
-        {spec.creature.isDemo && (demo === 'tag' ? <DemoTag /> : <span className="font-mono text-micro font-bold uppercase tracking-label text-candy">Demo</span>)}
+        {spec.creature.isDemo && (
+          <>
+            {' '}
+            {demo === 'tag' ? <DemoTag /> : <span className="font-mono text-micro font-bold uppercase tracking-label text-candy">Demo</span>}
+          </>
+        )}
         {slot && (
-          <Chip size="sm" tone="violet" variant="solid">
-            On slot {slot}
-          </Chip>
-        )}
+          <>
+            {' '}
+            <Chip size="sm" tone="violet" variant="solid">
+              On slot {slot}
+            </Chip>
+          </>
+        )}{' '}
         <StatusChip status={status} />
       </span>
     </span>
@@ -149,7 +161,7 @@ export const SpecimenShelf = memo(function SpecimenShelf({ list, status, slotOf,
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter the shelf">
         {(['all', 'mine', 'demo', 'fused'] as const).map((k) => (
           <Chip key={k} size="sm" pressed={filter === k} onClick={() => setFilter(k)} disabled={k !== 'all' && counts[k] === 0} className="h-8 coarse:h-11 coarse:px-3.5">
-            {KIND_LABEL[k]} <span className="font-mono text-dust">{counts[k]}</span>
+            {KIND_LABEL[k]} <span className="font-mono text-ash">{counts[k]}</span>
           </Chip>
         ))}
       </div>
@@ -167,6 +179,17 @@ function ShelfRow({ spec, status, slot, busy, onTap, onPlace }: { spec: Specimen
   const missing = status === 'missing'
   const blocked = busy || missing
   const why = busy ? COPY.busy : missing ? `${COPY.missingCutout}. Summon it again to stitch it.` : undefined
+  // WCAG 2.5.3 Label in Name: the accessible name opens with the row's visible text, in the order Identity draws it.
+  const shownText = [
+    creature.name,
+    spec.kind === 'fused' ? 'Stitched hybrid' : product.name,
+    getPersonality(creature.personalityCardId).name,
+    spec.kind === 'fused' && 'Fused',
+    creature.isDemo && 'Demo',
+    missing ? COPY.missingCutout : (!status || status === 'checking') && 'Checking…',
+  ]
+    .filter(Boolean)
+    .join(', ')
   const slotBtn = (id: SlotId) => (
     <button
       type="button"
@@ -201,7 +224,7 @@ function ShelfRow({ spec, status, slot, busy, onTap, onPlace }: { spec: Specimen
           type="button"
           onClick={() => !blocked && onTap(creature.id)}
           aria-disabled={blocked || undefined}
-          aria-label={`${creature.name}, ${getPersonality(creature.personalityCardId).name}, from ${product.name}${creature.isDemo ? ' (demo)' : ''}. ${why ?? 'Place on the next free slot.'}`}
+          aria-label={`${shownText}. ${why ?? 'Place on the next free slot.'}`}
           className={cn('flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-control text-left', blocked && 'cursor-not-allowed opacity-60')}
         >
           <span className="h-16 w-13 shrink-0" aria-hidden>
@@ -261,14 +284,15 @@ export function SlotWell({ id, spec, status, disabled, onOpen, onClear, onDropId
         type="button"
         onClick={() => !disabled && onOpen()}
         aria-disabled={disabled || undefined}
-        aria-label={spec ? `Slot ${id}: ${spec.creature.name}. Choose a different creature.` : `Slot ${id}: empty. Choose a creature.`}
+        // Label in Name: the visible words (slot letter, then the creature or the prompt) come first
+        aria-label={spec ? `Slot ${id}, ${spec.creature.name}. Choose a different creature.` : `Slot ${id}, ${drop.over ? 'Drop it here' : 'Choose a soul'}. Empty. Choose a creature.`}
         className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 text-left coarse:min-h-14', spec && !disabled && 'pr-8', disabled && 'cursor-not-allowed')}
       >
         <span className="hidden h-11 w-9 shrink-0 items-center justify-center overflow-hidden min-[430px]:flex" aria-hidden>
           {spec ? <Thumb spec={spec} status={status} fps={8} gaze={false} /> : <Sigil name="specimen" size={22} strokeWidth={1.5} className="text-dust" />}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="whitespace-nowrap font-mono text-micro uppercase tracking-label text-dust">Slot {id}</span>
+          <span className="whitespace-nowrap font-mono text-micro uppercase tracking-label text-dust">Slot {id}</span>{' '}
           {/* names wrap to two lines on narrow wells instead of being cut off */}
           <span className={cn('line-clamp-3 break-words font-sans text-small font-semibold leading-tight', spec ? 'text-bone' : 'text-ash')}>{spec ? spec.creature.name : drop.over ? 'Drop it here' : 'Choose a soul'}</span>
           {status === 'missing' && <span className="font-mono text-micro uppercase tracking-label text-candy">{COPY.missingCutout}</span>}

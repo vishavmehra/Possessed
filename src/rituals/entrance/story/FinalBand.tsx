@@ -69,7 +69,8 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
                 <li key={slug} className={cn('w-[min(15rem,64vw)] shrink-0 snap-start md:w-auto', shelf.drop)}>
                   <Link
                     to={`/possess/${id}`}
-                    aria-label={`${p.creature.name}, ${persona.name}. Demo specimen.`}
+                    // Label in Name: the visible words in order (Demo tag, name, personality), then where it goes
+                    aria-label={`Demo, ${p.creature.name}, ${persona.name}. Demo specimen: open it in the Possession Studio.`}
                     data-awake={isAwake ? 'true' : 'false'}
                     className="shelf-item group block rounded-card border-2 border-slab bg-crypt p-3 transition-colors hover:border-violet/70 focus-visible:border-violet"
                     onPointerEnter={() => setHovered(id)}
@@ -87,8 +88,9 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
                         <DemoTag />
                       </span>
                     </span>
+                    {/* the {' '} text nodes keep the label's words apart for axe's Label-in-Name check (it joins sibling text with no separator) */}{' '}
                     <span className={cn('paper mt-3 block w-fit max-w-full rounded-stamp px-3 py-2 shadow-hard-sm', shelf.tag)}>
-                      <span className="block font-display text-heading leading-tight font-[650] text-void">{p.creature.name}</span>
+                      <span className="block font-display text-heading leading-tight font-[650] text-void">{p.creature.name}</span>{' '}
                       <span className="mt-1 block font-mono text-micro text-void/70 uppercase tracking-label">{persona.name}</span>
                     </span>
                   </Link>

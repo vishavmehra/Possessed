@@ -78,7 +78,8 @@ export const SuggestedPairs = memo(function SuggestedPairs({ items, status, acti
                 aria-pressed={on}
                 aria-disabled={disabled || undefined}
                 aria-describedby={noteId}
-                aria-label={`${MATCH_COPY.load}: ${s.a.creature.name} and ${s.b.creature.name}. ${s.reason} Rule score ${Math.round(s.score * 100)} out of 100.`}
+                // Label in Name: the visible text in order (pair, score, reason, signals, action); "(out of 100)" is ignored by the match
+                aria-label={`${s.a.creature.name} + ${s.b.creature.name}. Score ${Math.round(s.score * 100)} (out of 100, from fixed rules). ${s.reason} ${s.signals.map((k) => SIGNAL_LABEL[k]).join(', ')}. ${on ? MATCH_COPY.loaded : MATCH_COPY.load}.`}
                 data-stitch-suggestion={s.key}
                 onClick={() => !disabled && onLoad(s)}
                 className={cn(
@@ -95,22 +96,22 @@ export const SuggestedPairs = memo(function SuggestedPairs({ items, status, acti
                     <Face spec={s.b} status={status(s.b.product.id)} />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5 break-words font-sans text-small font-semibold leading-tight text-bone">
-                    <span>{s.a.creature.name}</span>
+                    <span>{s.a.creature.name}</span>{' '}
                     <span>
                       <span aria-hidden className="font-mono text-micro text-dust">+ </span>
                       {s.b.creature.name}
                     </span>
-                  </span>
+                  </span>{' '}
                   <span className="shrink-0 self-start text-right font-mono text-micro uppercase leading-tight tracking-label text-dust">
-                    Score
+                    Score{' '}
                     <span className="block text-label font-bold text-bone">{Math.round(s.score * 100)}</span>
                   </span>
-                </span>
-                <Reason text={s.reason} />
+                </span>{' '}
+                <Reason text={s.reason} />{' '}
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dashed border-slab pt-2 font-mono text-micro uppercase tracking-label">
                   {s.signals.map((k) => (
                     <span key={k} className="text-ash">
-                      {SIGNAL_LABEL[k]}
+                      {SIGNAL_LABEL[k]}{' '}
                     </span>
                   ))}
                   <span className={cn('ml-auto inline-flex items-center gap-1', on ? 'text-[color-mix(in_oklab,var(--color-violet)_55%,var(--color-bone))]' : 'text-dust group-hover:text-bone')}>

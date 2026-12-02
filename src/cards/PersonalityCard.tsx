@@ -71,7 +71,23 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
   const rarity: HoloRarity = cursed ? 'cursed' : p.rarity
   const stats = STAT_KEYS.map(([k, short]) => ({ k, short, v: Math.round(p.stats[k] ?? 0) }))
   const lockText = locked ? (lockedReason ?? `Unlocks after ${CURSED_UNLOCK_COUNT} creatures`) : undefined
-  const label = `${name}, ${labels?.tag ?? RARITY_LABEL[rarity]} personality. ${tagline} ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.${lockText ? ` Locked: ${lockText}.` : ''}`
+  const tag = labels?.tag ?? RARITY_LABEL[rarity]
+  // WCAG 2.5.3 Label in Name: the accessible name carries the face's visible text whole and in drawing order (number, tag,
+  // eye and mouth style, stamp, name, tagline, stat abbreviations, lock reason). It keeps "Name, Tag personality." in front
+  // (the e2e journeys and screen-reader users find a card by its name) and spells the stats out after the visible run.
+  const shown = [
+    `No. ${String(index ?? 0).padStart(2, '0')}`,
+    tag,
+    `${p.animation.eyeStyle} eyes · ${p.animation.mouthStyle}`,
+    cursed && (labels?.stamp ?? 'Cursed'),
+    name,
+    tagline.replace(/[.!?]+$/, ''),
+    stats.map((s) => `${s.short} ${s.v}`).join(' '),
+    lockText,
+  ]
+    .filter(Boolean)
+    .join(', ')
+  const label = `${name}, ${tag} personality. ${shown}. ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.${lockText ? ' Locked.' : ''}`
 
   return (
     <HoloCard
@@ -111,16 +127,17 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
           className="relative mx-2.5 mt-2.5 grid flex-[1.2] place-items-center overflow-hidden rounded-[13px] border-2 border-ink"
           style={{ background: `${patternCss(p.card.pattern, primary, secondary)}, ${deep}` }}
         >
-          <span className="absolute top-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-micro leading-none font-bold text-bone">No. {String(index ?? 0).padStart(2, '0')}</span>
+          <span className="absolute top-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-micro leading-none font-bold text-bone">No. {String(index ?? 0).padStart(2, '0')}</span>{' '}
+          {/* the {' '} text nodes between the face's parts keep its words apart: axe's Label-in-Name check joins sibling text with no separator */}
           <span className="paper absolute top-2 right-2 rounded-[3px] border border-ink px-1.5 py-0.5 font-mono text-[0.625rem] font-bold uppercase leading-none tracking-[0.12em] text-void">
             {labels?.tag ?? RARITY_LABEL[rarity]}
-          </span>
+          </span>{' '}
           <span className="text-bone" style={{ filter: `drop-shadow(3px 3px 0 ${primary})` } as CSSProperties}>
             <ArchetypeGlyph name={p.archetypeGlyph} size={72} strokeWidth={1.5} />
-          </span>
+          </span>{' '}
           <span className="absolute bottom-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-[0.625rem] leading-none uppercase tracking-[0.1em] text-bone/90">
             {p.animation.eyeStyle} eyes · {p.animation.mouthStyle}
-          </span>
+          </span>{' '}
           {cursed && (
             <span className="absolute right-2 bottom-8">
               <Stamp tone="blood" rotate={-8}>
@@ -128,23 +145,23 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
               </Stamp>
             </span>
           )}
-        </span>
+        </span>{' '}
 
         <span className="block px-3.5 pt-3">
-          <span className="block font-display text-[1.0625rem] leading-tight font-semibold text-bone">{name}</span>
+          <span className="block font-display text-[1.0625rem] leading-tight font-semibold text-bone">{name}</span>{' '}
           <span className="mt-1 line-clamp-2 block text-[0.8125rem] leading-snug text-ash">{tagline}</span>
-        </span>
+        </span>{' '}
 
         <span className="mt-auto grid grid-cols-4 gap-2 px-3.5 pt-2 pb-3.5">
           {stats.map((s) => (
             <span key={s.k} className="flex flex-col gap-1">
               <span className="flex items-baseline justify-between font-mono text-[0.6875rem] leading-none">
-                <span className="text-dust">{s.short}</span>
+                <span className="text-dust">{s.short}</span>{' '}
                 <span className="text-bone tabular-nums">{s.v}</span>
               </span>
               <span className="block h-1.5 overflow-hidden rounded-pill bg-slab">
                 <span className="block h-full origin-left rounded-pill" style={{ width: `${s.v}%`, background: primary }} />
-              </span>
+              </span>{' '}
             </span>
           ))}
         </span>

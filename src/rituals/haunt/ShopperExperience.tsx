@@ -107,7 +107,6 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
   const [ar, setAr] = useState<ArStatus>(IDLE_AR)
   const [language, setLanguage] = useState<Language>(creature.voiceConfig.language)
   const [consent, setConsentState] = useState<Consent>(() => (preview ? 'unset' : readConsent()))
-  const [pokeKey, setPokeKey] = useState(0)
   const cameraFailure = useRef<CameraFailureKind | undefined>(undefined)
   const engineFailed = useRef(false)
   const compileCtl = useRef<AbortController | null>(null)
@@ -456,12 +455,11 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
                   speech={ask.speech}
                   emotion={ask.emotion}
                   sleeping={flow.kind === 'asleep'}
-                  pokeKey={pokeKey}
+                  // Never feed a `pokeKey` prop from here: CreatureStage re-pokes on every pokeKey change, so it looped forever (React #185).
                   onPoke={() => {
                     play('poke')
                     if (preview) bumpPossession('poke')
                     if (flow.kind === 'asleep') wake()
-                    setPokeKey((k) => k + 1)
                   }}
                   onReady={() => setCreatureReady(true)}
                   quality={preview ? 'low' : 'high'}

@@ -231,7 +231,8 @@ export function MobileStage({ session, seats, bubble, pops, speech, flame, canAd
       <ul className="-mx-1 flex items-stretch gap-2.5 overflow-x-auto px-1 pb-1 pt-1.5" aria-label="Other seats">
         {others.map((seat) => {
           const i = seats.indexOf(seat)
-          const label = `${seatAria(seat.name, seat.personalityName, seat.state)}${seat.isDemo ? COPY.seat.demoSuffix : ''}. ${COPY.seat.menu(seat.name)}`
+          // Label in Name: the tile's visible words first (Demo tag, name, state), then the personality and the menu hint
+          const label = `${seat.isDemo ? 'Demo, ' : ''}${seat.name}, ${COPY.seat[seat.state]}. ${seat.personalityName}. ${COPY.seat.menu(seat.name)}`
           return (
             <li key={seat.id} className="flex shrink-0" data-seat-id={seat.id} data-speaking={seat.speaking} data-thinking={seat.thinking} data-hushed={seat.hushed} data-voice-muted={seat.voiceMuted}>
               <SeatMenu seat={seat} index={i} count={seats.length} ended={ended} handlers={handlers}>
@@ -248,8 +249,9 @@ export function MobileStage({ session, seats, bubble, pops, speech, flame, canAd
                   <span className="relative block h-12 w-12 shrink-0">
                     <CreatureThumb creature={seat.creature} product={seat.product} sleeping={seat.sleeping} gaze={false} />
                   </span>
-                  {seat.isDemo && <DemoTag className="pointer-events-none absolute -right-1 -top-2 z-10 scale-90" />}
-                  <span className="line-clamp-2 w-full text-balance break-words text-center font-sans text-micro font-semibold leading-tight">{seat.name}</span>
+                  {/* the {' '} text nodes keep the tile's words apart: axe's Label-in-Name check joins sibling text with no separator */}
+                  {seat.isDemo && <DemoTag className="pointer-events-none absolute -right-1 -top-2 z-10 scale-90" />}{' '}
+                  <span className="line-clamp-2 w-full text-balance break-words text-center font-sans text-micro font-semibold leading-tight">{seat.name}</span>{' '}
                   <span className="mt-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-center font-mono text-micro uppercase leading-tight tracking-label text-ash">
                     {seat.state === 'speaking' && <Volume2 className="size-3 shrink-0 text-ecto" aria-hidden />}
                     {seat.state === 'asleep' && <Moon className="size-3 shrink-0" aria-hidden />}

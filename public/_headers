@@ -1,11 +1,19 @@
-# Cloudflare Pages applies the headers of EVERY rule whose path matches a request (rules are merged,
-# not first-match), so rule order here is for readability only.
+# Cloudflare Workers static assets apply the headers of EVERY rule whose path matches a request (rules are merged,
+# not first-match; a header set by two rules is sent once with both values joined by ", "), so rule order here is for
+# readability only. `! Header-Name` removes a header that a more general rule set. Never give two overlapping rules the
+# same header unless joining the values is what you want (Cache-Control must not overlap).
 
 # Static assets copied from public/ (not content-hashed): weekly revalidation
 /assets/demo/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /assets/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/labels/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/icons/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /mediapipe/*
@@ -17,16 +25,77 @@
 /mindar/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
+/favicon.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/og.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 # Hashed Vite build output (build.assetsDir = '_app' in vite.config.ts): immutable forever.
 # Nothing in public/ may live under /_app/, because everything there is cached for a year.
 /_app/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Security headers for all routes
+# Security headers for all routes.
+#
+# Content-Security-Policy, directive by directive. Every origin below was found by reading the code and confirmed in
+# Chromium against the built app served through the site Worker (zero violations on every route and flow).
+#   script-src      'self' only, plus one pinned CDN path (see jsdelivr below). No inline scripts exist (index.html has a
+#                   deferred /csp-init.js and the module entry) and nothing uses eval. 'wasm-unsafe-eval' is for
+#                   WebAssembly: MediaPipe (/mediapipe/*.wasm), onnxruntime-web (Kokoro HD voice), MindAR/tfjs. It does
+#                   NOT allow eval() or new Function(). zod would probe for eval and trip the policy, so
+#                   public/csp-init.js sets zod's `jitless` flag before the modules run.
+#   style-src       'unsafe-inline' is required: React renders <style> elements (CreatureStage, SummonStage), Sonner
+#                   injects its own <style>, effects/boo.ts builds SVG strings with style="" attributes, and the
+#                   print iframe (pitchPrint.ts, a srcdoc document that inherits this policy) has an inline <style>.
+#   img-src         data: (CSS grain textures, QR codes), blob: (cutouts, canvases, exported frames) and the Google
+#                   avatar host shown after the optional Google sign-in.
+#   font-src        data: because Vite inlines the small @fontsource woff2 subsets as data: URIs.
+#   media-src       blob: (reel preview and MP4 export results).
+#   connect-src     same origin (/api/*, and the Haunted Arena WebSocket through 'self'), blob:/data: (fetch of local
+#                   cutouts and QR data URLs), and Hugging Face: the Kokoro model, tokenizer and voice files come from
+#                   huggingface.co and are redirected to its CDN (*.hf.co, e.g. us.aws.cdn.hf.co).
+#   worker-src      'self' (kokoro.worker, vision.worker, sw.js) and blob: (MindAR and onnxruntime-web spawn blob workers).
+#   frame-src       'self': the only iframe the app creates is the same-origin srcdoc print frame.
+#   frame-ancestors is NOT set here on purpose: the widget iframes /h/:id on other people's sites. Clickjacking
+#                   protection is X-Frame-Options: SAMEORIGIN on every route except /h/* (see below).
+# Two deliberate choices a reader will ask about:
+#   jsdelivr   transformers.js 3.8.1 (used by kokoro-js) loads its onnxruntime-web loader (ort-wasm-simd-threaded.jsep.mjs)
+#              and wasm from cdn.jsdelivr.net unless env.backends.onnx.wasm.wasmPaths is set, so HD voice needs that one
+#              path in script-src and connect-src. It is pinned to the installed version: bump the version here whenever
+#              @huggingface/transformers is upgraded, or HD voice falls back to the browser voice with an error.
+#              Self-hosting those two files (and setting wasmPaths in src/workers/kokoro.worker.ts) removes this entry.
+#   odml.pa.googleapis.com is NOT allowed. @mediapipe/tasks-vision posts usage telemetry there about once a minute after
+#              it loads. Blocking it keeps "nothing leaves this device until you choose to identify" true; the cost is
+#              one harmless CSP console error ~60 s after the segmenter loads. Add the host to connect-src to silence it.
+# Google sign-in is a full-page redirect (/api/auth/google/start), not a popup or a script, so Google needs no entry.
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
   X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(self), microphone=(self)
+  Permissions-Policy: camera=(self), microphone=(self), gyroscope=(self), accelerometer=(self), magnetometer=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), display-capture=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# HD voice: huggingface.co answers 404 with no CORS headers to any request whose Referer is *.workers.dev, so with the
+# site-wide strict-origin-when-cross-origin the Kokoro model fetches (made from this worker) all fail on the live site.
+# A worker's fetches follow the Referrer-Policy of its own script response, so this one file sends no Referer at all.
+# Scoped to the worker on purpose: a site-wide no-referrer would make same-origin POSTs carry `Origin: null`.
+/_app/kokoro.worker-*
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+# The embeddable widget (public/widget/possessed-widget.js) iframes /h/:id on third-party sites, so this one route
+# must be frameable by anyone. The widget sets allow="camera; microphone" on the iframe; the Permissions-Policy
+# above (camera=(self)) still lets the framed Possessed document use them once the embedder delegates them.
+/h/*
+  ! X-Frame-Options
+
+# The widget script is loaded cross-site: allow CORS / CORP so embedders that use crossorigin="anonymous" or COEP work.
+/widget/*
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 # Service worker: always revalidate so updates reach users
 /sw.js

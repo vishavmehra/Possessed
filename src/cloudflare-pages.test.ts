@@ -45,6 +45,62 @@ describe('Cloudflare Pages _headers', () => {
 
 })
 
+describe('Content-Security-Policy in _headers', () => {
+  const headersContent = readFileSync(join(publicDir, '_headers'), 'utf-8')
+  const site = ruleHeaders(headersContent, '/*') ?? ''
+  const csp = site.split('\n').find((l) => l.startsWith('Content-Security-Policy:')) ?? ''
+  const directive = (name: string) => csp.replace('Content-Security-Policy:', '').split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? ''
+
+  it('is enforced on every route and allows no inline or eval script', () => {
+    expect(csp).not.toBe('')
+    expect(directive('script-src')).toContain("'self'")
+    expect(directive('script-src')).not.toContain("'unsafe-inline'")
+    expect(directive('script-src')).not.toContain("'unsafe-eval'")
+    expect(directive('object-src')).toBe("object-src 'none'")
+  })
+
+  it("keeps 'unsafe-inline' in style-src only (React <style>, Sonner, SVG style attributes)", () => {
+    expect(directive('style-src')).toContain("'unsafe-inline'")
+    expect(directive('default-src')).not.toContain("'unsafe-inline'")
+  })
+
+  it('leaves framing to X-Frame-Options so the widget can iframe /h/*', () => {
+    expect(csp).not.toContain('frame-ancestors')
+    expect(site).toContain('X-Frame-Options: SAMEORIGIN')
+    expect(ruleHeaders(headersContent, '/h/*')).toContain('! X-Frame-Options')
+  })
+
+  it('connects only to an explicit allowlist of origins', () => {
+    const allowed = new Set([
+      "'self'",
+      'blob:',
+      'data:',
+      'https://huggingface.co',
+      'https://*.huggingface.co',
+      'https://*.hf.co',
+      'https://cdn.jsdelivr.net/npm/@huggingface/transformers@', // version checked below
+    ])
+    for (const src of directive('connect-src').split(/\s+/).slice(1)) {
+      expect(allowed.has(src.replace(/@[\d.]+\/dist\/$/, '@')), `connect-src ${src}`).toBe(true)
+    }
+  })
+
+  it('pins the jsdelivr onnxruntime path to the installed @huggingface/transformers version', () => {
+    const installed = (JSON.parse(readFileSync(join(__dirname, '..', 'node_modules', '@huggingface', 'transformers', 'package.json'), 'utf-8')) as { version: string }).version
+    const pinned = [...csp.matchAll(/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers@([\d.]+)\/dist\//g)].map((m) => m[1])
+    expect(pinned.length).toBe(2) // script-src and connect-src
+    for (const v of pinned) expect(v).toBe(installed)
+  })
+
+  it('sends no Referer from the Kokoro worker (Hugging Face 404s *.workers.dev referrers) without touching its caching', () => {
+    const rule = ruleHeaders(headersContent, '/_app/kokoro.worker-*')
+    expect(rule).toContain('! Referrer-Policy')
+    expect(rule).toContain('Referrer-Policy: no-referrer')
+    expect(rule).not.toContain('Cache-Control') // /_app/* already sets it; two Cache-Control values would be joined
+    expect(existsSync(join(__dirname, 'workers', 'kokoro.worker.ts'))).toBe(true) // the build names its chunk kokoro.worker-<hash>.js
+  })
+})
+
 describe('Vite build output location', () => {
   it('emits hashed files to _app/ (matches the /_app/* rule)', () => {
     const config = readFileSync(join(__dirname, '..', 'vite.config.ts'), 'utf-8')

@@ -321,6 +321,7 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
         role="log"
         aria-live="polite"
         aria-label={`Conversation with ${creature.name}`}
+        tabIndex={0} // a scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
         className={cn(
           'relative max-h-[40dvh] min-h-0 space-y-2.5 overflow-y-auto overscroll-contain pr-1 @4xl:block @4xl:max-h-none',
           ask.lines.length > 0 && '@4xl:min-h-56', // a floor: the answer and its receipt never collapse to nothing
