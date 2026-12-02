@@ -576,6 +576,16 @@ export function ExportTab({
           <dd className="text-bone">{u.baseBrand.name}</dd>
           <dt className="text-ash">Tagline</dt>
           <dd className="text-bone">{u.baseBrand.tagline || 'None'}</dd>
+          <dt className="text-ash">Logo</dt>
+          <dd className="text-bone">
+            {u.baseBrand.logo
+              ? 'On the end card and as a corner bug'
+              : u.logoPending
+                ? 'Loading'
+                : u.kit?.logo
+                  ? 'Could not be read. The name stands in.'
+                  : 'None. The name stands in.'}
+          </dd>
           <dt className="text-ash">Button</dt>
           <dd className="text-bone">{u.script?.callToAction || u.baseBrand.cta || 'Written with the script'}</dd>
         </dl>

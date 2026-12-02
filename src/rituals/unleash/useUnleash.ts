@@ -33,6 +33,7 @@ import { renderReelDialogue, type ReelDialogueResult } from '@/engine/reel'
 import { createSpeech, stopAllSpeech, useHdVoice, voiceFor, voiceRecordingAvailability, type VoiceHandle } from '@/engine/voice'
 import { ensureBrandsLoaded, getBrandKit, resolveBrandFor, toReelBrand, useBrands } from '@/rituals/brand/brandStore'
 import { cardFor } from './formats'
+import { useBrandLogo } from './useBrandLogo'
 import { saveReview, shareInputFor, useReelPost } from './reelPost'
 import { startReview } from './review'
 import {
@@ -191,9 +192,11 @@ export function useUnleash(o: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [main.product, brands, kits, activeId])
   const needsApproval = requiresHumanApproval(brand, 'reel') || (!!fix && incoming?.requiresApproval === true)
+  // the kit's logo, decoded once; until it has (or when it fails) the reel draws the wordmark and export waits (blockedReason)
+  const { logo: brandLogo, pending: logoPending } = useBrandLogo(brand ? kit?.logo?.blobId : undefined)
   const baseBrand: ReelBrand = useMemo(
-    () => (brand ? toReelBrand(brand, kit) : { name: main.product.name, tagline: main.product.isDemo ? 'A fictional lab product' : undefined }),
-    [brand, kit, main.product],
+    () => (brand ? { ...toReelBrand(brand, kit), logo: brandLogo } : { name: main.product.name, tagline: main.product.isDemo ? 'A fictional lab product' : undefined }),
+    [brand, kit, main.product, brandLogo],
   )
 
   /* ───────── inputs ───────── */
@@ -642,6 +645,8 @@ export function useUnleash(o: {
       ? 'Your settings changed. Write the reel again first.'
       : !plan
         ? 'Waking the creature…'
+        : logoPending
+          ? 'Loading the brand logo…'
         : voice.status === 'checking'
           ? 'Checking the HD voice…'
           : voice.status === 'recording'
@@ -836,6 +841,7 @@ export function useUnleash(o: {
     brand,
     kit,
     baseBrand,
+    logoPending,
     needsApproval,
     brief,
     setBrief,

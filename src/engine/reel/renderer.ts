@@ -10,7 +10,7 @@ import { drawBackdrop } from './backdrops'
 import { activeGroup, drawCaptions } from './captions'
 import { canvasOf, type Ctx2D } from './draw'
 import { clamp, easeOutCubic, rgba, springOut } from './math'
-import { drawEndCard, drawFormatBadge, drawHookCard, drawOnScreenText, drawPost, drawSpeedLines } from './overlays'
+import { drawBrandBug, drawEndCard, drawFormatBadge, drawHookCard, drawOnScreenText, drawPost, drawSpeedLines } from './overlays'
 import { cameraFor, poseFor, whipStrength } from './poses'
 import { speakerSlot } from './plan'
 import { sceneIndexAt, transitionAt } from './timing'
@@ -93,6 +93,7 @@ const drawWorld = (ctx: Ctx2D, tMs: number, plan: ReelPlan, scene: TimelineScene
 const drawScreenLayer = (ctx: Ctx2D, tMs: number, plan: ReelPlan, scene: TimelineScene) => {
   drawSpeedLines(ctx, whipStrength(scene.camera, tMs - scene.startMs), plan.seed + scene.index)
   drawFormatBadge(ctx, tMs, plan)
+  drawBrandBug(ctx, plan)
   drawOnScreenText(ctx, tMs, plan, scene)
   if (activeGroup(scene, tMs)) drawCaptions(ctx, tMs, plan, scene)
   drawHookCard(ctx, tMs, plan)

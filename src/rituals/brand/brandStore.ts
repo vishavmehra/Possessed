@@ -7,7 +7,7 @@
  *   resolveBrandFor(product)              product.brandId first, then the active brand
  *   getBrandKit(id)                       logo, palette, tagline, CTA, language (local; never sent to the router)
  *   ctaOptions(kit)                       the default CTA plus the brand's CTA templates, for one-tap picks
- *   toReelBrand(profile, kit)             the four fields the reel end card draws
+ *   toReelBrand(profile, kit)             name, tagline, CTA and both colours for the reel (the logo is loaded by Unleash)
  *
  * Storage is injected so the logic is unit-tested without IndexedDB (brandStore.test.ts).
  */

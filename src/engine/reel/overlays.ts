@@ -16,8 +16,9 @@ import {
   valueNoise,
 } from './math'
 import { fitWrapped, getGrainTile, pathStar, sticker, stickerText, type Ctx2D } from './draw'
+import { endCardColours, fitInside, inkOn } from './brandKit'
 import { REEL_H, REEL_W } from './types'
-import type { ReelPlan, TimelineScene } from './types'
+import type { ReelLogo, ReelPlan, TimelineScene } from './types'
 
 /* ───────────────────────── format badge ───────────────────────── */
 
@@ -44,6 +45,48 @@ export const drawFormatBadge = (ctx: Ctx2D, tMs: number, plan: ReelPlan) => {
   ctx.textBaseline = 'middle'
   ctx.fillText(label, 50, 26)
   ctx.restore()
+}
+
+/* ───────────────────────── brand logo (plate + corner bug) ───────────────────────── */
+
+/** Logo on a sticker plate centred at (cx, cy). Plate is Bone, or Void for light logos on transparency. */
+const drawLogoPlate = (
+  ctx: Ctx2D,
+  logo: ReelLogo,
+  cx: number,
+  cy: number,
+  o: { maxW: number; maxH: number; padX: number; padY: number; lineWidth: number; shadow: number; shadowColor: string },
+) => {
+  const f = fitInside(logo.width, logo.height, o.maxW, o.maxH)
+  if (!(f.w > 0 && f.h > 0)) return
+  const w = f.w + o.padX * 2
+  const h = f.h + o.padY * 2
+  sticker(ctx, () => { ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - h / 2, w, h, Math.min(26, h / 4)) }, {
+    fill: logo.plate === 'void' ? C.void : C.bone,
+    lineWidth: o.lineWidth,
+    shadow: o.shadow,
+    shadowColor: o.shadowColor,
+  })
+  ctx.save()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  try {
+    ctx.drawImage(logo.image, cx - f.w / 2, cy - f.h / 2, f.w, f.h)
+  } catch {
+    // a bitmap that can no longer be drawn leaves the bare plate; the wordmark below still carries the brand
+  }
+  ctx.restore()
+}
+
+/** Small brand logo in the top-right corner of every scene, mirroring the format badge on the left. */
+export const drawBrandBug = (ctx: Ctx2D, plan: ReelPlan) => {
+  const logo = plan.brand.logo
+  if (!logo) return
+  const f = fitInside(logo.width, logo.height, 150, 40)
+  if (!(f.w > 0)) return
+  const { secondary } = endCardColours(plan.brand, plan.theme.primary)
+  const w = f.w + 24
+  drawLogoPlate(ctx, logo, REEL_W - 58 - w / 2, 260, { maxW: 150, maxH: 40, padX: 12, padY: 8, lineWidth: 3, shadow: 5, shadowColor: secondary ?? plan.theme.secondary })
 }
 
 /* ───────────────────────── on-screen text ───────────────────────── */
@@ -204,7 +247,7 @@ export const drawEndCard = (
   const local = Math.max(0, (tMs - endCard.startMs) / 1000)
   const sec = tMs / 1000
   const brand = plan.brand
-  const accent = brand.accent ?? plan.theme.primary
+  const { accent, secondary, branded } = endCardColours(brand, plan.theme.primary)
 
   const g = ctx.createLinearGradient(0, 0, 0, REEL_H)
   g.addColorStop(0, C.void)
@@ -212,32 +255,49 @@ export const drawEndCard = (
   ctx.fillStyle = g
   ctx.fillRect(0, 0, REEL_W, REEL_H)
 
-  // slow sunburst
+  // slow sunburst: accent rays, and the brand secondary in the gaps between them
   ctx.save()
   ctx.translate(REEL_W / 2, 1000)
-  ctx.fillStyle = rgba(accent, 0.1)
   const rays = 18
-  for (let k = 0; k < rays; k += 2) {
-    const a = (k / rays) * Math.PI * 2 + sec * 0.08
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(Math.cos(a) * 2200, Math.sin(a) * 2200)
-    ctx.lineTo(Math.cos(a + Math.PI / rays) * 2200, Math.sin(a + Math.PI / rays) * 2200)
-    ctx.closePath()
-    ctx.fill()
+  const burst = (from: number, color: string, alpha: number) => {
+    ctx.fillStyle = rgba(color, alpha)
+    for (let k = from; k < rays; k += 2) {
+      const a = (k / rays) * Math.PI * 2 + sec * 0.08
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(a) * 2200, Math.sin(a) * 2200)
+      ctx.lineTo(Math.cos(a + Math.PI / rays) * 2200, Math.sin(a + Math.PI / rays) * 2200)
+      ctx.closePath()
+      ctx.fill()
+    }
   }
+  burst(0, accent, 0.1)
+  if (secondary) burst(1, secondary, 0.07)
   ctx.restore()
 
   drawCreature(ctx, tMs)
 
   const pop = (delay: number) => Math.max(0, springOut(local - delay, 12, 8))
 
+  // logo plate above the wordmark (no logo, or one that failed to load: the wordmark alone, as before)
+  const logo = brand.logo
+  if (logo) {
+    const k = pop(0.0)
+    ctx.save()
+    ctx.translate(REEL_W / 2, 280)
+    ctx.scale(k, k)
+    ctx.rotate(0.025)
+    drawLogoPlate(ctx, logo, 0, 0, { maxW: 360, maxH: 180, padX: 30, padY: 30, lineWidth: 6, shadow: 12, shadowColor: secondary ?? accent })
+    ctx.restore()
+  }
+  const nameY = logo ? 600 : 560
+
   // brand name
   const name = brand.name.toUpperCase()
   const nameFit = fitWrapped(ctx, name, (s) => `900 ${s}px ${FONT_DISPLAY}`, 900, 3, 120, 46)
   const nlh = nameFit.size * 1.12
   ctx.save()
-  ctx.translate(REEL_W / 2, 560)
+  ctx.translate(REEL_W / 2, nameY)
   const kn = pop(0.0)
   ctx.scale(kn, kn)
   ctx.rotate(-0.02)
@@ -254,7 +314,7 @@ export const drawEndCard = (
     const tl = fitWrapped(ctx, brand.tagline, (s) => `700 ${s}px ${FONT_SANS}`, 840, 2, 50, 30)
     ctx.save()
     ctx.globalAlpha *= clamp01((local - 0.2) / 0.3)
-    ctx.translate(REEL_W / 2, 560 + (nameFit.lines.length * nlh) / 2 + 90 + (1 - easeOutCubic((local - 0.2) / 0.4)) * 30)
+    ctx.translate(REEL_W / 2, nameY + (nameFit.lines.length * nlh) / 2 + 90 + (1 - easeOutCubic((local - 0.2) / 0.4)) * 30)
     ctx.font = `700 ${tl.size}px ${FONT_SANS}`
     ctx.fillStyle = C.bone
     ctx.textAlign = 'center'
@@ -263,8 +323,10 @@ export const drawEndCard = (
     ctx.restore()
   }
 
-  // CTA pill
+  // CTA pill: brand primary (Ectoplasm when the brand gave none), hard shadow in the brand secondary, ink picked by contrast
   const cta = (brand.cta ?? plan.script.callToAction ?? '').trim()
+  const pill = branded ? accent : C.ecto
+  const ink = inkOn(pill)
   if (cta) {
     const kc = pop(0.42) * (1 + 0.025 * Math.sin(sec * 5))
     ctx.save()
@@ -274,13 +336,13 @@ export const drawEndCard = (
     const f = fitWrapped(ctx, cta.toUpperCase(), (s) => `800 ${s}px ${FONT_DISPLAY}`, 760, 1, 48, 28)
     ctx.font = `800 ${f.size}px ${FONT_DISPLAY}`
     const w = ctx.measureText(f.lines[0] ?? '').width + 150
-    sticker(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -58, w, 116, 58) }, { fill: C.ecto, lineWidth: 6, shadow: 10 })
-    ctx.fillStyle = C.void
+    sticker(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -58, w, 116, 58) }, { fill: pill, lineWidth: 6, shadow: 10, shadowColor: secondary })
+    ctx.fillStyle = ink
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillText(f.lines[0] ?? '', -w / 2 + 50, 4)
     // arrow glyph (drawn, so it never depends on font coverage)
-    ctx.strokeStyle = C.void
+    ctx.strokeStyle = ink
     ctx.lineWidth = 9
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
@@ -292,6 +354,23 @@ export const drawEndCard = (
     ctx.lineTo(ax + 24, 0)
     ctx.lineTo(ax + 4, 18)
     ctx.stroke()
+    ctx.restore()
+  }
+
+  // two-tone rule: brand primary | brand secondary
+  if (secondary) {
+    const kr = pop(0.55)
+    ctx.save()
+    ctx.translate(REEL_W / 2, 1522)
+    ctx.scale(kr, 1)
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.roundRect(-150, -5, 150, 10, [5, 0, 0, 5])
+    ctx.fill()
+    ctx.fillStyle = secondary
+    ctx.beginPath()
+    ctx.roundRect(0, -5, 150, 10, [0, 5, 5, 0])
+    ctx.fill()
     ctx.restore()
   }
 

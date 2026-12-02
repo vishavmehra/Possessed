@@ -100,12 +100,30 @@ export interface ReelCreatureSlot {
   renderer: CreatureFrameRenderer
 }
 
+/**
+ * A decoded brand logo the renderer draws deterministically. Load it ONCE before building the plan
+ * (`loadReelLogo` in ./brandKit); the renderer never fetches or decodes anything.
+ */
+export interface ReelLogo {
+  image: CanvasImageSource
+  /** natural pixel size of `image` (aspect fit) */
+  width: number
+  height: number
+  /** sticker plate behind the logo: light logos on transparency get a Void plate, everything else Bone */
+  plate: 'bone' | 'void'
+}
+
 export interface ReelBrand {
   name: string
   tagline?: string
   /** overrides script.callToAction on the end card */
   cta?: string
+  /** brand primary, hex. Invalid or too dark values are corrected by `endCardColours` before drawing */
   accent?: string
+  /** brand secondary, hex: CTA shadow, sunburst rays, rule, logo plate shadow. Same guard as `accent` */
+  secondary?: string
+  /** drawn on the end card and as a small corner bug; absent (or failed to load) = the wordmark only */
+  logo?: ReelLogo
 }
 
 /** One dialogue clip supplied by a voice engine. Web Speech cannot be captured -> pass null. */

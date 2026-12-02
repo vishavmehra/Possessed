@@ -301,13 +301,17 @@ export function ctaOptions(kit: Pick<BrandKit, 'cta' | 'ctaTemplates'> | undefin
   return uniqueCI([kit.cta, ...(kit.ctaTemplates ?? [])], LIMITS.ctaTemplates + 1, LIMITS.cta)
 }
 
-/** What the reel end card draws (src/engine/reel/overlays.ts drawEndCard reads only these four fields). */
+/**
+ * What the reel draws from the brand: name, tagline, CTA and both colours. The logo is a decoded bitmap, so the caller
+ * adds `logo` once it has loaded `kit.logo` (Unleash: useBrandLogo); without it the reel keeps the wordmark.
+ */
 export function toReelBrand(profile: BrandProfile, kit?: BrandKit): ReelBrand {
   return {
     name: profile.name,
     tagline: kit?.tagline || undefined,
     cta: kit?.cta || undefined,
     accent: kit?.palette.primary,
+    secondary: kit?.palette.secondary,
   }
 }
 

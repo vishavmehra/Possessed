@@ -151,10 +151,10 @@ describe('isDirty', () => {
 })
 
 describe('toReelBrand / kit', () => {
-  it('mirrors the four fields drawEndCard reads', () => {
+  it('mirrors the fields the reel draws: name, tagline, CTA and both colours', () => {
     const d = { ...exampleDraft('b') }
     const kit = toKit(d, undefined)
-    expect(toReelBrand(toBrandProfile(d), kit)).toEqual({ name: 'Sauce Boss', tagline: d.tagline, cta: d.cta, accent: d.primary })
+    expect(toReelBrand(toBrandProfile(d), kit)).toEqual({ name: 'Sauce Boss', tagline: d.tagline, cta: d.cta, accent: d.primary, secondary: d.secondary })
     expect(toReelBrand(toBrandProfile({ ...d, tagline: '', cta: '' }), toKit({ ...d, tagline: '', cta: '' }, undefined))).toMatchObject({ tagline: undefined, cta: undefined })
   })
 

@@ -8,7 +8,7 @@ import { useReducedMotion } from '@/state/session'
 import type { BrandDraft } from '../brandDraft'
 import { AskCreature } from './AskCreature'
 import { TemptationLedger } from './TemptationLedger'
-import { BrandPlate, EndCardPreview } from './EndCardPreview'
+import { EndCardPreview } from './EndCardPreview'
 import { HighlightedLine, VerdictList } from './PreviewParts'
 import { STRIKE_MS, type CheckMode, type PreviewState } from './usePreview'
 
@@ -179,7 +179,6 @@ export function PreviewStage({ draft, preview, onAddFact, onBan, layout, bound =
           </div>
           <div className={cn('pt-1', sheet ? 'flex flex-wrap items-start gap-5' : 'flex flex-col items-center gap-3')}>
             <EndCardPreview draft={draft} />
-            <BrandPlate draft={draft} />
           </div>
         </div>
 

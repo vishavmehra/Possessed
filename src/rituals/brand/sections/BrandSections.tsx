@@ -51,7 +51,7 @@ export function IdentitySection({ draft, update, errors }: SectionProps) {
         <ColorField idBase="brand-primary" label="Primary colour" value={draft.primary} onChange={(primary) => update({ primary })} error={errors['brand-primary-hex']} warnLowContrast />
         <ColorField idBase="brand-secondary" label="Secondary colour" value={draft.secondary} onChange={(secondary) => update({ secondary })} error={errors['brand-secondary-hex']} />
       </div>
-      <p className="-mt-3 text-small text-dust">Primary tints the reel end card. Secondary is stored with the brand and not drawn anywhere yet.</p>
+      <p className="-mt-3 text-small text-dust">Primary tints the reel end card and fills its button. Secondary is the button's hard shadow, the gaps in the sunburst and half of the rule under it. Colours too dark to read on the end card are lightened.</p>
       <div className="flex flex-col gap-2">
         <span id="brand-language-label" className="font-sans text-small font-semibold text-bone">
           Preferred language
@@ -223,7 +223,7 @@ export function EndCardSection({ draft, update, errors }: SectionProps) {
           emptyNote="No templates yet. Unleash uses the button text."
         />
       </Field>
-      <p className="text-small text-dust">The exported reel draws the name, tagline, the call to action and the primary colour. The logo is stored but not drawn on reels yet.</p>
+      <p className="text-small text-dust">The exported reel draws the logo, name, tagline, call to action and both colours on the end card. The logo is also a small corner bug on every scene.</p>
     </>
   )
 }
