@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MASTER_VOLUME } from './engine'
-import { FakeCompressor, FakeGain } from './testing/fakeAudio'
+import { FakeCompressor, type FakeGain } from './testing/fakeAudio'
 import { findMaster, makeHarness } from './testing/harness'
 import { armUnlock, UNLOCK_EVENTS } from './unlock'
 
@@ -146,6 +146,34 @@ describe('audio engine: volume', () => {
     const h = makeHarness({ volume: 0.2 })
     await h.engine.unlock()
     expect(h.engine.getMasterVolume()).toBe(0.2)
+  })
+
+  it('subscribeVolume fires on a real change only, clamped, and stops after unsubscribe', () => {
+    const h = makeHarness()
+    const seen: number[] = []
+    const off = h.engine.subscribeVolume(() => seen.push(h.engine.getMasterVolume()))
+    h.engine.setMasterVolume(0.3)
+    h.engine.setMasterVolume(0.3) // unchanged: no notification
+    h.engine.setMasterVolume(9)
+    expect(seen).toEqual([0.3, 1])
+    off()
+    h.engine.setMasterVolume(0.1)
+    expect(seen).toEqual([0.3, 1])
+  })
+
+  it('mute overrides volume: the master gain stays 0 while muted, and the chosen volume returns on unmute', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = makeHarness({ muted: true })
+      await h.engine.unlock()
+      h.engine.setMasterVolume(0.8)
+      expect(h.engine.getMasterVolume()).toBe(0.8)
+      expect(findMaster(h.ctx).gain.lastTarget()).toBe(0)
+      h.setMuted(false)
+      expect(findMaster(h.ctx).gain.lastTarget()).toBe(0.8)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

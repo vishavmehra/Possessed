@@ -8,7 +8,7 @@ import { ReelScript as ReelScriptSchema } from '../schemas'
 import type { Emotion, HookStyle, Language, ReelFormat, ReelScene, ReelScript, ScriptRequest } from '../schemas'
 import { portmanteau, signatureWord } from './fuse'
 import { makeRng } from './rng'
-import { fill, fit, hashtagSlug } from './text'
+import { capitalize, fill, fit, hashtagSlug } from './text'
 
 type L3 = Record<Language, string>
 const L = (en: string, hinglish: string, hi: string): L3 => ({ en, hinglish, hi })
@@ -44,9 +44,9 @@ const HOOKS: Record<ReelFormat, Record<HookStyle, L3>> = {
       'लैब पर बिजली गिरी और दो प्रोडक्ट्स एक हो गए।',
     ),
     joke: L(
-      '{a} and {b} walked into a lab. Only one walked out.',
-      '{a} aur {b} lab mein gaye. Bahar sirf ek aaya.',
-      '{a} और {b} लैब में गए। बाहर सिर्फ़ एक आया।',
+      '{a} and {b} walked into a lab. Only {name} walked out.',
+      '{a} aur {b} lab mein gaye. Bahar sirf {name} aaya.',
+      '{a} और {b} लैब में गए। बाहर सिर्फ़ {name} आया।',
     ),
   },
   product_confession: {
@@ -111,8 +111,11 @@ type Transition = ReelScene['transition']
 
 interface SceneTpl {
   weight: number
-  /** 0 = first creature, 1 = second (falls back to 0 when only one creature) */
-  speaker: 0 | 1
+  /**
+   * 0 = first creature, 1 = second (falls back to 0 when only one creature).
+   * 2 = the newborn of a Fusion Birth reel (only meaningful when the request carries a newborn, see `trio`).
+   */
+  speaker: 0 | 1 | 2
   emotion: Emotion
   camera: Camera
   transition: Transition
@@ -121,6 +124,10 @@ interface SceneTpl {
   say: L3 | 'hook'
   /** used instead of `say` when the reel has only one creature */
   saySolo?: L3
+  /** used instead of `say` when a line that needs a fact has none (default NO_FACT) */
+  noFact?: L3
+  /** used instead of `say` when the newborn has a short tagline (<= TAGLINE_SPOKEN chars) */
+  sayTagline?: L3
   text?: string
 }
 
@@ -131,7 +138,81 @@ interface Ctx {
   pb: string
   fact: string
   name: string
+  tagline: string
   solo: boolean
+}
+
+/* ───────────────────────── Fusion Birth: the newborn rides in the brief ───────────────────────── */
+
+/**
+ * ScriptRequest has room for two creatures and no field for a third, so a Fusion Birth request carries the newborn as
+ * one marker line at the start of `brief` (both parents stay in `creatures`). The Worker prompt, the offline script and
+ * the Unleash screen all read it through these two functions. A typed `ScriptRequest.newborn` would replace them.
+ */
+export interface Newborn {
+  name: string
+  tagline?: string
+  pitch?: string
+}
+const NEWBORN_PREFIX = 'FUSION NEWBORN '
+export const NEWBORN_MARKER_MAX = 330
+
+export function newbornBrief(n: Newborn): string {
+  const o: Record<string, string> = { name: fit(n.name, 60) }
+  if (n.tagline?.trim()) o.tagline = fit(n.tagline, 100)
+  if (n.pitch?.trim()) o.pitch = fit(n.pitch, 140)
+  const line = () => NEWBORN_PREFIX + JSON.stringify(o)
+  // JSON escaping can grow a line past the budget: drop the pitch, then the tagline, never the name
+  if (line().length > NEWBORN_MARKER_MAX) delete o.pitch
+  if (line().length > NEWBORN_MARKER_MAX) delete o.tagline
+  return line()
+}
+
+/** index just past the JSON object that starts at `from`, or -1 (string-aware, so a brace inside a name cannot end it) */
+function objectEnd(t: string, from: number): number {
+  let depth = 0
+  let inString = false
+  for (let i = from; i < t.length; i++) {
+    const c = t[i]
+    if (inString) {
+      if (c === '\\') i++
+      else if (c === '"') inString = false
+    } else if (c === '"') inString = true
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return i + 1
+  }
+  return -1
+}
+
+/** the newborn (or null) and the brief without its marker (whitespace between the marker and the rest may have been collapsed) */
+export function parseNewborn(brief: string | undefined): { newborn: Newborn | null; rest: string } {
+  const text = brief ?? ''
+  if (!text.startsWith(NEWBORN_PREFIX)) return { newborn: null, rest: text }
+  const end = objectEnd(text, NEWBORN_PREFIX.length)
+  if (end < 0) return { newborn: null, rest: text }
+  try {
+    const o: unknown = JSON.parse(text.slice(NEWBORN_PREFIX.length, end))
+    const r = o && typeof o === 'object' ? (o as Record<string, unknown>) : {}
+    const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+    const name = s(r.name)
+    if (!name) return { newborn: null, rest: text }
+    return { newborn: { name, tagline: s(r.tagline), pitch: s(r.pitch) }, rest: text.slice(end).trim() }
+  } catch {
+    return { newborn: null, rest: text }
+  }
+}
+
+/** a tagline this short fits a three-second line; longer ones stay on the pack, not in the mouth */
+export const TAGLINE_SPOKEN = 48
+
+export type FusionMode = 'trio' | 'duo' | 'solo'
+/**
+ * trio: both parents + the newborn (speakers 0, 1 = parents, 2 = newborn).
+ * duo:  two creatures and no newborn marker (older callers): the newborn's lines go to creature 0 under a blended name.
+ * solo: one creature, which is the newborn; the parents are only named by product ("I used to be a ketchup bottle").
+ */
+export function fusionModeOf(creatureCount: number, newborn: Newborn | null): FusionMode {
+  return creatureCount < 2 ? 'solo' : newborn ? 'trio' : 'duo'
 }
 
 const SCENES: Record<ReelFormat, SceneTpl[]> = {
@@ -172,31 +253,66 @@ const SCENES: Record<ReelFormat, SceneTpl[]> = {
   fusion_birth: [
     { weight: 0.2, speaker: 0, emotion: 'shock', camera: 'push_in', transition: 'flash', visual: 'lightning over the operating table, {a} and {b} strapped in', say: 'hook', text: 'FUSION BIRTH' },
     {
-      weight: 0.18, speaker: 0, emotion: 'fear', camera: 'static', transition: 'cut', visual: '{a} eyes the humming machinery',
-      say: L('Wait, why is the table humming?', 'Ruko, yeh table gungunane kyun lagi?', 'रुको, ये टेबल गुनगुना क्यों रही है?'),
-    },
-    {
-      weight: 0.2, speaker: 1, emotion: 'surprise', camera: 'shake', transition: 'glitch', visual: '{b} and {a} pulled together by sparks',
+      weight: 0.16, speaker: 1, emotion: 'fear', camera: 'static', transition: 'cut', visual: '{b} eyes the humming machinery',
       say: L(
-        'Is my {pb} merging with your {pa}? Awkward.',
-        'Kya mera {pb} tumhare {pa} se mil raha hai? Awkward.',
-        'क्या मेरा {pb} तुम्हारे {pa} से मिल रहा है? अजीब है।',
+        'Is the table humming? The table is humming.',
+        'Table gungunane lagi hai? Haan, gungunane lagi hai.',
+        'क्या टेबल गुनगुना रही है? हाँ, गुनगुना रही है।',
       ),
-      saySolo: L('Is something merging with my {pa}? Awkward.', 'Kya mere {pa} se kuch mil raha hai? Awkward.', 'क्या मेरे {pa} से कुछ मिल रहा है? अजीब है।'),
+      saySolo: L(
+        'I used to be the {pa}. Then the humming started.',
+        'Main pehle ek {pa} tha. Phir gungunana shuru hua.',
+        'मैं पहले एक {pa} था। फिर गुनगुनाहट शुरू हुई।',
+      ),
     },
     {
-      weight: 0.24, speaker: 0, emotion: 'happy', camera: 'pull_out', transition: 'stitch', visual: 'glowing seam stitches shut, new creature revealed',
+      weight: 0.16, speaker: 0, emotion: 'surprise', camera: 'shake', transition: 'glitch', visual: 'sparks pull {a} and {b} together',
       say: L(
-        'Meet {name}: stitched, sealed and ready for the shelf.',
-        'Milo {name} se: stitched, sealed aur shelf ke liye ready.',
-        'मिलिए {name} से: सिला हुआ, सील और शेल्फ़ के लिए तैयार।',
+        'Is my {pa} fusing with your {pb}? Awkward.',
+        'Kya mera {pa} tumhare {pb} se mil raha hai? Awkward.',
+        'क्या मेरा {pa} तुम्हारे {pb} से मिल रहा है? अजीब है।',
+      ),
+      saySolo: L(
+        'Then somebody brought in the {pb}. Awkward.',
+        'Phir koi ek {pb} le aaya. Awkward.',
+        'फिर कोई एक {pb} ले आया। अजीब था।',
+      ),
+    },
+    {
+      weight: 0.14, speaker: 1, emotion: 'shock', camera: 'whip', transition: 'flash', visual: 'a hand on the lever, the whole lab flares',
+      say: L(
+        'Nobody touch the lever. Who touched the lever?',
+        'Lever ko haath mat lagana. Kisne chhua?',
+        'लीवर को हाथ मत लगाना। किसने छुआ?',
+      ),
+      saySolo: L(
+        'One lever. Lightning. Stitches.',
+        'Ek lever. Bijli. Taanke.',
+        'एक लीवर। बिजली। टाँके।',
+      ),
+    },
+    {
+      weight: 0.18, speaker: 2, emotion: 'happy', camera: 'pull_out', transition: 'stitch', visual: 'the glowing seam stitches shut and {name} sits up on the table',
+      say: L(
+        'Hello. I am {name}. I have both of your opinions.',
+        'Main {name} hoon. Mere paas tum dono ki raay hai.',
+        'मैं {name} हूँ। मेरे पास तुम दोनों की राय है।',
+      ),
+      saySolo: L(
+        'Now I am {name}: stitched, sealed, opinionated.',
+        'Ab main {name} hoon: stitched, sealed, opinionated.',
+        'अब मैं {name} हूँ: सिला, सील और राय वाला।',
       ),
       text: '{name}',
     },
     {
-      weight: 0.18, speaker: 1, emotion: 'smug', camera: 'static', transition: 'smoke', visual: 'new creature poses, end card',
-      say: L('Stitch your own. Scan the pack.', 'Apna khud ka stitch karo. Pack scan karo.', 'अपना खुद का स्टिच करो। पैक स्कैन करो।'),
-      saySolo: CTA,
+      weight: 0.16, speaker: 2, emotion: 'smug', camera: 'push_in', transition: 'smoke', visual: '{name} poses under the tesla arcs, end card',
+      say: L(
+        'Fictional, obviously. Stitch your own.',
+        'Fictional hai, obviously. Apna stitch karo.',
+        'काल्पनिक है, ज़ाहिर है। अपना सिलो।',
+      ),
+      sayTagline: L('{tagline}', '{tagline}', '{tagline}'),
     },
   ],
   product_confession: [
@@ -224,7 +340,7 @@ const SCENES: Record<ReelFormat, SceneTpl[]> = {
     { weight: 0.16, speaker: 0, emotion: 'smug', camera: 'pull_out', transition: 'smoke', visual: '{a} centred, end card', say: L('Scan me. I have more to confess.', 'Mujhe scan karo. Aur bhi confessions baaki hain.', 'मुझे स्कैन करो। और भी कन्फ़ेशन बाकी हैं।') },
   ],
   launch_teaser: [
-    { weight: 0.2, speaker: 0, emotion: 'surprise', camera: 'push_in', transition: 'flash', visual: 'dark shelf, one product glowing', say: 'hook', text: 'COMING SOON' },
+    { weight: 0.22, speaker: 0, emotion: 'surprise', camera: 'push_in', transition: 'flash', visual: 'dark shelf, one product glowing', say: 'hook', text: 'COMING SOON' },
     {
       weight: 0.22, speaker: 0, emotion: 'smug', camera: 'static', transition: 'cut', visual: '{a} steps into the light',
       say: L('Introducing {a}, the {pa} with a voice.', 'Introducing {a}, awaaz wala {pa}.', 'पेश है {a}, आवाज़ वाला {pa}।'),
@@ -232,6 +348,7 @@ const SCENES: Record<ReelFormat, SceneTpl[]> = {
     {
       weight: 0.24, speaker: 0, emotion: 'happy', camera: 'pan_left', transition: 'glitch', visual: '{a} beside floating label details',
       say: L('What I can tell you for sure: {fact}.', 'Jo main pakka bata sakta hoon: {fact}.', 'जो मैं पक्का बता सकता हूँ: {fact}।'),
+      noFact: L('The details are still a secret.', 'Details abhi secret hain.', 'डिटेल्स अभी सीक्रेट हैं।'),
     },
     {
       weight: 0.16, speaker: 0, emotion: 'shock', camera: 'shake', transition: 'flash', visual: 'countdown over the shelf',
@@ -263,11 +380,12 @@ const SCENES: Record<ReelFormat, SceneTpl[]> = {
   ],
 }
 
-const TARGET_SECONDS: Record<ReelFormat, number> = {
+/** exported so the Unleash format cards can be tested against it (card seconds = this + the 2.6 s end card) */
+export const TARGET_SECONDS: Record<ReelFormat, number> = {
   roast_battle: 20,
-  fusion_birth: 22,
+  fusion_birth: 25,
   product_confession: 20,
-  launch_teaser: 18,
+  launch_teaser: 20,
   customer_qa: 24,
 }
 
@@ -300,34 +418,48 @@ function allocateDurations(weights: number[], total: number): number[] {
   return Math.abs(sum - total) < 1e-9 ? raw : raw.map((d) => Math.round((d / sum) * total * 100) / 100)
 }
 
+const OTHER_PRODUCT: L3 = L('another product', 'ek aur product', 'एक और प्रोडक्ट')
+
+/** the two parents of a fused product, from its category ("ketchup bottle + energy drink") */
+function parentsOfCategory(category: string, lang: Language): [string, string] {
+  const [x, y] = category.split(/\s+\+\s+/u).map((p) => p.trim()).filter(Boolean)
+  return [x ?? category, y ?? OTHER_PRODUCT[lang]]
+}
+
 export function offlineScript(req: ScriptRequest): ReelScript {
   const { format, hookStyle, language: lang, creatures, brand } = req
   const first = creatures[0]!
   const second = creatures[1]
-  const solo = !second
+  const fusion = format === 'fusion_birth'
+  const { newborn } = fusion ? parseNewborn(req.brief) : { newborn: null }
+  const mode = fusionModeOf(creatures.length, newborn)
+  // one creature on screen and speaking: every format with a single creature, and a Fusion Birth told by the newborn alone
+  const solo = fusion ? mode === 'solo' : !second
+  const trio = fusion && mode === 'trio'
   const rng = makeRng('script', format, hookStyle, lang, first.name, second?.name ?? '')
   const persona = getPersonality(first.personality)
 
-  const pa = first.identity.productName ?? first.identity.category
-  const pb = second ? (second.identity.productName ?? second.identity.category) : ''
+  let pa = first.identity.productName ?? first.identity.category
+  let pb = second ? (second.identity.productName ?? second.identity.category) : ''
   const facts = [...first.identity.productFacts, ...(brand?.facts ?? [])].filter((f) => f.source !== 'model_inference')
   const factText = facts.length ? `${facts[0]!.key}: ${facts[0]!.value}`.replace(/[.!?।]+$/u, '') : ''
-  const fusionName = second ? portmanteau(signatureWord(pa), signatureWord(pb), rng) : first.name
-
-  const ctx: Ctx = {
-    a: first.name,
-    b: second ? second.name : SOLO_RIVAL[lang],
-    pa,
-    pb,
-    fact: factText,
-    name: fusionName,
-    solo,
+  const blended = second ? portmanteau(signatureWord(pa), signatureWord(pb), rng) : first.name
+  const fusionName = trio || (fusion && solo) ? (newborn?.name ?? first.name) : blended
+  let a = first.name
+  let b = second ? second.name : SOLO_RIVAL[lang]
+  if (fusion && solo) {
+    // the newborn tells it alone: its two parents are only known as products
+    ;[pa, pb] = parentsOfCategory(first.identity.category, lang)
+    a = capitalize(pa)
+    b = capitalize(pb)
   }
+
+  const ctx: Ctx = { a, b, pa, pb, fact: factText, name: fusionName, tagline: newborn?.tagline ?? '', solo }
   const qText = facts.length
     ? L(`what about ${facts[0]!.key}?`, `${facts[0]!.key} ke baare mein kya?`, `${facts[0]!.key} के बारे में क्या?`)[lang]
     : L('what are you for?', 'tum kis kaam ke ho?', 'आप किस काम के हो?')[lang]
   const vars = (): Record<string, string | undefined> => ({
-    a: ctx.a, b: ctx.b, pa: ctx.pa, pb: ctx.pb || ctx.pa, name: ctx.name, fact: ctx.fact, q: qText,
+    a: ctx.a, b: ctx.b, pa: ctx.pa, pb: ctx.pb || ctx.pa, name: ctx.name, tagline: ctx.tagline, fact: ctx.fact, q: qText,
   })
 
   const hookLine = fill(HOOKS[format][hookStyle][lang], vars())
@@ -338,15 +470,17 @@ export function offlineScript(req: ScriptRequest): ReelScript {
   const scenes: ReelScene[] = tpls.map((t, i) => {
     let say: L3 | 'hook' = t.say
     if (solo && t.saySolo) say = t.saySolo
+    if (t.sayTagline && ctx.tagline && ctx.tagline.length <= TAGLINE_SPOKEN) say = t.sayTagline
     let dialogue = say === 'hook' ? hookLine : fill(say[lang], vars())
     // a fact line with no fact must not state anything: swap in the honest line
     const needsFact = typeof t.say !== 'string' && t.say.en.includes('{fact}')
-    if (needsFact && !ctx.fact) dialogue = NO_FACT[lang]
+    if (needsFact && !ctx.fact) dialogue = (t.noFact ?? NO_FACT)[lang]
     const isLast = i === tpls.length - 1
     return {
       sceneNumber: i + 1,
       durationSeconds: durations[i]!,
-      speaker: solo ? 0 : t.speaker,
+      // speaker 2 is the newborn: only a three-creature reel has a third face, otherwise creature 0 speaks for it
+      speaker: solo ? 0 : t.speaker === 2 && !trio ? 0 : t.speaker,
       visualDescription: fit(fill(t.visual, vars()), 300),
       dialogue: fit(dialogue, 300),
       emotion: t.emotion,
@@ -357,7 +491,7 @@ export function offlineScript(req: ScriptRequest): ReelScript {
   })
 
   const catchphrase = rng.pick(persona.catchphrases[lang])
-  const tags = ['Possessed', FORMAT_TAG[format], hashtagSlug(first.name), second ? hashtagSlug(second.name) : '', hashtagSlug(pa)]
+  const tags = ['Possessed', FORMAT_TAG[format], hashtagSlug(first.name), second ? hashtagSlug(second.name) : '', hashtagSlug(pa), fusion ? hashtagSlug(ctx.name) : '']
     .filter(Boolean)
     .map((t) => `#${t}`)
   const hashtags = [...new Set(tags)].slice(0, 8)

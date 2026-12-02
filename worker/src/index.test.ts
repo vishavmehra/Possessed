@@ -325,19 +325,19 @@ describe('/health, CORS, rate limit, secrets', () => {
     const res = await h.send('GET', '/health')
     const text = await res.text()
     const body = HealthResponse.parse(JSON.parse(text))
-    expect(body.providers).toEqual({ gemini: true, anthropic: true })
+    expect(body.providers).toMatchObject({ gemini: true, anthropic: true })
     expect(body.mode).toBe('live')
     expect(body.whispersReadProtected).toBe(true)
     expect(noSecrets(text)).toBe(true)
     const none = HealthResponse.parse(await (await harness({ env: {} }).send('GET', '/health')).json())
-    expect(none.providers).toEqual({ gemini: false, anthropic: false })
+    expect(none.providers).toMatchObject({ gemini: false, anthropic: false })
     expect(none.mode).toBe('offline')
   })
 
   it('placeholder keys do not count as configured', async () => {
     const h = harness({ env: { GEMINI_API_KEY: 'your-key-here-please-change', ANTHROPIC_API_KEY: '' } })
     const body = HealthResponse.parse(await (await h.send('GET', '/health')).json())
-    expect(body.providers).toEqual({ gemini: false, anthropic: false })
+    expect(body.providers).toMatchObject({ gemini: false, anthropic: false })
   })
 
   it('CORS: localhost dev origin allowed, foreign origin refused, no wildcard, no credentials', async () => {

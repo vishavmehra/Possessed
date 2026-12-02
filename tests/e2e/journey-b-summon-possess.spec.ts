@@ -16,7 +16,15 @@ async function completeSpecimen(page: Page) {
   const label = page.getByRole('complementary', { name: 'Specimen label' })
   const deadline = Date.now() + 90_000
   const seen: string[] = []
+  const confirmFace = page.getByRole('button', { name: /^Confirm face position/ })
   while (Date.now() < deadline) {
+    // Until the face is confirmed, "Confirm face position" IS the primary action and the save button is not shown.
+    if (await confirmFace.isVisible().catch(() => false)) {
+      if (!seen.includes('face position')) seen.push('face position')
+      await confirmFace.click()
+      await page.waitForTimeout(800)
+      continue
+    }
     await expect(save).toBeVisible({ timeout: 30_000 })
     if (await save.isEnabled()) return seen
     const name = (await save.getAttribute('aria-label')) ?? (await save.innerText())
@@ -104,8 +112,18 @@ test('B: Summon from an uploaded photo, then Possess it', async ({ page }, testI
     await talk.getByRole('textbox', { name: 'Message' }).fill('Who are you?')
     await talk.getByRole('button', { name: 'Send', exact: true }).click()
     const items = talk.getByRole('log', { name: 'Conversation' }).getByRole('listitem')
-    await expect(items).toHaveCount(2, { timeout: 30_000 })
-    expect((await items.nth(1).innerText()).trim().length).toBeGreaterThan(10)
+    // Picking a spirit in the previous step already put its reveal line in the log: find the question, take the turn after it.
+    const turns = async () => (await items.allInnerTexts()).map((t) => t.trim())
+    const questionAt = (t: string[]) => t.findIndex((x) => x.includes('Who are you?'))
+    await expect
+      .poll(async () => {
+        const t = await turns()
+        const i = questionAt(t)
+        return i >= 0 && t.length > i + 1
+      }, { timeout: 30_000 })
+      .toBe(true)
+    const all = await turns()
+    expect(all[questionAt(all) + 1]!.length).toBeGreaterThan(10)
   })
 
   expectNoErrors(errors)

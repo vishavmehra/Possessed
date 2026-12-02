@@ -12,6 +12,7 @@ import { AdditiveBlending, Color, DoubleSide, PlaneGeometry, ShaderMaterial, typ
 import { useReducedMotion } from '@/state/session'
 import { FX_COLORS, GLSL_HASH, GLSL_OUTPUT, GLSL_SDF } from '@/engine/shaders/glsl'
 import { CALM_TIME, uniformHandle, useUniformProp, type FxHandle } from './handle'
+import { SALT_CROSS, SALT_INNER, SALT_OUTER, SALT_POURED } from './saltPour'
 
 type V3 = [number, number, number]
 
@@ -33,8 +34,8 @@ export interface SaltCircleProps {
   ref?: Ref<FxHandle>
 }
 
-/** the salt-poured phase ends here; the rest of progress is the seal */
-export const SALT_POURED = 0.85
+/** the salt-poured phase ends here; the rest of progress is the seal (shared with the 2D ring: ./saltPour) */
+export { SALT_POURED }
 
 const vertexShader = /* glsl */ `
 varying vec2 vUv;
@@ -98,13 +99,13 @@ void main() {
   float k1 = clamp(pour * 1.25, 0.0, 1.0);
   float k2 = clamp(pour * 1.25 - 0.25, 0.0, 1.0);
 
-  float salt = saltLine(p, r, a, 0.9, 0.03, 0.0) * drawn(a, k1);
-  salt += saltLine(p, r, a, 0.77, 0.011, 5.3) * drawn(1.0 - a, k2) * 0.8;
+  float salt = saltLine(p, r, a, ${SALT_OUTER.toFixed(2)}, 0.03, 0.0) * drawn(a, k1);
+  salt += saltLine(p, r, a, ${SALT_INNER.toFixed(2)}, 0.011, 5.3) * drawn(1.0 - a, k2) * 0.8;
 
   // four salt crosses just outside the ring, laid as the pour passes them
   for (int i = 0; i < 4; i++) {
     float th = float(i) * 0.25;
-    vec2 c = 1.0 * vec2(sin(th * TAU), cos(th * TAU));
+    vec2 c = ${SALT_CROSS.toFixed(2)} * vec2(sin(th * TAU), cos(th * TAU));
     vec2 q = p - c;
     float d = min(sdSeg(q, vec2(-0.045, 0.0), vec2(0.045, 0.0)), sdSeg(q, vec2(0.0, -0.045), vec2(0.0, 0.045))) - 0.009;
     float on = mix(step(th + 0.02, k1), 1.0, uCalm) * step(0.0001, k1);
@@ -113,13 +114,13 @@ void main() {
 
   // pour head: a brighter heap with falling glitter at the front of the outer line
   float head = (1.0 - uCalm) * step(0.0001, k1) * step(k1, 0.999);
-  head *= exp(-abs(a - k1) * TAU * 0.9 / 0.05) * exp(-abs(r - 0.9) / 0.05);
+  head *= exp(-abs(a - k1) * TAU * 0.9 / 0.05) * exp(-abs(r - ${SALT_OUTER.toFixed(2)}) / 0.05);
   head *= 0.75 + 0.5 * hash21(floor(p / 0.0062) + floor(uTime * 24.0));
 
   float flare = sin(PI * seal) * (1.0 - uCalm);
   vec3 col = mix(uSalt, uSeal, seal * 0.85);
   float lit = salt * (0.55 + seal * 2.2 + flare * 1.6) + head * 0.9;
-  float halo = exp(-abs(r - 0.9) * 13.0) * (0.22 * seal + 0.9 * flare) + (1.0 - smoothstep(0.0, 0.88, r)) * seal * 0.05;
+  float halo = exp(-abs(r - ${SALT_OUTER.toFixed(2)}) * 13.0) * (0.22 * seal + 0.9 * flare) + (1.0 - smoothstep(0.0, 0.88, r)) * seal * 0.05;
   vec3 outc = col * lit + uSeal * halo;
   float fade = mix(1.0, pour, uCalm);
   gl_FragColor = vec4(outc * uIntensity * fade, 1.0);

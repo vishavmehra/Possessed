@@ -1,165 +1,142 @@
 /**
- * The Exorcism Ritual overlay (F43). The FX kit stages it (docs/_handoff/FX.md): a `LabStage` with the hand-poured
- * `SaltCircle` on the lab floor, the creature's real cutout as a `CutoutDissolve` plane and an `EctoParticles` burst,
- * all driven by `createExorcismSequence` (salt, plea, seal, vaporise, gone). During the plea the LIVING creature
- * (`CreatureThumb`, projected exactly over the 3D cutout plane) shakes and says its own `exorcismPlea` as a caption;
- * at the seal flare (PostFX glitch) it hands over to the 3D cutout, which burns away into ectoplasm.
- * Portal at --z-cinematic, never traps: "Skip the ritual" lives in a layer that never fades, is focused from mount
- * and Escape skips from mount. The dialog is opaque void from the first paint (the salt ring and the living
- * creature are drawn in 2D while the 3D stage compiles); the plea slip fades in with its first word; only the
- * closing fade at the very end reveals the page.
- * Nominal length is about 5.4 s on the 3D path (plea hold 1.1 s) plus at most STAGE_WAIT_S of lead-in: under 6 s.
- * Reduced motion: the sequence runs calm (about 3.4 s); the effects switch to fades by themselves; no shake.
- * No WebGL: the 2D creature burns away with a CSS mask over a static ring (same timeline, same captions).
+ * The Exorcism Ritual overlay (F43): ONE GSAP timeline from the press to the last fade, no lead-in.
+ *
+ * Layers, bottom to top (all at --z-cinematic, portalled to the body):
+ *   1. the stage container (RiteStageBridge.el): opaque void veil that the timeline fades in on press and out at the
+ *      end; the lazy 3D stage (ExorcismStage3D) lives in it, already compiled while the confirm dialog was open;
+ *   2. this component: the 2D salt ring (saltRing2d, drawn from the same camera as the 3D SaltCircle), the LIVING
+ *      creature (CreatureThumb) pinned over the ring centre, the plea slip, Skip.
+ * The 2D layer is the whole ritual from the first frame (sound + first motion on the press), the 3D layer joins when it has
+ * drawn real frames: the ring grows its grain (cross-fade, same geometry), and at the seal the creature canvas becomes
+ * the dissolve plane (same rectangle, same pixels) and burns into ectoplasm. If 3D never joins (reduced motion, no WebGL, or
+ * it has not compiled 0.35 s after the press: a cold chunk or a slow GPU) the 2D creature burns away with a CSS mask instead;
+ * same timeline, same captions. A stage that compiles mid-ritual is never waited for: that compile froze the rite for a second.
+ *
+ * Beats (normal motion, from the press): veil 0.16 s, salt pours 1.6 s (clockwise, then the inner line), the creature wakes
+ * startled and pleads in its own words while it trembles, seal flares and glitches, vaporise 1.9 s, handover (the page behind
+ * the veil changes while the scene holds, never at the press), last fade; about 5.1 s plus the hold.
+ * Reduced motion: calm timeline (about 3.2 s), the ring fades in whole, no shake, no particles, no WebGL: the creature fades.
+ * Portal, never traps: "Skip the ritual" never fades before the end, is focused from mount, Escape skips from mount.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useFrame, useThree } from '@react-three/fiber'
-import { PerspectiveCamera, SRGBColorSpace, Texture, Vector3 } from 'three'
+import gsap from 'gsap'
 import type { Creature, Product } from '@shared/schemas'
 import { hashString } from '@shared/personalities'
 import { useSfx } from '@/engine/audio'
 import { CreatureThumb } from '@/components/creatures/CreatureThumb'
 import { hasWebGL } from '@/components/creatures/useCreatureImage'
-import { CutoutDissolve, EctoParticles, FX_COLORS, LabStage, SaltCircle, type EctoHandle, type FxHandle, type PostFXHandle } from '@/components/fx3d'
-import { createExorcismSequence } from '@/components/fx3d/sequences'
+import { createExorcismSequence, createFxProxy, createPostProxy } from '@/components/fx3d/sequences'
 import { StickerButton } from '@/components/ui/StickerButton'
-import { loadImage, useImageUrl } from '@/services/images'
 import { useReducedMotion } from '@/state/session'
+import { currentPalette } from '@/styles/tokens'
 import { cn } from '@/lib/utils'
 import { burnAt } from './dissolve'
 import { pleaFor, type ExorciseMode } from './exorciseSession'
+import { alphaBounds, canvasAspectFor, guessQuad, localToRect, quadForFootprint, type Footprint, type RiteLayout } from './riteLayout'
+import { createSaltRing } from './saltRing2d'
+import type { RiteStageBridge } from './riteStage'
 
 export interface ExorcismRiteProps {
   creature: Creature
   product: Product | null
   mode: ExorciseMode
+  /** the one camera/geometry shared with the 3D stage */
+  layout: RiteLayout
+  /** the 3D layer's seam; its container is also the rite's void veil */
+  stage: RiteStageBridge
+  /** the scene holds its breath: change the page behind the veil now; the rite resumes once the page has settled */
+  onHandover: () => void
   onDone: () => void
 }
 
-type V3 = [number, number, number]
-interface RiteCamera {
-  position: V3
-  target: V3
-  fov: number
-}
-
-/** Seconds before the ritual starts anyway if the 3D stage has not drawn its first frame (slow GPU, lost context). */
-const STAGE_WAIT_S = 0.6
 /** Seconds the plea is held between pouring the salt and the seal (the FX default is 1.6). */
 const PLEA_HOLD_S = 1.1
-/** CreatureThumb frames the cutout with 0.05 creature heights of padding on each side. */
-const THUMB_PAD = 1.1
-const SALT_R = 1.05
+const POUR_S = 1.6
+/** A 3D stage that has not compiled this many seconds after the press is dropped for this rite (see RiteStageBridge.abandon). */
+const JOIN_DEADLINE_S = 0.35
+const FULL_FOOTPRINT: Footprint = { x0: 0, y0: 0, x1: 1, y1: 1 }
 
-/** World layout of the ritual: plane size from the cutout aspect, camera far enough back to fit the circle. */
-function layout(product: Product | null, aspect: number) {
-  const ratio = product ? product.cutoutSize.h / Math.max(1, product.cutoutSize.w) : 1
-  const height = Math.min(1.3, 0.95 * ratio)
-  const width = height / ratio
-  const cy = height / 2 + 0.03
-  const fov = aspect < 1 ? 46 : 34
-  const halfTan = Math.tan(((fov / 2) * Math.PI) / 180)
-  // the salt circle (diameter 2 * SALT_R) plus a margin must fit horizontally
-  // (portrait screens get a thinner margin so the creature is not tiny)
-  const z = Math.min(9, Math.max(3.1, (SALT_R + (aspect < 1 ? 0.14 : 0.3)) / (halfTan * Math.max(0.3, aspect))))
-  // aim a little lower than the creature so the scene sits high in the frame and the plea slip has the floor below
-  const camera: RiteCamera = { position: [0, cy + 0.45, z] as V3, target: [0, cy - (aspect < 1 ? 0.62 : 0.5), 0] as V3, fov }
-  return { width, height, cy, camera }
-}
-
-/**
- * Projects the cutout plane to screen space every frame and pins the DOM creature onto it. It projects with its own probe
- * camera built from the same position, target and fov the stage uses, so the pin never depends on the stage camera's
- * matrices being up to date inside a useFrame callback (they lag by a frame and are identity on the first one).
- */
-function PinToPlane({ el, width, height, cy, cam, onFirstFrame }: { el: RefObject<HTMLDivElement | null>; width: number; height: number; cy: number; cam: RiteCamera; onFirstFrame: () => void }) {
-  const size = useThree((s) => s.size)
-  const v = useRef(new Vector3())
-  const first = useRef(true)
-  const probe = useMemo(() => {
-    const c = new PerspectiveCamera(cam.fov, 1, 0.1, 90)
-    c.position.fromArray(cam.position)
-    c.lookAt(cam.target[0], cam.target[1], cam.target[2])
-    return c
-  }, [cam])
-  useFrame(() => {
-    const node = el.current
-    if (node && size.width > 0 && size.height > 0) {
-      probe.aspect = size.width / size.height
-      probe.updateProjectionMatrix()
-      probe.updateMatrixWorld(true)
-      const p = v.current
-      p.set(-width / 2, cy + height / 2, 0).project(probe)
-      const x0 = ((p.x + 1) / 2) * size.width
-      const y0 = ((1 - p.y) / 2) * size.height
-      p.set(width / 2, cy - height / 2, 0).project(probe)
-      const x1 = ((p.x + 1) / 2) * size.width
-      const y1 = ((1 - p.y) / 2) * size.height
-      const w = (x1 - x0) * THUMB_PAD
-      const h = (y1 - y0) * THUMB_PAD
-      node.style.left = `${(x0 + x1) / 2 - w / 2}px`
-      node.style.top = `${(y0 + y1) / 2 - h / 2}px`
-      node.style.width = `${w}px`
-      node.style.height = `${h}px`
+/** Resolves once the main thread has been calm for a few frames (a freshly mounted page is done), or after maxMs. */
+function settle(minMs = 120, maxMs = 1500): Promise<void> {
+  return new Promise((resolve) => {
+    const start = performance.now()
+    let last = start
+    let calm = 0
+    const done = () => resolve()
+    window.setTimeout(done, maxMs) // rAF stops in a background tab
+    const step = (now: number) => {
+      calm = now - last < 34 ? calm + 1 : 0
+      last = now
+      if (now - start >= minMs && calm >= 3) return done()
+      requestAnimationFrame(step)
     }
-    if (first.current) {
-      first.current = false
-      onFirstFrame()
-    }
+    requestAnimationFrame(step)
   })
-  return null
-}
-/** The creature's own cutout as an sRGB texture for CutoutDissolve (null until decoded or when it fails). */
-function useCutoutTexture(product: Product | null) {
-  const [state, setState] = useState<{ tex: Texture | null; done: boolean }>({ tex: null, done: !product })
-  useEffect(() => {
-    if (!product) return
-    let live = true
-    let tex: Texture | null = null
-    loadImage(product.cutout)
-      .then((img) => {
-        if (!live) return
-        tex = new Texture(img)
-        tex.colorSpace = SRGBColorSpace
-        tex.needsUpdate = true
-        setState({ tex, done: true })
-      })
-      .catch(() => live && setState({ tex: null, done: true }))
-    return () => {
-      live = false
-      tex?.dispose()
-    }
-  }, [product])
-  return state
 }
 
-export function ExorcismRite({ creature, product, mode, onDone }: ExorcismRiteProps) {
+const mark = (name: string) => {
+  try {
+    performance.mark(`exorcism:${name}`)
+  } catch {
+    /* User Timing unavailable */
+  }
+}
+
+export function ExorcismRite({ creature, product, mode, layout, stage, onHandover, onDone }: ExorcismRiteProps) {
   const reduced = useReducedMotion()
   const play = useSfx()
   const plea = pleaFor(creature, mode)
   const lang = creature.voiceConfig.language === 'hi' ? 'hi' : undefined
   const [webgl] = useState(() => hasWebGL())
-  const [geo] = useState(() => layout(product, window.innerWidth / Math.max(1, window.innerHeight)))
-  const cutout = useCutoutTexture(webgl ? product : null)
-  const cutoutSrc = useImageUrl(product?.cutout)
-  const [framed, setFramed] = useState(false)
-  const [waited, setWaited] = useState(false)
   const [phase, setPhase] = useState<0 | 1 | 2>(0)
-  const [handedOver, setHandedOver] = useState(false)
   const [poke, setPoke] = useState(0)
+  const [fp, setFp] = useState<Footprint | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const skipWrap = useRef<HTMLDivElement>(null)
-  const pin = useRef<HTMLDivElement>(null)
+  const slip = useRef<HTMLElement>(null)
+  const ringCanvas = useRef<HTMLCanvasElement>(null)
   const subject = useRef<HTMLDivElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
-  const salt = useRef<FxHandle>(null)
-  const dissolve = useRef<FxHandle>(null)
-  const ecto = useRef<EctoHandle>(null)
-  const post = useRef<PostFXHandle>(null)
-  const tl = useRef<ReturnType<typeof createExorcismSequence> | null>(null)
+  const tl = useRef<gsap.core.Timeline | null>(null)
   const finished = useRef(false)
+
+  // The one source of truth for what is on screen: world geometry from the shared camera, then the creature canvas
+  // placed on the ring centre (measured once the living creature has drawn), then the 2D ring.
+  const nominal = layout.billboard
+  const aspect = canvasAspectFor(nominal)
+  const quad = useMemo(() => (fp ? quadForFootprint(fp, aspect, nominal) : guessQuad(nominal, aspect)), [fp, aspect, nominal])
+  const rect = useMemo(() => localToRect(layout, quad), [layout, quad])
+  const ring = useMemo(() => createSaltRing(hashString(creature.id) % 997), [creature.id])
+  const fx = useMemo(() => ({ salt: createFxProxy(), dissolve: createFxProxy(), ecto: createFxProxy(), post: createPostProxy() }), [])
+  const latest = useRef({ layout, quad, mode, reduced, onHandover })
+  latest.current = { layout, quad, mode, reduced, onHandover }
+  const ringHidden = useRef(false)
+  const live3d = useRef(false)
+  const handed = useRef(false)
+  const revealed = useRef(false)
+
+  const drawRing = useCallback(() => {
+    const c = ringCanvas.current
+    const ctx = c?.getContext('2d')
+    if (!c || !ctx || ringHidden.current) return
+    const { layout: l, mode: m, reduced: calm } = latest.current
+    const p = currentPalette()
+    ctx.setTransform(c.width / l.viewport.width, 0, 0, c.height / l.viewport.height, 0, 0)
+    ring.draw(ctx, { progress: fx.salt.progress, time: performance.now() / 1000, calm, colors: { salt: p.bone, seal: m === 'banish' ? p.blood : p.violet } })
+  }, [ring, fx])
+
+  // size the ring canvas and project its grains whenever the camera changes (mount, resize, rotate)
+  useLayoutEffect(() => {
+    const c = ringCanvas.current
+    if (!c) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    c.width = Math.max(1, Math.round(layout.viewport.width * dpr))
+    c.height = Math.max(1, Math.round(layout.viewport.height * dpr))
+    ring.setLayout(layout)
+    drawRing()
+  }, [layout, ring, drawRing])
 
   const finish = useCallback(() => {
     if (finished.current) return
@@ -186,87 +163,224 @@ export function ExorcismRite({ creature, product, mode, onDone }: ExorcismRitePr
     return () => window.removeEventListener('keydown', onKey, true)
   }, [skip])
 
-  // Mount the effects first (shader compile is one hitch), then run; never wait on a stalled GPU.
+  // Where the living creature really stands inside its canvas: measured once, then the canvas is resized so the creature
+  // fits the nominal box and stands on the ring centre. The creature stays invisible until that settles (a few frames).
   useEffect(() => {
-    const t = setTimeout(() => setWaited(true), STAGE_WAIT_S * 1000)
-    return () => clearTimeout(t)
-  }, [])
-  const stage3d = webgl && cutout.done && framed
-  const ready = !webgl || stage3d || waited
+    if (!product || fp) return
+    let raf = 0
+    const t0 = performance.now()
+    const step = () => {
+      const canvas = subject.current?.querySelector('canvas')
+      // a fresh canvas is 300x150; the thumb hub resizes it right before its first draw, so any other size means it has drawn
+      if (canvas instanceof HTMLCanvasElement && (canvas.width !== 300 || canvas.height !== 150)) {
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          try {
+            const b = alphaBounds(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)
+            if (b) return void setFp(b)
+          } catch {
+            return void setFp(FULL_FOOTPRINT) // tainted or unreadable canvas: trust the nominal box
+          }
+        }
+      } else if (!webgl || (!canvas && performance.now() - t0 > 1200)) {
+        return void setFp(FULL_FOOTPRINT) // plain <img> creature
+      }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [product, fp, webgl])
 
-  const onFirstFrame = useCallback(() => setFramed(true), [])
-
-  // Which stage runs is decided once, when the ritual starts, so the DOM subject never swaps mid-timeline.
-  const [run, setRun] = useState<{ three: boolean } | null>(null)
+  // The creature wakes startled: fade in, a poke, a recoil. Inserted into the ONE timeline at its current time.
   useEffect(() => {
-    if (ready && !run) setRun({ three: stage3d && cutout.tex !== null })
-  }, [ready, run, stage3d, cutout.tex])
-  const three = run ? run.three : false
+    const t = tl.current
+    if (!fp || revealed.current || !t) return
+    let raf = 0
+    let frames = 0
+    const reveal = () => {
+      const el = subject.current
+      if (!el || revealed.current) return
+      revealed.current = true
+      mark('creature-revealed')
+      const calm = latest.current.reduced
+      if (finished.current || t.progress() >= 1 || handed.current) return void gsap.set(el, { opacity: handed.current ? 0 : 1 })
+      t.add(gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: calm ? 0.2 : 0.14, ease: 'power2.out' }), t.time())
+      if (!calm) {
+        setPoke((n) => n + 1)
+        t.add(gsap.fromTo(el, { scaleY: 0.92 }, { scaleY: 1, duration: 0.42, ease: 'back.out(2.2)', transformOrigin: '50% 100%' }), t.time())
+      }
+    }
+    // the canvas is resized to its measured box: give the creature thumb a few frames to redraw before it shows
+    const wait = () => {
+      if (++frames >= 5) reveal()
+      else raf = requestAnimationFrame(wait)
+    }
+    raf = requestAnimationFrame(wait)
+    return () => cancelAnimationFrame(raf)
+  }, [fp])
 
-  useEffect(() => {
-    if (!run || tl.current) return
-    const has3d = run.three && dissolve.current !== null
+  // THE timeline. Built in a layout effect so the sound and the first tick land on the press, never behind a chunk or a compile.
+  useLayoutEffect(() => {
+    const calm = latest.current.reduced
+    const el = stage.el
+    el.dataset.live = '1'
+    el.style.transform = '' // un-park (the stage may already be compiled and waiting off-screen)
+    mark('press')
+    play('saltSizzle', { intensity: 0.8 })
+
     const t = createExorcismSequence(
-      { salt: run.three ? salt.current : null, dissolve: has3d ? dissolve.current : null, ecto: run.three ? ecto.current : null, post: run.three ? post.current : null },
-      { calm: reduced, plea: reduced ? 0.9 : PLEA_HOLD_S },
+      { salt: fx.salt, dissolve: fx.dissolve, ecto: fx.ecto, post: fx.post },
+      { calm, pour: calm ? 1.4 : POUR_S, plea: calm ? 0.9 : PLEA_HOLD_S },
     )
     tl.current = t
     const at = (label: string) => t.labels[label] ?? 0
     const words = root.current?.querySelectorAll('[data-word]') ?? []
     const body = subject.current
+    const fadeTargets = [el, root.current, skipWrap.current].filter((e): e is HTMLDivElement => e !== null)
 
-    t.call(() => play('saltSizzle', { intensity: 0.8 }), [], 0)
+    // press feedback: the page goes to void, the salt starts to pour (same instant)
+    t.fromTo(el, { opacity: 0 }, { opacity: 1, duration: calm ? 0.1 : 0.16, ease: 'power2.out' }, 0)
+    let first = true
+    t.eventCallback('onUpdate', () => {
+      if (first) {
+        first = false
+        mark('first-motion')
+      }
+      drawRing()
+    })
+
     // the plea starts while the salt is still being poured, so it can be read before the seal
-    const pleaAt = reduced ? 0.25 : Math.max(0.5, at('plea') - 1)
+    const pleaAt = calm ? 0.25 : Math.max(0.5, at('plea') - 1)
     t.call(() => setPhase(1), [], pleaAt)
-    if (!reduced) t.fromTo(words, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, stagger: Math.min(0.12, 1.6 / Math.max(1, words.length)), ease: 'expo.out' }, pleaAt)
-    if (body && !reduced) {
-      t.to(body, { keyframes: { x: [0, -9, 8, -7, 6, -4, 2, 0], scaleY: [1, 0.95, 1.03, 0.96, 1] }, duration: 0.8, ease: 'none', transformOrigin: '50% 100%' }, at('plea') + 0.4)
-      t.call(() => setPoke((n) => n + 1), [], at('plea') + 0.4)
+    if (slip.current) {
+      if (calm) t.set(slip.current, { opacity: 1 }, pleaAt)
+      else t.fromTo(slip.current, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25, ease: 'expo.out' }, pleaAt)
     }
+    if (!calm) {
+      t.fromTo(words, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, stagger: Math.min(0.07, 0.9 / Math.max(1, words.length)), ease: 'expo.out' }, pleaAt)
+      if (body) {
+        const shakeAt = Math.max(0.6, at('seal') - 0.8)
+        t.to(body, { keyframes: { x: [0, -9, 8, -7, 6, -4, 2, 0], scaleY: [1, 0.95, 1.03, 0.96, 1] }, duration: 0.8, ease: 'none', transformOrigin: '50% 100%' }, shakeAt)
+        t.call(() => setPoke((n) => n + 1), [], shakeAt)
+      }
+    }
+
+    // the seal flares (3D: bloom + glitch, 2D: the ring ignites); the creature canvas becomes the dissolve plane, same pixels
     t.call(() => play('possessionGlitch', { intensity: 0.6 }), [], at('seal'))
+    const canvasEl = () => subject.current?.querySelector('canvas')
+    const handoff = () => {
+      const c = canvasEl()
+      return live3d.current && c instanceof HTMLCanvasElement && stage.handoff(c, latest.current.quad)
+    }
+    t.call(
+      () => {
+        if (handoff()) handed.current = true
+      },
+      [],
+      Math.max(0, at('seal') - 0.06),
+    )
+    t.call(
+      () => {
+        if (handed.current) handoff() // freshest pixels
+      },
+      [],
+      at('seal') + 0.08,
+    )
+    t.call(
+      () => {
+        if (handed.current && subject.current) {
+          subject.current.style.opacity = '0'
+          mark('handoff')
+        }
+      },
+      [],
+      at('seal') + 0.14,
+    )
+
     t.call(
       () => {
         setPhase(2)
-        play('dissolve', { intensity: reduced ? 0.6 : 0.9 })
+        play('dissolve', { intensity: calm ? 0.6 : 0.9 })
       },
       [],
       at('vaporise'),
     )
-    if (has3d && body) {
-      // hand the living creature over to its 3D cutout under the seal flare (the glitch covers the swap)
-      t.call(() => setHandedOver(true), [], at('seal') + 0.12)
-      t.to(body, { opacity: 0, duration: 0.14, ease: 'none' }, at('seal') + 0.12)
-    } else if (body) {
-      // no 3D cutout: the 2D creature burns away bottom-first
-      const state = { p: 0 }
-      const el = body
+    // 2D burn (the path when 3D never joined): bottom first behind a CSS mask edge, or a plain fade when calm
+    if (body) {
+      const burn = { p: 0 }
       t.to(
-        state,
+        burn,
         {
           p: 1,
-          duration: reduced ? 0.6 : 1.4,
+          duration: calm ? 0.6 : 1.4,
           ease: 'none',
           onUpdate: () => {
-            if (reduced) el.style.opacity = String(1 - state.p)
+            if (handed.current) return
+            if (calm) body.style.opacity = String(1 - burn.p)
             else {
-              const e = burnAt(state.p) * 108 - 4
-              el.style.setProperty('mask-image', `linear-gradient(to top, transparent ${e - 4}%, black ${e + 4}%)`)
+              const e = burnAt(burn.p) * 108 - 4
+              body.style.setProperty('mask-image', `linear-gradient(to top, transparent ${e - 4}%, black ${e + 4}%)`)
             }
           },
         },
         at('vaporise'),
       )
     }
+
+    // the 3D stage joins whenever it has drawn real frames; the one timeline carries on at its own value
+    let offCompiled: () => void = () => undefined
+    let offFrames: () => void = () => undefined
+    if (!calm) {
+      const join = () => {
+        const h = stage.handles
+        if (!h) return
+        fx.salt.attach(h.salt)
+        fx.dissolve.attach(h.dissolve)
+        fx.ecto.attach(h.ecto)
+        fx.post.attach(h.post)
+        offFrames = stage.whenFrames(2, () => {
+          live3d.current = true
+          wrap.current?.setAttribute('data-rite-stage', '3d')
+          mark('stage-live')
+          const c = ringCanvas.current
+          if (c && !finished.current && t.progress() < 1) t.add(gsap.to(c, { opacity: 0, duration: 0.22, ease: 'power1.out', onComplete: () => void (ringHidden.current = true) }), t.time())
+        })
+      }
+      offCompiled = stage.whenCompiled(join)
+    }
+
+    // the handover: the scene holds its breath while the page behind the veil changes, then the final fade reveals it
+    const handoverAt = Math.max(at('vaporise') + (calm ? 0.65 : 0.2), at('gone') - 0.7)
+    t.call(
+      () => {
+        t.pause()
+        mark('handover')
+        latest.current.onHandover()
+        void settle().then(() => {
+          if (tl.current === t && !finished.current) t.play()
+        })
+      },
+      [],
+      handoverAt,
+    )
+
+    // a stage that is not compiled by now would freeze the ritual when it finally compiles: the 2D layer carries this one
+    t.call(() => stage.abandon(), [], JOIN_DEADLINE_S)
+
     // the only fade: the whole ritual (and its Skip button) lifts away at the very end
-    const fadeTargets = [root.current, skipWrap.current].filter((e): e is HTMLDivElement => e !== null)
     t.to(fadeTargets, { opacity: 0, duration: 0.3, ease: 'power3.in' }, Math.max(0, at('gone') - 0.3))
     t.eventCallback('onComplete', finish)
     wrap.current?.setAttribute('data-rite-length', t.duration().toFixed(2))
     t.play(0)
-  }, [run, reduced, play, finish])
-
-  useEffect(() => () => void tl.current?.kill(), [])
+    return () => {
+      offCompiled()
+      offFrames()
+      t.kill()
+      tl.current = null
+    }
+    // the timeline is built once per rite; everything it needs that can change (layout, quad, mode) is read from `latest`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const words = plea.split(/\s+/)
   const live =
@@ -277,12 +391,10 @@ export function ExorcismRite({ creature, product, mode, onDone }: ExorcismRitePr
         : mode === 'sleep'
           ? `${creature.name} is drifting off.`
           : `${creature.name} is dissolving.`
-  const seal = mode === 'banish' ? 'var(--color-blood)' : 'var(--color-violet)'
-  const ratio = product ? product.cutoutSize.w / Math.max(1, product.cutoutSize.h) : 1
 
   return createPortal(
-    // The dialog itself never fades (Skip stays visible and the page behind never shows through); `root` is the
-    // opaque void stage and is the only layer that lifts away at the end.
+    // The dialog itself never fades (Skip stays visible and the page behind never shows through, the stage container is the
+    // void veil underneath); `root` holds the 2D layers and lifts away at the end with the veil.
     <div
       ref={wrap}
       role="dialog"
@@ -290,61 +402,27 @@ export function ExorcismRite({ creature, product, mode, onDone }: ExorcismRitePr
       aria-label={`Exorcism of ${creature.name}`}
       className="fixed inset-0 z-(--z-cinematic)"
       data-exorcism-rite={creature.id}
-      data-rite-stage={three ? '3d' : '2d'}
+      data-rite-stage="2d"
     >
-      <div ref={root} className="absolute inset-0 overflow-hidden bg-void">
-        {webgl && (
-          <div className="absolute inset-0" aria-hidden>
-            <LabStage camera={geo.camera} parallax={0} atmosphere={false} postfxRef={post} postfx={{ bloom: 0.9 }} fallback={<span />}>
-              <SaltCircle ref={salt} radius={SALT_R} position={[0, 0.012, 0]} sealColor={mode === 'banish' ? FX_COLORS.blood : FX_COLORS.violet} progress={0} seed={hashString(creature.id) % 97} />
-              {cutout.tex && (
-                <group visible={handedOver}>
-                  <CutoutDissolve ref={dissolve} map={cutout.tex} width={geo.width} height={geo.height} position={[0, geo.cy, 0]} progress={0} seed={hashString(creature.id) % 89} />
-                </group>
-              )}
-              <EctoParticles ref={ecto} mode="burst" attractor={[0, geo.cy, 0]} area={[geo.width * 1.4, geo.height, geo.width * 1.4]} count={640} size={0.04} progress={0} seed={hashString(creature.id) % 83} />
-              <PinToPlane el={pin} width={geo.width} height={geo.height} cy={geo.cy} cam={geo.camera} onFirstFrame={onFirstFrame} />
-            </LabStage>
-          </div>
-        )}
+      <div ref={root} className="absolute inset-0 overflow-hidden">
+        <canvas ref={ringCanvas} aria-hidden className="absolute inset-0 size-full" />
 
-        {three ? (
-          // pinned to the projected cutout plane by PinToPlane (left/top/width/height written per frame)
-          <div ref={pin} className="pointer-events-none absolute">
-            {product && (
-              <div ref={subject} className="size-full">
-                <CreatureThumb creature={creature} product={product} gaze={false} pokeKey={poke} fps={30} />
-              </div>
-            )}
-          </div>
-        ) : (
-          // The 2D salt ring is on screen from the first paint (while the 3D stage compiles) and stays for the 2D fallback.
-          <div className="absolute inset-x-0 top-[8dvh] grid place-items-center" aria-hidden>
-            <div className="relative grid aspect-square w-[min(78vw,52dvh)] place-items-center">
-              <svg viewBox="0 0 200 200" className="absolute inset-0 size-full">
-                <circle cx="100" cy="100" r="94" fill="none" stroke={seal} strokeOpacity="0.2" strokeWidth="8" />
-                <circle cx="100" cy="100" r="88" fill="none" stroke="var(--color-bone)" strokeOpacity="0.6" strokeWidth="3" strokeDasharray="0.8 3.2" strokeLinecap="round" />
-              </svg>
-              {/* until the ritual starts the creature's own cutout stands in the ring (the 3D stage may still be compiling) */}
-              {!run && cutoutSrc && <img src={cutoutSrc} alt="" draggable={false} className="relative h-[58%] object-contain" style={{ aspectRatio: `${ratio}` }} />}
-              {run && product && (
-                <div ref={subject} className="relative h-[58%]" style={{ aspectRatio: `${ratio}` }}>
-                  <CreatureThumb creature={creature} product={product} gaze={false} pokeKey={poke} fps={30} />
-                </div>
-              )}
+        {product && (
+          // the living creature, pinned to the rectangle the 3D billboard projects to (layout.rect semantics: same camera)
+          <div className="pointer-events-none absolute" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}>
+            <div ref={subject} className="size-full" style={{ opacity: 0 }}>
+              <CreatureThumb creature={creature} product={product} gaze={false} pokeKey={poke} fps={30} />
             </div>
           </div>
         )}
 
-        {/* The plea slip: laid out in full (so the box never grows and the quote marks stay glued to the first and
-            last word) but it fades in only when the plea starts; the words are then revealed one by one. */}
+        {/* The plea slip: laid out in full (so the box never grows and the quote marks stay glued to the first and last
+            word) but it appears only when the plea starts; the words are then revealed one by one. */}
         <figure
+          ref={slip}
           data-plea-slip={phase === 0 ? 'hidden' : 'shown'}
-          className={cn(
-            'absolute inset-x-4 bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+4.5rem)] mx-auto flex max-w-[44ch] flex-col items-center gap-2 text-center transition-opacity duration-300 md:inset-x-52 md:bottom-[4dvh]',
-            // the slip appears with its first word, never as an empty paper box
-            phase === 0 && 'opacity-0',
-          )}
+          style={{ opacity: 0 }}
+          className="absolute inset-x-4 bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+4.5rem)] mx-auto flex max-w-[44ch] flex-col items-center gap-2 text-center md:inset-x-52 md:bottom-[4dvh]"
         >
           <figcaption className="font-mono text-label uppercase tracking-label text-ash">
             {creature.name} {mode === 'sleep' ? 'murmurs' : 'pleads'}

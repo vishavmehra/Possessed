@@ -5,7 +5,7 @@
  */
 import { Component, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import gsap from 'gsap'
-import { EctoParticles, LabStage, RitualCircle, Smoke, type EctoHandle, type FxHandle } from '@/components/fx3d'
+import { EctoParticles, LabStage, RitualCircle, Smoke, SUMMON_CAMERA, type EctoHandle, type FxHandle } from '@/components/fx3d'
 import { useReducedMotion } from '@/state/session'
 import { cn } from '@/lib/utils'
 import type { Phase } from '../state/machine'
@@ -17,7 +17,7 @@ export interface StageFxRefs {
 }
 
 /** floor circle seen from slightly above: the specimen "stands" at the circle centre (FLOOR_Y of the stage height) */
-const CAMERA = { position: [0, 2.9, 6.6] as [number, number, number], target: [0, 0.95, 0] as [number, number, number], fov: 34 }
+const CAMERA = SUMMON_CAMERA
 export const FLOOR_Y = 0.76
 
 const CIRCLE_TARGET: Record<Phase, number> = {
@@ -31,6 +31,9 @@ const CIRCLE_TARGET: Record<Phase, number> = {
   specimen: 1,
   saving: 1,
 }
+
+/** the Blender lever beside the circle is pulled from the lift-off until the next summon (the lab is powered) */
+const LEVER_DOWN = new Set<Phase>(['lifting', 'specimen', 'saving'])
 
 const SMOKE: Record<Phase, number> = {
   intro: 0.4,
@@ -73,7 +76,14 @@ export function StageFx({ refs, phase, className }: { refs: StageFxRefs; phase: 
 
   return (
     <FxBoundary fallback={<RingFallback className={className} />}>
-      <LabStage className={className} camera={CAMERA} parallax={0.35} fog={0.06} fallback={<RingFallback className={className} />}>
+      <LabStage
+        className={className}
+        camera={CAMERA}
+        parallax={0.35}
+        fog={0.06}
+        dressing={{ preset: 'summon', leverPulled: LEVER_DOWN.has(phase) }}
+        fallback={<RingFallback className={className} />}
+      >
         {/* the ignited (ecto) circle is capped once the specimen stands in it, so it never competes with the CTA */}
         <RitualCircle ref={refs.circle} radius={1.45} position={[0, 0.012, 0]} seed={3} intensity={phase === 'specimen' || phase === 'saving' ? 0.72 : 1} />
         <Smoke radius={1.7} height={1.4} size={0.85} count={34} seed={5} progress={SMOKE[phase]} intensity={0.55} />

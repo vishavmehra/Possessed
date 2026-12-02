@@ -322,9 +322,6 @@ export function FacePanel({
             </Chip>
           ))}
         </div>
-        <Chip tone="candy" size="sm" className="self-start">
-          Saved, but not drawn on the stage yet
-        </Chip>
       </div>
     </div>
   )

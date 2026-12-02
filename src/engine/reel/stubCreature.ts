@@ -5,6 +5,7 @@
  * Pure function of (rect, pose): no clocks, no randomness.
  */
 import type { CreatureFrameRenderer, CreaturePose, Rect, VisemeId } from '../contracts'
+import { createAccessories2D, type Accessories2D } from '../creature/accessoryDraw2d'
 import { C } from './palette'
 import { rgba } from './math'
 
@@ -17,6 +18,8 @@ export interface StubCreatureOptions {
   /** normalised to the cutout bounds, same contract as Product.faceAnchor */
   faceAnchor?: { x: number; y: number; scale: number; rotation?: number }
   accent: string
+  /** the creature's worn accessories (appearance.accessories): drawn with the same art and anchors as the WebGL creature */
+  accessories?: readonly string[]
 }
 
 const BROW_ANGLE: Record<string, number> = {
@@ -126,48 +129,54 @@ const face = (ctx: Ctx, cx: number, cy: number, w: number, pose: CreaturePose) =
   mouth(ctx, pose.viseme, pose.mouthOpen, pose.emotion, w, cx, cy + w * 0.3)
 }
 
-export const createStubCreatureRenderer = (opts: StubCreatureOptions): CreatureFrameRenderer => ({
-  draw(ctx: Ctx, rect: Rect, pose: CreaturePose) {
-    const size = opts.imageSize ?? { w: 3, h: 4 }
-    const fit = Math.min(rect.w / size.w, rect.h / size.h)
-    const w = size.w * fit
-    const h = size.h * fit
-    const x = rect.x + (rect.w - w) / 2
-    const y = rect.y + rect.h - h
-    ctx.save()
-    // pivot = bottom centre so squash plants the feet
-    ctx.translate(x + w / 2, y + h)
-    ctx.rotate(pose.lean * 0.09)
-    const sy = 1 + pose.squash * 0.14 + (pose.breath - 0.5) * 0.02
-    ctx.scale(1 - pose.squash * 0.09, sy)
-    ctx.translate(-(x + w / 2), -(y + h))
+export const createStubCreatureRenderer = (opts: StubCreatureOptions): CreatureFrameRenderer => {
+  let acc: Accessories2D | null | undefined // built on the first frame (needs the decoded pixels for the silhouette)
+  return {
+    draw(ctx: Ctx, rect: Rect, pose: CreaturePose) {
+      const size = opts.imageSize ?? { w: 3, h: 4 }
+      const fit = Math.min(rect.w / size.w, rect.h / size.h)
+      const w = size.w * fit
+      const h = size.h * fit
+      const x = rect.x + (rect.w - w) / 2
+      const y = rect.y + rect.h - h
+      ctx.save()
+      // pivot = bottom centre so squash plants the feet
+      ctx.translate(x + w / 2, y + h)
+      ctx.rotate(pose.lean * 0.09)
+      const sy = 1 + pose.squash * 0.14 + (pose.breath - 0.5) * 0.02
+      ctx.scale(1 - pose.squash * 0.09, sy)
+      ctx.translate(-(x + w / 2), -(y + h))
 
-    if (opts.image) {
-      ctx.drawImage(opts.image, x, y, w, h)
-    } else {
-      ctx.fillStyle = opts.accent
-      ctx.strokeStyle = C.bone
-      ctx.lineWidth = 8
-      ctx.beginPath()
-      ctx.roundRect(x + w * 0.12, y + h * 0.08, w * 0.76, h * 0.9, w * 0.2)
-      ctx.fill()
-      ctx.stroke()
-    }
-    const a = opts.faceAnchor ?? { x: 0.5, y: 0.45, scale: 0.55 }
-    const fw = a.scale * w
-    ctx.save()
-    ctx.translate(x + a.x * w, y + a.y * h)
-    ctx.rotate(a.rotation ?? 0)
-    face(ctx, 0, 0, fw, pose)
-    ctx.restore()
+      if (opts.image) {
+        ctx.drawImage(opts.image, x, y, w, h)
+      } else {
+        ctx.fillStyle = opts.accent
+        ctx.strokeStyle = C.bone
+        ctx.lineWidth = 8
+        ctx.beginPath()
+        ctx.roundRect(x + w * 0.12, y + h * 0.08, w * 0.76, h * 0.9, w * 0.2)
+        ctx.fill()
+        ctx.stroke()
+      }
+      const a = opts.faceAnchor ?? { x: 0.5, y: 0.45, scale: 0.55 }
+      const fw = a.scale * w
+      ctx.save()
+      ctx.translate(x + a.x * w, y + a.y * h)
+      ctx.rotate(a.rotation ?? 0)
+      face(ctx, 0, 0, fw, pose)
+      ctx.restore()
 
-    if (pose.awake < 1) {
-      ctx.fillStyle = rgba(C.void, 0.55 * (1 - pose.awake))
-      ctx.fillRect(x - 4, y - 4, w + 8, h + 8)
-    }
-    ctx.restore()
-  },
-  dispose() {
-    /* nothing held: the image is owned by the caller */
-  },
-})
+      if (acc === undefined) acc = opts.accessories?.length ? createAccessories2D(opts.accessories, a, opts.image, size) : null
+      acc?.draw(ctx, { lean: pose.lean, breath: pose.breath, mouthOpen: pose.mouthOpen, cursed: pose.cursed }, { x, y, w, h })
+
+      if (pose.awake < 1) {
+        ctx.fillStyle = rgba(C.void, 0.55 * (1 - pose.awake))
+        ctx.fillRect(x - 4, y - 4, w + 8, h + 8)
+      }
+      ctx.restore()
+    },
+    dispose() {
+      /* nothing held: the image is owned by the caller */
+    },
+  }
+}

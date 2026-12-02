@@ -96,10 +96,12 @@ export interface ShopperExperienceProps {
   placement: ArPlacement
   /** true while the placement is the default: the session fits the creature to the real tracked label (HAUNT_FIT) */
   fit?: boolean
+  /** a shelf copy fetched from the Worker: this device never keeps its product (no Crypt row; the tracking target stays in settings) */
+  remote?: boolean
   className?: string
 }
 
-export function ShopperExperience({ creature, product, brand, mode, placement, fit, className }: ShopperExperienceProps) {
+export function ShopperExperience({ creature, product, brand, mode, placement, fit, remote = false, className }: ShopperExperienceProps) {
   const preview = mode === 'preview'
   const [flow, setFlow] = useState<Flow>({ kind: 'asleep' })
   const [ar, setAr] = useState<ArStatus>(IDLE_AR)
@@ -205,7 +207,7 @@ export function ShopperExperience({ creature, product, brand, mode, placement, f
         stored = await prepareTarget(product, {
           signal: c.signal,
           onProgress: (p) => setFlow((f) => (f.kind === 'compiling' ? { kind: 'compiling', progress: p } : f)),
-          persistProduct: upsertProduct,
+          persistProduct: remote ? undefined : upsertProduct,
         })
       } catch (e) {
         if (c.signal.aborted) return setFlow({ kind: 'rationale' })

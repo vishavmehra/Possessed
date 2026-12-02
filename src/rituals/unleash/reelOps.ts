@@ -7,6 +7,7 @@
 import { z } from 'zod'
 import { checkText, sanitizeUserInput } from '@shared/guardrails'
 import { offlineScript } from '@shared/offline'
+import { newbornBrief, parseNewborn, type Newborn } from '@shared/offline/script'
 import {
   HOOK_STYLES,
   HookStyle as HookStyleSchema,
@@ -76,22 +77,69 @@ export function graftHook(base: ReelScript, variant: ReelScript): ReelScript {
 
 /* ───────────────────────── request + sample ───────────────────────── */
 
-/** One ScriptRequest for 1-2 creatures (the reel never has more speakers than creatures supplied). */
+/**
+ * One ScriptRequest. Most formats: the first two entries. Fusion Birth (`newborn` given): `entries` is the cast
+ * [parent A, parent B, newborn] or just [newborn] when the parents are gone from the Crypt. The request carries the
+ * parents as its two creatures and the newborn as a marker line in the brief (shared/offline/script.ts newbornBrief).
+ * A fusion is a concept, not a product: no creature in its request carries any product fact.
+ */
 export function scriptRequestFor(
   entries: { creature: Creature; product: Product }[],
-  o: { format: ReelFormat; hookStyle: HookStyle; language: Language; brief?: string; brand?: BrandProfile },
+  o: { format: ReelFormat; hookStyle: HookStyle; language: Language; brief?: string; brand?: BrandProfile; newborn?: Newborn },
 ): ScriptRequest {
+  const fusion = o.format === 'fusion_birth' && !!o.newborn
+  const cast = fusion ? (entries.length >= 3 ? entries.slice(0, 2) : entries.slice(-1)) : entries.slice(0, 2)
   return {
     format: o.format,
     hookStyle: o.hookStyle,
     language: o.language,
-    creatures: entries.slice(0, 2).map((e) => ({
+    creatures: cast.map((e) => ({
       name: e.creature.name,
       personality: e.creature.personalityCardId,
-      identity: { ...e.product.identity, productFacts: factsOf(e.product).slice(0, 30) },
+      identity: { ...e.product.identity, productFacts: fusion ? [] : factsOf(e.product).slice(0, 30) },
     })),
-    brief: o.brief,
+    brief: fusion ? withNewbornBrief(o.brief, o.newborn!) : o.brief,
     brand: o.brand,
+  }
+}
+
+/** The newborn marker line first, then as much of the owner's own brief as the 600-character field has room for. */
+export function withNewbornBrief(brief: string | undefined, n: Newborn): string {
+  const marker = newbornBrief(n)
+  const rest = (brief ?? '').trim().slice(0, Math.max(0, BRIEF_FIELD_MAX - marker.length - 1))
+  return rest ? `${marker}\n${rest}` : marker
+}
+const BRIEF_FIELD_MAX = 600
+
+/** The two parents of a fused creature when both are still in the Crypt (else null: the newborn tells it alone). */
+export function parentsOfFusion<E extends { creature: Creature }>(main: E, all: readonly E[]): [E, E] | null {
+  if (!main.creature.isFusion) return null
+  const [x, y] = main.creature.parentCreatureIds
+  if (!x || !y || x === y) return null
+  const a = all.find((e) => e.creature.id === x)
+  const b = all.find((e) => e.creature.id === y)
+  return a && b && a.creature.id !== main.creature.id && b.creature.id !== main.creature.id ? [a, b] : null
+}
+
+/**
+ * Keeps a Fusion Birth script on its stage whoever wrote it (a model may mislabel speakers): with both parents the
+ * speakers before the reveal are the parents (0 or 1), the reveal is the first scene the newborn (2) speaks and it is
+ * entered by the stitch, and everything after belongs to the newborn. Alone, the newborn speaks every line.
+ */
+export function shapeFusionScript(script: ReelScript, withParents: boolean): ReelScript {
+  if (script.format !== 'fusion_birth') return script
+  const n = script.scenes.length
+  if (!withParents) return { ...script, scenes: script.scenes.map((s) => ({ ...s, speaker: 0 })) }
+  const firstNewborn = script.scenes.findIndex((s) => s.speaker === 2)
+  // never the opening scene: the hook belongs to the parents
+  const reveal = Math.min(Math.max(1, firstNewborn < 0 ? n - 2 : firstNewborn), n - 1)
+  return {
+    ...script,
+    scenes: script.scenes.map((s, i) => ({
+      ...s,
+      speaker: i >= reveal ? 2 : s.speaker === 1 ? 1 : s.speaker === 0 ? 0 : i % 2,
+      transition: i === reveal ? 'stitch' : s.transition === 'stitch' ? 'flash' : s.transition,
+    })),
   }
 }
 
@@ -101,7 +149,9 @@ export function scriptRequestFor(
  */
 export function sampleScript(req: ScriptRequest, ctx: GuardCtx): ReelScript | null {
   try {
-    const parsed = ReelScript.safeParse(offlineScript({ ...req, brief: undefined }))
+    // the owner's brief is for the Spirit; the sample keeps only the newborn marker, which names the star of a Fusion Birth
+    const { newborn } = parseNewborn(req.brief)
+    const parsed = ReelScript.safeParse(offlineScript({ ...req, brief: newborn ? newbornBrief(newborn) : undefined }))
     return parsed.success ? guardScript(parsed.data, ctx).script : null
   } catch {
     return null

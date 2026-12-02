@@ -3,18 +3,9 @@
  * Shader uniforms always receive THREE.Color so ColorManagement handles sRGB → linear.
  */
 import * as THREE from 'three'
+import { TOKENS } from './tokens'
 
-export const TOKENS = Object.freeze({
-  void: '#0B0A10',
-  crypt: '#17141F',
-  ecto: '#B6FF3B',
-  violet: '#8B5CF6',
-  candy: '#FF7A1A',
-  blood: '#FF2E63',
-  bone: '#F4EFE6',
-  /** face ink: a violet-black a touch lighter than Void so it reads on dark products */
-  ink: '#140F1B',
-})
+export { TOKENS }
 
 export const color = (hex: string): THREE.Color => new THREE.Color(hex)
 

@@ -7,6 +7,7 @@
 import type { CreaturePose, Rect } from '../contracts'
 import { C } from './palette'
 import { drawBackdrop } from './backdrops'
+import { castFor, endCardIndices } from './cast'
 import { activeGroup, drawCaptions } from './captions'
 import { canvasOf, type Ctx2D } from './draw'
 import { clamp, easeOutCubic, rgba, springOut } from './math'
@@ -22,8 +23,10 @@ export type { Ctx2D }
 
 /** Where creature `slot` of `count` stands (logical px). */
 export const creatureRect = (plan: ReelPlan, slot: number, count: number): Rect => {
-  const bottom = plan.theme.floorY + (plan.theme.backdrop === 'lab' ? -12 : 8)
-  const top = count === 1 ? 520 : count === 2 ? 560 : 760
+  // the lab stands its creatures on the operating table and lets them rise towards the tesla arcs
+  const lab = plan.theme.backdrop === 'lab'
+  const bottom = plan.theme.floorY + (lab ? -12 : 8)
+  const top = count === 1 ? (lab ? 400 : 520) : count === 2 ? (lab ? 470 : 560) : 760
   const w = count === 1 ? 780 : count === 2 ? 520 : (W - 60) / count
   const cx = (W * (slot + 0.5)) / count
   return { x: cx - w / 2, y: top, w, h: bottom - top }
@@ -71,7 +74,9 @@ const drawCreatures = (ctx: Ctx2D, tMs: number, plan: ReelPlan, scene: TimelineS
 const drawWorld = (ctx: Ctx2D, tMs: number, plan: ReelPlan, scene: TimelineScene) => {
   const local = tMs - scene.startMs
   const cam = cameraFor(scene.camera, local, scene.durationMs, plan.seed + scene.index * 31)
-  const speaker = speakerSlot(plan, scene.speaker)
+  // who is on stage in this scene (every creature, except a Fusion Birth: parents, then the newborn alone)
+  const cast = castFor(plan, scene)
+  const speaker = speakerSlot(cast.plan, cast.scene.speaker)
   ctx.save()
   ctx.translate(W / 2 + cam.tx, H / 2 + cam.ty)
   ctx.rotate(cam.rot)
@@ -82,11 +87,11 @@ const drawWorld = (ctx: Ctx2D, tMs: number, plan: ReelPlan, scene: TimelineScene
     localSec: local / 1000,
     theme: plan.theme,
     seed: plan.seed,
-    speakerSide: plan.creatures.length > 1 ? speaker % 2 : 0,
-    creatureCount: plan.creatures.length,
+    speakerSide: cast.plan.creatures.length > 1 ? speaker % 2 : 0,
+    creatureCount: cast.plan.creatures.length,
     cursed: plan.cursed,
   })
-  drawCreatures(ctx, tMs, plan, scene)
+  drawCreatures(ctx, tMs, cast.plan, cast.scene)
   ctx.restore()
 }
 
@@ -121,12 +126,14 @@ const endCardPose = (plan: ReelPlan, slot: number, tMs: number): CreaturePose =>
 
 const drawEnd = (ctx: Ctx2D, tMs: number, plan: ReelPlan) => {
   drawEndCard(ctx, tMs, plan, (c, t) => {
-    const n = Math.min(2, plan.creatures.length)
-    for (let i = 0; i < n; i++) {
+    const onCard = endCardIndices(plan)
+    const n = onCard.length
+    for (let k = 0; k < n; k++) {
+      const i = onCard[k]!
       const slot = plan.creatures[i]
       if (!slot) continue
       const w = n === 1 ? 600 : 460
-      const cx = (W * (i + 0.5)) / n
+      const cx = (W * (k + 0.5)) / n
       const rect: Rect = { x: cx - w / 2, y: 730, w, h: 590 }
       c.save()
       const pop = easeOutCubic(Math.max(0, (t - plan.timeline.endCard.startMs) / 1000) / 0.4)

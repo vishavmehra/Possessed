@@ -1,6 +1,8 @@
 /** Possessed FX kit — see docs/_handoff/FX.md for usage. One renderer: three / React Three Fiber.
  * GSAP ritual timelines live in '@/components/fx3d/sequences'. */
 export { LabStage, LabAtmosphere, QualityGovernor, type LabStageProps } from './LabStage'
+export { LabDressing, type LabDressingProps } from './LabDressing'
+export { hallCamera, dressingPlan, stagePoint, stageAt, SUMMON_CAMERA, type DressingPreset } from './dressingModel'
 export { PostFX, type PostFXHandle, type PostFXProps } from './PostFX'
 export { RitualCircle, type RitualCircleProps } from './RitualCircle'
 export { Smoke, type SmokeProps } from './Smoke'

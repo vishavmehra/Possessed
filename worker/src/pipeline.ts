@@ -9,7 +9,7 @@ import type { SpiritMeta } from '../../shared/schemas'
 import type { CacheStore } from './cache'
 import { extractJson, ModelOutputError } from './coerce'
 import { resolveRoute } from './config'
-import type { Config, ResolvedStep } from './config'
+import type { Config, ProviderId, ResolvedStep } from './config'
 import { ProviderError } from './providers/types'
 import type { GenerateOutput, Provider } from './providers/types'
 import type { Prompt, TaskDef } from './tasks'
@@ -24,7 +24,7 @@ export interface Outcome<Res> {
 
 export interface RunContext {
   config: Config
-  providers: Partial<Record<'gemini' | 'anthropic', Provider>>
+  providers: Partial<Record<ProviderId, Provider>>
   cache: CacheStore
   now: () => number
   sleep: (ms: number) => Promise<void>

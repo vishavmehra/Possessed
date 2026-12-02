@@ -1,343 +1,222 @@
 /**
- * Offline fuse: portmanteau name generator, templated concept from both parents, deterministic default
- * FusionCutPlan v1. Also exports `buildCutPlan` / `portmanteau` for the live path (the worker asks the model
- * only for a concept + a cut hint and builds the plan with the same deterministic code).
+ * Offline fuse: a hand-punned name for every Demo Crypt pairing (a generated portmanteau for anything else), copy that
+ * is built from what the two products ARE (their signature parts, actions and bad habits, see kinds.ts) and who the two
+ * souls ARE (what each wants and how it took the lightning, see personaLex.ts), and the deterministic default
+ * FusionCutPlan v1. `buildCutPlan` / `portmanteau` stay exported for the live path (the worker asks the model only for a
+ * concept + a cut hint and builds the plan with the same deterministic code).
  *
  * Everything is a pure function of the request (seeded), so the same two parents always give the same child.
+ *
+ * Guardrails: every line is a joke about a CATEGORY of object or about a personality. None states a fact about a real
+ * product, and the price band is only ever a tier label ("concept estimate"), never a number.
  */
 import { getPersonality } from '../personalities'
 import { FuseResponse as FuseResponseSchema } from '../schemas'
-import type { FuseRequest, FuseResponse, FusionConcept, FusionCutPlan, NormPoint, PersonalityId } from '../schemas'
+import type { FuseRequest, FuseResponse, FusionConcept, PersonalityId } from '../schemas'
+import { buildCutPlan, defaultCutHint } from './cutPlan'
+import { curatedName, generatedName } from './fuseNames'
+import { curatedTwist } from './fuseTwists'
+import { GENERIC_KIND, kindOf, withArticle } from './kinds'
+import type { Kind } from './kinds'
+import { PERSONA } from './personaLex'
+import type { PersonaLex } from './personaLex'
 import { makeRng } from './rng'
 import type { Rng } from './rng'
 import { capitalize, fit } from './text'
 
-/* ───────────────────────── portmanteau ───────────────────────── */
-
-const GENERIC_WORDS = new Set([
-  'bottle', 'can', 'packet', 'pack', 'box', 'the', 'of', 'and', 'for', 'with', 'new', 'old', 'big', 'small', 'mini', 'pro',
-  'max', 'plus', 'original', 'classic', 'product', 'item', 'thing', 'object', 'everyday', 'canned', 'packaged',
-])
-const VOWELS = 'aeiou'
-const isVowel = (c: string | undefined) => !!c && VOWELS.includes(c)
-
-/** most "name-like" alphabetic word of a product label */
-export function signatureWord(label: string): string {
-  const words = (label.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !GENERIC_WORDS.has(w))
-  if (words.length === 0) return (label.toLowerCase().match(/[a-z]{3,}/g) ?? ['thing'])[0] ?? 'thing'
-  return words.reduce((a, b) => (b.length > a.length ? b : a))
-}
-
-/**
- * Fragments a generated name must never contain. A blend of two innocent words ("Wisp"/"Nightlight", "molasses") can
- * land on one, and a shelf label must not read as an insult. Matching is on the lower-cased candidate.
- */
-export const CRUDE_FRAGMENTS: readonly string[] = [
-  'ass', 'nig', 'dick', 'uck', 'shit', 'fuk', 'cum', 'tit', 'porn', 'sex', 'rape', 'anus', 'cunt', 'twat', 'slut', 'whor',
-  'piss', 'fag', 'coon', 'kike', 'spic', 'paki', 'nazi', 'dyke', 'tard',
-]
-export const isCrude = (name: string): boolean => {
-  const n = name.toLowerCase()
-  return CRUDE_FRAGMENTS.some((f) => n.includes(f))
-}
-
-/** last resort when no clean blend survives (both parent words hold a crude fragment): neutral heads + "ling", else a safe constant */
-function safeFallbackName(wa: string, wb: string): string {
-  const tries = [wa.slice(0, 5) + 'ling', wb.slice(0, 5) + 'ling', wa.slice(0, 4) + 'ling', wb.slice(0, 4) + 'ling', wa.slice(0, 3) + wb.slice(-3), wa.slice(0, 2) + wb.slice(-4)]
-  return tries.find((t) => t.length >= 5 && !isCrude(t)) ?? 'hexling'
-}
-
-function pronounceable(s: string): boolean {
-  if (/(.)\1\1/.test(s)) return false
-  if (/[^aeiou]{4,}/.test(s)) return false
-  return /[aeiou]/.test(s)
-}
-
-/** one directional blend: head of `wa` + tail of `wb`. Returns '' when no clean, pronounceable candidate exists. */
-function blend(wa: string, wb: string, rng: Rng): string {
-  let best = ''
-  let bestScore = -Infinity
-  for (let i = 2; i <= Math.min(6, wa.length - 1); i++) {
-    for (let j = 1; j <= wb.length - 3; j++) {
-      const suffix = wb.slice(j)
-      if (suffix.length < 3 || suffix.length > 7) continue
-      const name = wa.slice(0, i) + suffix
-      if (name === wa || name === wb) continue
-      if (name.length < 5 || name.length > 11 || !pronounceable(name) || /[^aeiouy]{3}$/.test(name)) continue
-      // smooth join: one side of the seam is a vowel, the other a consonant
-      const joinScore = isVowel(wa[i - 1]) !== isVowel(suffix[0]) ? 2 : 0
-      const score = joinScore - Math.abs(name.length - 8) * 0.6 + (i >= 3 ? 0.5 : 0) + rng.next() * 0.9
-      // the draw above always happens, so the names of every other pair stay the same; only crude blends are skipped
-      if (score > bestScore && !isCrude(name)) {
-        bestScore = score
-        best = name
-      }
-    }
-  }
-  return best
-}
-
-/**
- * Blend two words into one pronounceable name (e.g. ketchup + energy -> "Ketchergy"). Deterministic for a given rng.
- * A parent word that itself holds a crude fragment ("molasses", "stuck") is never used for the tail: the blend is
- * turned around (head of b + tail of a) instead, and only then do the plain head + tail fallbacks apply.
- */
-export function portmanteau(a: string, b: string, rng: Rng): string {
-  const wa = a.toLowerCase().replace(/[^a-z]/g, '') || 'thing'
-  const wb = b.toLowerCase().replace(/[^a-z]/g, '') || 'thing'
-  const best = (isCrude(wb) ? '' : blend(wa, wb, rng)) || (isCrude(wa) ? '' : blend(wb, wa, rng)) || safeFallbackName(wa, wb)
-  return capitalize(best)
-}
-
-/* ───────────────────────── personality blend ───────────────────────── */
-
-const ADJECTIVE: Record<PersonalityId, string> = {
-  'dramatic-diva': 'Dramatic',
-  'sleepy-grandpa': 'Sleepy',
-  'hype-monster': 'Hyper',
-  'savage-critic': 'Savage',
-  'gym-bro': 'Jacked',
-  'royal-snob': 'Snooty',
-  'bollywood-hero': 'Filmy',
-  'conspiracy-uncle': 'Paranoid',
-  'cosmic-oracle': 'Cosmic',
-  'shy-ghost': 'Shy',
-  'grumpy-pirate': 'Grumpy',
-  'nervous-intern': 'Nervous',
-}
-const NOUN: Record<PersonalityId, string> = {
-  'dramatic-diva': 'Diva',
-  'sleepy-grandpa': 'Grandpa',
-  'hype-monster': 'Monster',
-  'savage-critic': 'Critic',
-  'gym-bro': 'Bro',
-  'royal-snob': 'Snob',
-  'bollywood-hero': 'Hero',
-  'conspiracy-uncle': 'Uncle',
-  'cosmic-oracle': 'Oracle',
-  'shy-ghost': 'Ghost',
-  'grumpy-pirate': 'Pirate',
-  'nervous-intern': 'Intern',
-}
-const TRAIT: Record<PersonalityId, string> = {
-  'dramatic-diva': 'theatrical meltdowns',
-  'sleepy-grandpa': 'slow, wise mumbling',
-  'hype-monster': 'volume turned all the way up',
-  'savage-critic': 'merciless one-liners',
-  'gym-bro': 'relentless pep talks',
-  'royal-snob': 'lofty disdain',
-  'bollywood-hero': 'slow-motion heroics',
-  'conspiracy-uncle': 'wild theories',
-  'cosmic-oracle': 'cryptic prophecy',
-  'shy-ghost': 'nervous whispers',
-  'grumpy-pirate': 'salty grumbling',
-  'nervous-intern': 'anxious apologies',
-}
-
-/* ───────────────────────── cut plan ───────────────────────── */
-
-export interface CutHint {
-  /** which half of the child body parent A provides */
-  aRegion: 'top' | 'bottom' | 'left' | 'right'
-  /** share of the body taken by parent A, 0.3..0.7 */
-  proportionA: number
-}
-
-const OPPOSITE: Record<CutHint['aRegion'], string> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
-const round2 = (n: number) => Math.round(n * 100) / 100
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
-
-/**
- * Deterministic FusionCutPlan v1: a wavy seam splitting the body in two halves. `proportion` is each parent's share of
- * the body, so proportionA + proportionB = 1. Both transforms are identity (the geometry agent composes the halves).
- */
-export function buildCutPlan(hint: CutHint, seed: string): FusionCutPlan {
-  const rng = makeRng('cutplan', seed)
-  const pA = round2(Math.min(0.7, Math.max(0.3, hint.proportionA)))
-  const vertical = hint.aRegion === 'left' || hint.aRegion === 'right'
-  // seam position measured from the top/left edge: if A is bottom/right it occupies the far side
-  const at = hint.aRegion === 'top' || hint.aRegion === 'left' ? pA : 1 - pA
-  const amp = 0.015 + rng.next() * 0.025
-  const phase = rng.next() * Math.PI * 2
-  const waves = 1.5 + rng.next() * 1.5
-  const steps = 12
-  const seamPath: NormPoint[] = []
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps
-    const wobble = Math.sin(phase + t * waves * Math.PI * 2) * amp
-    const p = clamp01(at + wobble)
-    seamPath.push(vertical ? { x: round2(p), y: round2(t) } : { x: round2(t), y: round2(p) })
-  }
-  const identity = { x: 0, y: 0, scale: 1, rotation: 0 }
-  return {
-    version: 1,
-    sourceA: { region: hint.aRegion, proportion: pA, transform: { ...identity } },
-    sourceB: { region: OPPOSITE[hint.aRegion], proportion: round2(1 - pA), transform: { ...identity } },
-    seamPath,
-  }
-}
-
-/** deterministic hint for a pair of parents */
-export function defaultCutHint(seed: string): CutHint {
-  const rng = makeRng('cuthint', seed)
-  const regions: CutHint['aRegion'][] = ['top', 'bottom', 'left', 'right']
-  return { aRegion: rng.pick(regions), proportionA: round2(0.4 + rng.next() * 0.2) }
-}
-
-/* ───────────────────────── concept ───────────────────────── */
-
-const PRICE_BANDS = ['Budget-friendly (concept estimate)', 'Mid-range (concept estimate)', 'Premium (concept estimate)']
+export { buildCutPlan, defaultCutHint } from './cutPlan'
+export type { CutHint } from './cutPlan'
+export { CRUDE_FRAGMENTS, isCrude, portmanteau, signatureWord } from './portmanteau'
+export { withArticle } from './kinds'
 
 const stripEnd = (s: string) => s.trim().replace(/[.!?]+$/u, '')
+
+/** "wireless earbuds" reads as one object in every template: strip a plural s (a rough rule, only used for category phrases) */
+const singular = (s: string): string => (/(x|ch|sh|ss)es$/.test(s) ? s.slice(0, -2) : /(ss|us|is|as|os)$/.test(s) || !/[^aeiou]s$|[aeiou][^s]es$|ones$/.test(s) ? s : s.slice(0, -1))
 
 /** Lower-case the first letter of a sentence fragment so it can sit mid-sentence; leaves acronyms and proper-looking words alone. */
 const lowerFirst = (s: string) => (/^[A-Z](?![A-Z])/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
 
-/** What each personality insists on once it owns half of a body. A noun phrase that follows "Insists on". */
-const DEMAND: Record<PersonalityId, string> = {
-  'dramatic-diva': 'a standing ovation every time it is used',
-  'sleepy-grandpa': 'a short nap before anything gets started',
-  'hype-monster': 'a countdown from ten before every use',
-  'savage-critic': 'a written review of whoever is holding it',
-  'gym-bro': 'one more rep before the lid comes off',
-  'royal-snob': 'being addressed by its full title',
-  'bollywood-hero': 'a slow-motion entrance and a wind machine',
-  'conspiracy-uncle': 'a corkboard, red string and no follow-up questions',
-  'cosmic-oracle': 'a prophecy before each use, delivered in riddles',
-  'shy-ghost': 'dimmer lights and no eye contact',
-  'grumpy-pirate': 'a plank for anyone who complains about the seam',
-  'nervous-intern': 'a checklist, then a second checklist to check the first',
+/** "; not for children" would read as a run-on inside the join templates, so it becomes a plain comma clause */
+const tidy = (s: string) => s.replace(/;\s*/g, ', ')
+
+/**
+ * An audience phrase kept short enough to sit in a sentence with a second one. Long ones are cut at the first comma,
+ * "who", "that" or "and"; `compact` always cuts there (the fallback when a line would not fit its field otherwise).
+ */
+function audience(raw: string | undefined, fallback: string, compact = false): string {
+  const t = lowerFirst(tidy(stripEnd(raw ?? fallback)))
+  if (t.length <= 56 && !compact) return t
+  const split = [...t.matchAll(/,| who | that | and /g)].find((m) => m.index >= 12)
+  const head = split ? t.slice(0, split.index) : t
+  if (head.length <= 48) return head
+  const cut = head.slice(0, 48)
+  return cut.slice(0, Math.max(12, cut.lastIndexOf(' '))).replace(/[\s,;:.-]+$/u, '')
 }
 
-/** How each personality took the lightning, past tense, to follow the creature's name. */
-const REACTION: Record<PersonalityId, string> = {
-  'dramatic-diva': 'fainted, theatrically, twice',
-  'sleepy-grandpa': 'slept through the whole operation',
-  'hype-monster': 'asked for a second lightning strike',
-  'savage-critic': 'gave the stitching two stars',
-  'gym-bro': 'logged it as a personal record',
-  'royal-snob': 'asked who approved the thread',
-  'bollywood-hero': 'made an entrance in slow motion',
-  'conspiracy-uncle': 'said the stitching was always there',
-  'cosmic-oracle': 'claimed to have predicted it',
-  'shy-ghost': 'apologised to the thread',
-  'grumpy-pirate': 'called it a mutiny',
-  'nervous-intern': 'asked if this was covered in onboarding',
-}
+/* ───────────────────────── context ───────────────────────── */
 
-/** Everything a concept line can mention. Categories are lower-cased noun phrases ("ketchup bottle"). */
 interface Ctx {
-  /** portmanteau name of the child */
+  /** the child's name */
   name: string
-  /** lower-cased category of parent A / B */
+  /** lower-cased category of parent A / B, and the same with an article */
   a: string
   b: string
-  /** the same with its indefinite article: "a ketchup bottle", "an old phone" */
   anA: string
   anB: string
-  /** creature names of parent A / B */
+  /** creature names */
   A: string
   B: string
-  /** what each personality brings, as a noun phrase */
-  traitA: string
-  traitB: string
-  /** how each parent reacted when the lightning struck */
-  reactA: string
-  reactB: string
-  /** what the child's personality insists on */
-  demand: string
+  ka: Kind
+  kb: Kind
+  /** both products are recognised kinds, so part/verb jokes are specific */
+  known: boolean
+  /** the hand-written sentence that explains the pun in this pair's name, when the pair has one */
+  twist?: string
+  /** both products are the same kind, or both souls the same personality */
+  sameKind: boolean
+  samePersona: boolean
+  pa: PersonaLex
+  pb: PersonaLex
+  /** the personality the child inherits, and the other parent's */
+  child: PersonaLex
+  other: PersonaLex
+  /** personality preset names of parent A / B */
+  nameA: string
+  nameB: string
 }
 
-type Line = (c: Ctx) => string
+type Line = (c: Ctx) => string | undefined
 
-/** "a" or "an" for a lower-cased noun phrase */
-export const withArticle = (phrase: string): string => `${/^[aeiou]/u.test(phrase) ? 'an' : 'a'} ${phrase}`
+/**
+ * Render the shapes starting from a seeded offset and take the first that applies and fits `max`; the first applicable
+ * one (fitted) is the fallback. A shape returns undefined when the context cannot support it (e.g. unknown kinds).
+ */
+function pickShape(shapes: readonly Line[], rng: Rng, c: Ctx, max: number): string {
+  const start = rng.int(shapes.length)
+  let fallback: string | undefined
+  for (let k = 0; k < shapes.length; k++) {
+    const out = shapes[(start + k) % shapes.length]!(c)
+    if (!out) continue
+    fallback ??= out
+    if (out.length <= max) return out
+  }
+  return fit(fallback ?? '', max)
+}
 
-// "seam" is a running joke, so it appears in at most the pitch and the third feature, never in the other fields.
+/* ───────────────────────── taglines (<= 120) ───────────────────────── */
+
 const TAGLINES: readonly Line[] = [
+  (c) => (c.known && !c.sameKind ? `${capitalize(c.ka.verb)}. ${capitalize(c.kb.verb)}. ${c.child.closer}` : undefined),
+  (c) => (c.known && !c.sameKind ? `One ${c.ka.sig}, one ${c.kb.sig}, and a body that cannot decide.` : undefined),
+  (c) => (c.known && !c.sameKind ? `${c.name}: ${c.ka.verb}, ${c.kb.verb} and ${c.child.bit}.` : undefined),
+  (c) => (c.known && !c.sameKind ? `${capitalize(c.kb.part)}, meet ${c.ka.part}. Nobody was ready.` : undefined),
   (c) => `Half ${c.a}, half ${c.b}, entirely a situation.`,
-  (c) => `The ${c.a} and the ${c.b} were left alone together. This is the result.`,
-  (c) => `${c.A} brought the ${c.a}. ${c.B} brought the ${c.b}. Nobody brought a plan.`,
-  (c) => `${c.anA} that always wondered what ${c.anB} was hiding.`,
-  (c) => `Do not feed the ${c.b}. Do not let it near the ${c.a}. Too late.`,
-  (c) => `Keep the ${c.a}. Keep the ${c.b}. Mind the stitching.`,
-  (c) => `Your ${c.a} met your ${c.b}. It went further than anyone expected.`,
-  (c) => `${c.A} and ${c.B} share one body now. Neither was asked first.`,
-  (c) => `${c.A} says it was the ${c.b}'s idea. ${c.B} says it was the ${c.a}'s.`,
-  (c) => `Everything the ${c.a} was, plus everything the ${c.b} regrets.`,
   (c) => `The ${c.a} was fine. Then it met the ${c.b}.`,
-  (c) => `${capitalize(c.a)} on the outside, ${c.b} on the inside. Ask nobody how.`,
-  (c) => `Three nights on the operating table. Zero regrets from the ${c.b}.`,
-  (c) => `${c.A} wanted an audience. ${c.B} wanted a body. The table provided.`,
+  (c) => `Do not feed the ${c.b}. Do not let it near the ${c.a}. Too late.`,
+  (c) => `${c.A} and ${c.B} share one body now. Neither was asked first.`,
   (c) => `If the ${c.a} had known about the ${c.b}, it would have stayed on the shelf.`,
-  () => `One body, two names on the label, and a lightning bill nobody will pay.`,
+  (c) => `${capitalize(c.a)} on the outside. ${capitalize(c.b)} on the inside. Mind the stitching.`,
+  (c) => `${c.A} wanted an audience. ${c.B} wanted a body. The table provided.`,
+  (c) => `Your ${c.a} met your ${c.b}. It went further than anyone expected.`,
 ]
+
+/* ───────────────────────── pitches (<= 240) ───────────────────────── */
 
 const PITCHES: readonly Line[] = [
-  (c) => `${c.name} is ${c.anA} with ${c.B}'s ${c.traitB}, or ${c.anB} with ${c.A}'s ${c.traitA}. It declines to settle the question.`,
-  (c) => `${c.name} wears the ${c.a} on one side and the ${c.b} on the other, while ${c.A} and ${c.B} take turns being in charge.`,
-  (c) => `${c.name} is what you get when ${c.A}'s ${c.traitA} and ${c.B}'s ${c.traitB} share one body. The ${c.a} and the ${c.b} are only the furniture.`,
-  (c) => `${c.name} is half ${c.a}, half ${c.b}, and insists on ${c.demand}.`,
-  (c) => `The ${c.a} wanted a new look. The ${c.b} wanted a new job. ${c.name} got both, plus ${c.B}'s ${c.traitB}.`,
-  (c) => `One ${c.a}, one ${c.b}, one seam. ${c.name} does the work of both and files a complaint about each.`,
+  (c) => (c.known ? `${c.name} is ${c.anA} that ${c.ka.habit} and ${c.anB} that ${c.kb.habit}. Together they insist on ${c.child.demand}.` : undefined),
+  (c) => (c.known ? `Take ${c.anA} that ${c.ka.habit}. Add ${c.anB} that ${c.kb.habit}. ${c.name} is what the table made of that, and it insists on ${c.child.demand}.` : undefined),
+  (c) => (c.known ? `${c.name} has the ${c.ka.part} of ${c.anA} and the ${c.kb.part} of ${c.anB}. Whenever either gets attention, it ${c.child.bit}.` : undefined),
+  (c) => (c.known && !c.sameKind ? `One ${c.a}, one ${c.b}, one body. ${c.name} ${c.ka.verb} and ${c.kb.verb} in the same breath, then ${c.child.bit}.` : undefined),
+  (c) => `${c.A} wanted ${c.pa.want}. ${c.B} wanted ${c.pb.want}. ${c.name} is the compromise, and it insists on ${c.child.demand}.`,
+  (c) => `${c.name} is ${c.anA} with ${c.B}'s ${c.pb.trait}, or ${c.anB} with ${c.A}'s ${c.pa.trait}. It declines to settle the question.`,
   (c) => `${c.name} is the ${c.a} that finally got an opinion, and the ${c.b} that finally got a body to have it in.`,
-  (c) => `${c.name} keeps ${c.A}'s ${c.traitA} on the left, ${c.B}'s ${c.traitB} on the right, and the shelf label somewhere in the middle.`,
+  (c) => `${c.name} is what you get when ${c.A}'s ${c.pa.trait} and ${c.B}'s ${c.pb.trait} share one body. The ${c.a} and the ${c.b} are only the furniture.`,
 ]
 
-/** Third feature line: the seam, or what the child's personality demands. */
-const SEAM_LINES: readonly Line[] = [
-  (c) => `A visible seam, left uncovered because ${c.B} refused to be tucked in.`,
-  (c) => `Seam inspected by ${c.A} and ${c.B}. Both filed complaints.`,
-  (c) => `Contract rider: ${c.demand}.`,
-  (c) => `Stitched twice: once by ${c.A}'s rules, once by ${c.B}'s. The thread kept both.`,
-  (c) => `When the lightning struck, ${c.A} ${c.reactA}. ${c.B} ${c.reactB}.`,
-  (c) => `Waking notes: ${c.A} ${c.reactA}, then ${c.B} ${c.reactB}.`,
-  (c) => `Thread colour chosen by ${c.B}, over ${c.A}'s objections.`,
-  (c) => `Contract rider: ${c.demand}. Signed in thread, witnessed by nobody.`,
+/* ───────────────────────── features (<= 160 each) ───────────────────────── */
+
+/** a part of one product that picks up the habit of the other: (own part, the other's verb) */
+const CROSS: readonly ((p: string, v: string) => string)[] = [
+  (p, v) => `${capitalize(withArticle(p))} that ${v} on command.`,
+  (p, v) => `The ${p} ${v} now. Nobody asked for this.`,
+  (p, v) => `${capitalize(withArticle(p))} that ${v}, mostly at the wrong moment.`,
+  (p, v) => `${capitalize(withArticle(p))} that ${v} and refuses to explain.`,
+  (p, v) => `${capitalize(withArticle(p))} that ${v} whenever it feels overlooked.`,
+  (p, v) => `${capitalize(withArticle(p))} that ${v}, with no plans to stop.`,
 ]
 
-const REASONS: readonly Line[] = [
-  (c) => `${c.A} (${c.a}) brings ${c.traitA}. ${c.B} (${c.b}) brings ${c.traitB}. Nobody asked for a second opinion.`,
-  (c) => `The ${c.a} had the day job, the ${c.b} had the nerve. ${c.A} and ${c.B} signed nothing, which is how the strangest pairings start.`,
-  (c) => `${c.A} and ${c.B} had never met. ${c.A} brings ${c.traitA}, ${c.B} brings ${c.traitB}, and the operating table brings the lightning.`,
-  (c) => `When the lightning struck, ${c.A} ${c.reactA} and ${c.B} ${c.reactB}. The ${c.a} and the ${c.b} are now legally one object.`,
-  (c) => `Pairing notes: ${c.A} supplies ${c.traitA}, ${c.B} supplies ${c.traitB}, and the thread supplies the rest.`,
-  (c) => `On paper the ${c.a} and the ${c.b} have nothing in common. In the lab, ${c.traitA} and ${c.traitB} found each other immediately.`,
-]
-
-const FEATURE_OPENERS: readonly ((cat: string, use: string) => string)[] = [
+/** the day job, for products the lexicon does not know */
+const USE_OPENERS: readonly ((cat: string, use: string) => string)[] = [
   (cat, use) => `From the ${cat}: ${use}.`,
   (cat, use) => `The ${cat} half: ${use}.`,
 ]
 
-interface DescCtx {
-  nameA: string
-  nameB: string
-  traitA: string
-  traitB: string
+/** third feature: the soul, or the stitching */
+const SOUL_LINES: readonly Line[] = [
+  (c) => `Contract rider: ${c.child.demand}.`,
+  (c) => `Contract rider: ${c.child.demand}. Signed in thread, witnessed by nobody.`,
+  (c) => (c.samePersona ? undefined : `When the lightning struck, ${c.A} ${c.pa.react}. ${c.B} ${c.pb.react}.`),
+  (c) => (c.samePersona ? undefined : `Waking notes: ${c.A} ${c.pa.react}, then ${c.B} ${c.pb.react}.`),
+  (c) => (c.samePersona ? undefined : `Voice: ${c.child.trait}, with ${c.other.trait} on backing vocals.`),
+  (c) => `Standing habit: ${c.child.bit}.`,
+  (c) => `Stitched twice: once by ${c.A}'s rules, once by ${c.B}'s. The thread kept both.`,
+  (c) => `Seam inspected by ${c.A} and ${c.B}. Both filed complaints.`,
+  (c) => `Thread colour chosen by ${c.B}, over ${c.A}'s objections.`,
+]
+
+/* ───────────────────────── buyer (<= 200) ───────────────────────── */
+
+const BUYER_LINES: readonly ((x: string, y: string, crowd: string) => string)[] = [
+  (x, y, crowd) => `${capitalize(x)}, plus ${y}. A third crowd is circling too: ${crowd}.`,
+  (x, y, crowd) => `Two audiences share this body: ${x}, and ${y}. Expect ${crowd} to turn up as well.`,
+  (x, y, crowd) => `Aimed at ${x}, and at ${y}. Mostly it will be stared at by ${crowd}.`,
+  (x, y, crowd) => `For ${x}, and for ${y}. Both will insist it was made for them, and so will ${crowd}.`,
+  (x, y, crowd) => `${capitalize(x)}. Also ${y}. They will have to share the shelf with ${crowd}.`,
+]
+
+/* ───────────────────────── collaboration (<= 400 incl. the disclaimer) ───────────────────────── */
+
+const REASONS: readonly Line[] = [
+  (c) => `${c.A} (${c.a}) brings ${c.pa.trait}. ${c.B} (${c.b}) brings ${c.pb.trait}. The operating table brings the lightning.`,
+  (c) => `The ${c.a} had the day job, the ${c.b} had the nerve. ${c.A} and ${c.B} signed nothing, which is how the strangest pairings start.`,
+  (c) => (c.samePersona ? `When the lightning struck, ${c.A} and ${c.B} both ${c.pa.react}, in unison. The ${c.a} and the ${c.b} are now legally one object.` : `When the lightning struck, ${c.A} ${c.pa.react} and ${c.B} ${c.pb.react}. The ${c.a} and the ${c.b} are now legally one object.`),
+  (c) => (c.known ? `Put ${c.anA} that ${c.ka.habit} next to ${c.anB} that ${c.kb.habit}, and the stitching more or less volunteers.` : undefined),
+  (c) => `${c.A} says it was ${c.B}'s idea. ${c.B} says it was the thread. The ${c.a} and the ${c.b} are not speaking to either.`,
+  (c) => `On paper the ${c.a} and the ${c.b} share a shelf and little else. In the lab, ${c.pa.trait} found ${c.pb.trait} immediately.`,
+]
+
+const DISCLAIMER = 'A concept only: it describes no real product, specification or price.'
+
+/* ───────────────────────── soul (<= 60 name, <= 300 description) ───────────────────────── */
+
+const SAME_DESCRIPTIONS: readonly ((name: string, c: PersonaLex) => string)[] = [
+  (n, p) => `Two ${n} spirits in one body. ${capitalize(p.trait)}, twice, with nobody left to interrupt.`,
+  (n, p) => `${n} squared. It ${p.bit}, and then does it again for the people at the back.`,
+  (_n, p) => `Each half ${p.bit}. They call it harmony.`,
+]
+
+const MIXED_DESCRIPTIONS: readonly ((c: Ctx) => string)[] = [
+  (c) => `It ${c.child.bit}, then ${c.other.bit}. ${c.nameA} and ${c.nameB} take turns pretending that was the plan.`,
+  (c) => `Opens with ${c.other.trait}, closes with ${c.child.trait}. In between, it ${c.child.bit}.`,
+  (c) => `Mostly ${c.child.trait}, with sudden bursts of ${c.other.trait}. Whoever lost the argument is not allowed near the microphone.`,
+  (c) => `${capitalize(c.child.trait)} in the driving seat, ${c.other.trait} in the passenger seat, and a polite argument about the route.`,
+  (c) => `Think ${c.child.trait}, interrupted by ${c.other.trait}. ${c.nameA} and ${c.nameB} both claim the credit.`,
+  (c) => `${capitalize(c.child.trait)} takes the first sentence, ${c.other.trait} takes the last, and the middle is negotiated aloud.`,
+]
+
+/* ───────────────────────── price tier ───────────────────────── */
+
+const TIER_LABELS = ['Budget-friendly (concept estimate)', 'Mid-range (concept estimate)', 'Premium (concept estimate)'] as const
+
+/** A concept tier leaned by the two kinds of object and by the child's airs; only a label is ever shown, never a number. */
+function tierLabel(a: Kind, b: Kind, child: PersonalityId): string {
+  const nudge = child === 'royal-snob' ? 1 : child === 'bollywood-hero' ? 0.5 : child === 'nervous-intern' || child === 'shy-ghost' ? -0.5 : 0
+  const score = (a.tier + b.tier) / 2 + nudge
+  return TIER_LABELS[score < 0.75 ? 0 : score < 1.5 ? 1 : 2]
 }
 
-const SAME_DESCRIPTIONS: readonly ((name: string, trait: string) => string)[] = [
-  (n, t) => `Two ${n} spirits in one body. ${capitalize(t)}, twice, with nobody left to interrupt.`,
-  (n, t) => `${n} squared. Expect ${t} from both ends at once.`,
-]
-
-const MIXED_DESCRIPTIONS: readonly ((d: DescCtx) => string)[] = [
-  (d) => `Starts as ${d.nameA} (${d.traitA}), finishes as ${d.nameB} (${d.traitB}), and declines to explain the middle.`,
-  (d) => `Lead with ${d.traitA}, follow with ${d.traitB}. ${d.nameA} and ${d.nameB} agree on nothing, least of all who speaks first.`,
-  (d) => `Arrives with ${d.traitA}, leaves with ${d.traitB}. The hours between are settled by arm wrestling.`,
-  (d) => `${capitalize(d.traitA)} on the way in, ${d.traitB} on the way out, and a polite argument between ${d.nameA} and ${d.nameB} in the lobby.`,
-]
-
-const BUYER_LINES: readonly ((tA: string, tB: string) => string)[] = [
-  (tA, tB) => `Two audiences, one body: ${tA}, and ${tB}.`,
-  (tA, tB) => `${capitalize(tA)}. Also ${tB}. They will have to share the shelf.`,
-  (tA, tB) => `For ${tA}, and for ${tB}. Both will insist it was made for them.`,
-  (tA, tB) => `Neither audience was warned: ${tA}, and ${tB}.`,
-  (tA, tB) => `Aimed at ${tA}, and at ${tB}. Mostly it will be stared at.`,
-  (tA, tB) => `Pitched to ${tA}, and to ${tB}. Both audiences have been warned.`,
-  (tA, tB) => `${capitalize(tA)}. Also ${tB}. A third audience, the merely curious, is already in line.`,
-]
+/* ───────────────────────── fuse ───────────────────────── */
 
 export function fuseSeed(req: FuseRequest): string {
   return [req.a.name, req.a.personality, req.a.identity.category, req.a.identity.productName ?? '', req.b.name, req.b.personality, req.b.identity.category, req.b.identity.productName ?? ''].join('|')
@@ -349,19 +228,19 @@ export function offlineFuse(req: FuseRequest): FuseResponse {
   const { a, b } = req
   const labelA = a.identity.productName ?? a.identity.category
   const labelB = b.identity.productName ?? b.identity.category
-  const name = fit(portmanteau(signatureWord(labelA), signatureWord(labelB), rng), 60)
-  const useA = stripEnd(a.identity.likelyUse) || 'whatever it did before the stitching'
-  const useB = stripEnd(b.identity.likelyUse) || 'whatever it did before the stitching'
+  const ka = kindOf(a.identity.category, a.identity.productName)
+  const kb = kindOf(b.identity.category, b.identity.productName)
+  const name = fit(curatedName(ka, kb) ?? generatedName(ka, kb, labelA, labelB, rng), 60)
   const pA = getPersonality(a.personality)
   const pB = getPersonality(b.personality)
-  const childPersona: PersonalityId = rng.chance(0.5) ? a.personality : b.personality
-  const personalityName =
-    a.personality === b.personality ? `Double ${NOUN[a.personality]}` : `${ADJECTIVE[a.personality]} ${NOUN[b.personality]}`
-  const band = rng.pick(PRICE_BANDS)
+  const sameSpirit = a.personality === b.personality
+  const childId: PersonalityId = rng.chance(0.5) ? a.personality : b.personality
+  const otherId = childId === a.personality ? b.personality : a.personality
+  const child = PERSONA[childId]
+  const other = PERSONA[otherId]
 
-  // Copy picks come after every draw above, so names, personalities and price bands stay stable.
-  const catA = a.identity.category.trim().toLowerCase()
-  const catB = b.identity.category.trim().toLowerCase()
+  const catA = singular(a.identity.category.trim().toLowerCase())
+  const catB = singular(b.identity.category.trim().toLowerCase())
   const ctx: Ctx = {
     name,
     a: catA,
@@ -370,44 +249,62 @@ export function offlineFuse(req: FuseRequest): FuseResponse {
     anB: withArticle(catB),
     A: a.name.trim(),
     B: b.name.trim(),
-    traitA: TRAIT[a.personality],
-    traitB: TRAIT[b.personality],
-    reactA: REACTION[a.personality],
-    reactB: REACTION[b.personality],
-    demand: DEMAND[childPersona],
+    ka,
+    kb,
+    known: ka !== GENERIC_KIND && kb !== GENERIC_KIND,
+    twist: curatedTwist(ka, kb),
+    sameKind: ka.id === kb.id,
+    samePersona: a.personality === b.personality,
+    pa: PERSONA[a.personality],
+    pb: PERSONA[b.personality],
+    child,
+    other,
+    nameA: pA.name,
+    nameB: pB.name,
   }
-  const tagline = rng.pick(TAGLINES)
-  const pitch = rng.pick(PITCHES)
-  const openerA = rng.pick(FEATURE_OPENERS)
-  const openerB = rng.pick(FEATURE_OPENERS)
-  const seamLine = rng.pick(SEAM_LINES)
-  const reason = rng.pick(REASONS)
-  const buyer = rng.pick(BUYER_LINES)
-  const sameDescribe = rng.pick(SAME_DESCRIPTIONS)
-  const mixedDescribe = rng.pick(MIXED_DESCRIPTIONS)
 
-  // "; not for children" would read as a run-on inside the join templates, so it becomes a plain comma clause
-  const tidy = (s: string) => s.replace(/;\s*/g, ', ')
-  const buyerA = tidy(stripEnd(a.identity.targetBuyer ?? 'curious shoppers'))
-  const buyerB = tidy(stripEnd(b.identity.targetBuyer ?? 'collectors of the odd'))
-  const sameSpirit = a.personality === b.personality
+  // a pair with a hand-written twist uses it as the pitch (60%) or the tagline (20%), never both
+  const roll = rng.next()
+  const tagline = ctx.twist && roll >= 0.6 && roll < 0.8 ? ctx.twist : pickShape(TAGLINES, rng, ctx, 120)
+  const pitch = ctx.twist && roll < 0.6 ? `${ctx.twist} It insists on ${child.demand}.` : pickShape(PITCHES, rng, ctx, 240)
+  const soulLine = pickShape(SOUL_LINES, rng, ctx, 160)
+  const reason = pickShape(REASONS, rng, ctx, 400 - DISCLAIMER.length - 1)
+  const sameDescribe = rng.pick(SAME_DESCRIPTIONS)
+  const crossShapes = rng.int(CROSS.length)
+  const openerA = rng.pick(USE_OPENERS)
+  const openerB = rng.pick(USE_OPENERS)
+
+  // part-meets-habit features need both kinds; an unrecognised product shows its day job instead
+  const useA = lowerFirst(stripEnd(a.identity.likelyUse)) || 'whatever it did before the stitching'
+  const useB = lowerFirst(stripEnd(b.identity.likelyUse)) || 'whatever it did before the stitching'
+  const featA = ctx.sameKind && ctx.known ? `Two ${ka.part}s, one body, and a standing argument about which one ${ka.verb} first.` : ctx.known ? CROSS[crossShapes]!(ka.part, kb.verb) : openerA(catA, useA)
+  const featB = ctx.sameKind && ctx.known ? `Doubled up: it ${ka.habit}, and then does it again for good measure.` : ctx.known ? CROSS[(crossShapes + 3) % CROSS.length]!(kb.part, ka.verb) : openerB(catB, useB)
+
+  // the first buyer line that fits its field: full audiences first, then the compact ones
+  const buyerStart = rng.int(BUYER_LINES.length)
+  let targetBuyer = ''
+  for (const compact of [false, true]) {
+    for (let k = 0; k < BUYER_LINES.length && !targetBuyer; k++) {
+      const line = BUYER_LINES[(buyerStart + k) % BUYER_LINES.length]!(
+        audience(a.identity.targetBuyer, 'curious shoppers', compact),
+        audience(b.identity.targetBuyer, 'collectors of the odd', compact),
+        child.crowd,
+      )
+      if (line.length <= 200) targetBuyer = line
+    }
+  }
 
   const concept: FusionConcept = {
     name,
-    tagline: fit(capitalize(tagline(ctx)), 120),
-    pitch: fit(pitch(ctx), 240),
-    features: [fit(openerA(ctx.a, lowerFirst(useA)), 160), fit(openerB(ctx.b, lowerFirst(useB)), 160), fit(seamLine(ctx), 160)],
-    targetBuyer: fit(buyer(lowerFirst(buyerA), lowerFirst(buyerB)), 200),
-    priceBand: band,
-    collaborationReason: fit(`${reason(ctx)} A concept only: it describes no real product, specification or price.`, 400),
-    personalityName: fit(personalityName, 60),
-    personalityDescription: fit(
-      sameSpirit
-        ? sameDescribe(pA.name, TRAIT[a.personality])
-        : mixedDescribe({ nameA: pA.name, nameB: pB.name, traitA: TRAIT[a.personality], traitB: TRAIT[b.personality] }),
-      300,
-    ),
-    personalityCardId: childPersona,
+    tagline: fit(tagline, 120),
+    pitch: fit(pitch, 240),
+    features: [fit(featA, 160), fit(featB, 160), fit(soulLine, 160)],
+    targetBuyer: fit(targetBuyer || BUYER_LINES[0]!(audience(a.identity.targetBuyer, 'curious shoppers', true), audience(b.identity.targetBuyer, 'collectors of the odd', true), child.crowd), 200),
+    priceBand: tierLabel(ka, kb, childId),
+    collaborationReason: fit(`${reason} ${DISCLAIMER}`, 400),
+    personalityName: fit(sameSpirit ? `Double ${child.noun}` : `${rng.pick(other.adj)} ${child.noun}`, 60),
+    personalityDescription: fit(sameSpirit ? sameDescribe(pA.name, child) : pickShape(MIXED_DESCRIPTIONS, rng, ctx, 300), 300),
+    personalityCardId: childId,
   }
   return FuseResponseSchema.parse({ concept, cutPlan: buildCutPlan(defaultCutHint(seed), seed) })
 }

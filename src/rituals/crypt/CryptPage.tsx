@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMediaQuery } from '@/components/ui/hooks'
 import { buildSpecimens, countsOf, filterSpecimens, parseFilter, type CryptFilter } from './cryptModel'
 import { CryptShelf, FilterChips, ShelfToolbar } from './CryptShelf'
+import { CryptHallLayer } from './CryptHallLayer'
 import { Register, SpecimenLabel } from './Register'
 
 /**
@@ -134,7 +135,9 @@ export default function CryptPage() {
     )
   } else if (view.length === 0) {
     stage = (
-      <Panel variant="inset" padding="none" className="flex flex-col">
+      <Panel variant="inset" padding="none" className="relative isolate flex flex-col">
+        {/* bare shelves: the hall stands empty behind the message, steel shelves and specimen jars at its sides */}
+        <CryptHallLayer compact={!wide} />
         {/* same toolbar slot as the shelf, so the filters never move when a filter empties the shelf */}
         {counts.all > 0 && (
           <ShelfToolbar compact={!wide}>
@@ -142,6 +145,8 @@ export default function CryptPage() {
           </ShelfToolbar>
         )}
         <div className="grid min-h-[min(52dvh,480px)] place-items-center p-6 md:p-10">
+        {/* a solid plate: the hall behind it is scenery, the message must stay readable */}
+        <div className="rounded-panel border border-slab bg-void/85 p-2 shadow-hard-sm">
         {filter === 'yours' ? (
           <EmptyState
             sigil="summon"
@@ -172,6 +177,7 @@ export default function CryptPage() {
             }
           />
         )}
+        </div>
         </div>
       </Panel>
     )

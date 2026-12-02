@@ -13,7 +13,7 @@ import { HOOK_LABEL } from '../reelOps'
 
 type Load = { kind: 'loading' } | { kind: 'error'; offline: boolean } | { kind: 'ready'; view: LearnView | null }
 
-export function LearnNote({ format, qa, disabled, onTake }: { format: ReelFormat; qa: boolean; disabled?: boolean; onTake: (f: ReelFormat, h: HookStyle) => void }) {
+export function LearnNote({ format, qa, fusion = false, disabled, onTake }: { format: ReelFormat; qa: boolean; fusion?: boolean; disabled?: boolean; onTake: (f: ReelFormat, h: HookStyle) => void }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [nonce, setNonce] = useState(0)
   const retry = useCallback(() => setNonce((n) => n + 1), [])
@@ -22,11 +22,11 @@ export function LearnNote({ format, qa, disabled, onTake }: { format: ReelFormat
     const ac = new AbortController()
     setLoad({ kind: 'loading' })
     getReelStats({ signal: ac.signal }).then(
-      (stats) => !ac.signal.aborted && setLoad({ kind: 'ready', view: learnFromStats(stats, (f) => isOpen(f, { qa }), daySeed()) }),
+      (stats) => !ac.signal.aborted && setLoad({ kind: 'ready', view: learnFromStats(stats, (f) => isOpen(f, { qa, fusion }), daySeed()) }),
       (e) => !ac.signal.aborted && setLoad({ kind: 'error', offline: e instanceof ReelShareError && e.code === 'OFFLINE' }),
     )
     return () => ac.abort()
-  }, [qa, nonce])
+  }, [qa, fusion, nonce])
 
   if (load.kind === 'ready' && !load.view) return null
   const v = load.kind === 'ready' ? load.view : null

@@ -102,10 +102,10 @@ describe('offline fuse names and concept copy over the Demo Crypt', () => {
 
   it('names stay varied and avoid the safe-constant fallback for the Demo Crypt', () => {
     const names = allPairs().map((r) => offlineFuse(r).concept.name)
-    expect(new Set(names).size).toBeGreaterThanOrEqual(100)
+    // every unordered pair of kinds has one hand-written name, whichever slot it fills
+    expect(new Set(names).size).toBeGreaterThanOrEqual(66)
     expect(names.filter((n) => n === 'Hexling').length).toBeLessThanOrEqual(2)
     expect(names.filter((n) => /ses$/iu.test(n))).toEqual([])
-    // only pairs where BOTH parent words hold a crude fragment (nightlight, molasses, stuck) reach the "ling" fallback
     expect(names.filter((n) => /ling$/iu.test(n)).length).toBeLessThanOrEqual(10)
   })
 

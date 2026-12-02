@@ -67,12 +67,14 @@ export function OwnerIdentity({ creature, product }: { creature: Creature; produ
 
 /* ───────────── QR seal ───────────── */
 
-export function useQrSeal(creature: Creature) {
+/** `publicId`: the shelf id once the creature is published. The seal then carries it instead of the local id, so other phones can open it. */
+export function useQrSeal(creature: Creature, publicId?: string) {
   // this page's origin straight away, so the QR is drawn at once; a stored public address replaces it once read
   const [origin, setOrigin] = useState<string>(() => location.origin)
   const [qr, setQr] = useState<QrResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [downloaded, setDownloaded] = useState(false)
+  // the url the seal was last saved for: a new seal (the creature just went on the shelf) is not "sealed" yet
+  const [savedUrl, setSavedUrl] = useState<string | null>(null)
   const ownerSet = useRef(false)
   const play = useSfx()
 
@@ -91,11 +93,12 @@ export function useQrSeal(creature: Creature) {
 
   const url = useMemo(() => {
     try {
-      return buildHauntUrl({ origin, creatureId: creature.id, mode: 'shopper' })
+      return buildHauntUrl({ origin, creatureId: publicId ?? creature.id, mode: 'shopper' })
     } catch {
       return null
     }
-  }, [origin, creature.id])
+  }, [origin, creature.id, publicId])
+  const downloaded = savedUrl !== null && savedUrl === url
 
   useEffect(() => {
     if (!url) return
@@ -116,14 +119,14 @@ export function useQrSeal(creature: Creature) {
   const downloadPng = () => {
     if (!qr) return
     saveFile(qr.pngDataUrl, `haunt-${creature.id}.png`)
-    setDownloaded(true)
+    setSavedUrl(url)
     play('successChime')
     toast.success('QR seal saved', { description: `haunt-${creature.id}.png, 1024 px, ready to print.` })
   }
   const downloadSvg = () => {
     if (!qr) return
     saveFile(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr.svg)}`, `haunt-${creature.id}.svg`)
-    setDownloaded(true)
+    setSavedUrl(url)
     toast.success('QR seal saved as SVG')
   }
   const copyLink = async () => {
@@ -136,7 +139,7 @@ export function useQrSeal(creature: Creature) {
     }
   }
   /** downloaded = the seal left this page as PNG or SVG in this session (drives the SEALED stamp) */
-  return { origin, url, qr, error, downloaded, setPublicOrigin, downloadPng, downloadSvg, copyLink }
+  return { origin, url, qr, error, downloaded, publicId, setPublicOrigin, downloadPng, downloadSvg, copyLink }
 }
 
 /** `barOwnsDownload`: a sticky action bar already holds the primary Download (phone layout), so the panel's button steps down. */
@@ -195,10 +198,15 @@ export function QrSeal({ product, seal, barOwnsDownload = false }: { product: Pr
 
       {product.isDemo ? (
         <p className="text-small text-ash">Demo creature: the link opens on any device, because every browser carries the Demo Crypt.</p>
+      ) : seal.publicId ? (
+        <p className="rounded-control border border-ecto/40 bg-ecto/10 px-3 py-2 text-small text-bone">
+          <span className="font-mono text-micro font-bold tracking-label text-ecto">ON THE SHELF.</span> This seal opens on any phone. Seals printed before publishing still point at this
+          device only.
+        </p>
       ) : (
         <p className="rounded-control border border-candy/40 bg-candy/10 px-3 py-2 text-small text-bone">
-          <span className="font-mono text-micro font-bold tracking-label text-candy">LOCAL ONLY.</span> Opens on this device. Other phones need a published link,
-          which is not available yet.
+          <span className="font-mono text-micro font-bold tracking-label text-candy">LOCAL ONLY.</span> Opens on this device. Publish it to the shelf below so other phones can open it, then
+          print the new seal.
         </p>
       )}
 

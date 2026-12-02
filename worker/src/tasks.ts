@@ -30,7 +30,7 @@ import { CACHE_TTL_SEC, GEN } from './config'
 import { clamp, isObj, ModelOutputError, num, oneOf, str, zodIssues } from './coerce'
 import { buildFusePrompt, FUSE_PROMPT_VERSION } from './prompts/fuse'
 import { buildIdentifyPrompt, IDENTIFY_PROMPT_VERSION } from './prompts/identify'
-import { buildScriptPrompt, SCRIPT_PROMPT_VERSION } from './prompts/script'
+import { buildScriptPrompt, SCRIPT_PROMPT_VERSION, speakerCount } from './prompts/script'
 import { ASK_PROMPT_VERSION, buildAskPrompt, buildSpeakPrompt, SPEAK_PROMPT_VERSION } from './prompts/speak'
 
 export interface Prompt {
@@ -338,7 +338,7 @@ function parseScript(raw: unknown, req: ScriptRequest): ReelScript {
   const r = need(raw)
   const rawScenes = Array.isArray(r.scenes) ? r.scenes.filter(isObj).slice(0, 8) : []
   if (rawScenes.length < 2) throw new ModelOutputError(['scenes: need at least 2 scenes'])
-  const maxSpeaker = req.creatures.length - 1
+  const maxSpeaker = speakerCount(req) - 1
   const scenes = rawScenes.map((s, i) => ({
     sceneNumber: i + 1,
     durationSeconds: clamp(num(s.durationSeconds) ?? 3, 0.5, 15),

@@ -2,7 +2,8 @@
  * LabStage — the shared cinematic laboratory every 3D screen drops its creatures into (CLAUDE.md §7.1,
  * docs/04 §2, §5.2). Owns: Canvas (quality-tier DPR, neutral tone mapping), camera with a subtle pointer
  * parallax, key/rim lighting, a dark lab floor with markings, LabAtmosphere (backdrop glow, light shafts,
- * dust, ground fog), the FPS governor and the PostFX preset. Pauses rendering while the tab is hidden or
+ * dust, ground fog), optional Blender lab dressing (`dressing`, see LabDressing.tsx), the FPS governor and the
+ * PostFX preset. Pauses rendering while the tab is hidden or
  * the stage is scrolled off-screen. Falls back to `fallback` when WebGL is unavailable (docs/04 §19).
  *
  *   <LabStage camera={{ position: [0, 1.6, 6], target: [0, 1, 0] }} postfxRef={post}>
@@ -10,7 +11,7 @@
  *   </LabStage>
  */
 import { Suspense, useEffect, useMemo, useRef, type ReactNode, type Ref } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   AdditiveBlending,
   Color,
@@ -30,6 +31,7 @@ import { useInView, usePageVisibility } from './visibility'
 import { PostFX, type PostFXHandle, type PostFXProps } from './PostFX'
 import { EctoParticles } from './EctoParticles'
 import { Smoke } from './Smoke'
+import { LabDressing, type LabDressingProps } from './LabDressing'
 
 type V3 = [number, number, number]
 
@@ -39,9 +41,20 @@ export interface LabStageProps {
   /** accessible description of what the scene shows (the canvas itself is not readable) */
   label?: string
   camera?: { position?: V3; fov?: number; target?: V3 }
+  /**
+   * Fit the camera to the stage: called with the canvas aspect (w/h), wins over `camera.position/target`.
+   * Use it when a backdrop must keep its framing on a phone and on a wide desktop stage (see hallCamera).
+   */
+  cameraFit?: (aspect: number) => { position: V3; target: V3 }
   /** backdrop glow, light shafts, dust, ground fog (default true) */
   atmosphere?: boolean
   floor?: boolean
+  /**
+   * Blender lab kit behind the stage (backdrop room, candles, lamps, shelves, lever...), lazy-loaded GLBs.
+   * A preset name, or `{ preset, leverPulled }` (Summon pulls the lever while the specimen lifts).
+   * Skipped on the lowest quality tier. When it is on, the stage's own floor plane sinks under the kit's tiles.
+   */
+  dressing?: LabDressingProps['preset'] | LabDressingProps | false
   /** post-processing preset; pass props to tune it, false to disable (always off on the low tier) */
   postfx?: boolean | Omit<PostFXProps, 'ref'>
   postfxRef?: Ref<PostFXHandle>
@@ -59,9 +72,11 @@ const DEFAULT_POS: V3 = [0, 1.7, 6.2]
 const DEFAULT_TARGET: V3 = [0, 1.1, 0]
 const goal = new Vector3()
 
-function CameraRig({ position, target, parallax }: { position: V3; target: V3; parallax: number }) {
-  const [px, py, pz] = position
-  const [tx, ty, tz] = target
+function CameraRig({ position, target, parallax, fit }: { position: V3; target: V3; parallax: number; fit?: LabStageProps['cameraFit'] }) {
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const fitted = useMemo(() => (fit ? fit(aspect) : null), [fit, aspect])
+  const [px, py, pz] = fitted?.position ?? position
+  const [tx, ty, tz] = fitted?.target ?? target
   useFrame(({ camera, pointer }, delta) => {
     goal.set(px + pointer.x * 0.32 * parallax, py + pointer.y * 0.16 * parallax, pz)
     if (parallax === 0) camera.position.copy(goal)
@@ -229,7 +244,7 @@ export function LabAtmosphere({ intensity = 1 }: { intensity?: number }) {
   )
 }
 
-function LabFloor() {
+function LabFloor({ sunk }: { sunk?: boolean }) {
   const res = useMemo(
     () => ({
       geo: new PlaneGeometry(60, 60),
@@ -256,7 +271,8 @@ function LabFloor() {
   )
   return (
     <group rotation-x={-Math.PI / 2}>
-      <mesh geometry={res.geo}>
+      {/* sunk: the dressing's own tiles are the floor now, this plane only carries the dark ground beyond the room */}
+      <mesh geometry={res.geo} position-z={sunk ? -0.22 : 0}>
         <meshStandardMaterial color="#110f16" roughness={0.78} metalness={0.2} />
       </mesh>
       <mesh geometry={res.markGeo} material={res.markMat} position={[0, 0, 0.001]} />
@@ -279,8 +295,10 @@ export function LabStage({
   className = '',
   label,
   camera,
+  cameraFit,
   atmosphere = true,
   floor = true,
+  dressing = false,
   postfx = true,
   postfxRef,
   parallax = 1,
@@ -295,6 +313,8 @@ export function LabStage({
   const position = camera?.position ?? DEFAULT_POS
   const target = camera?.target ?? DEFAULT_TARGET
   const postfxOn = postfx !== false && quality.postfx
+  const dress = dressing ? (typeof dressing === 'string' ? { preset: dressing } : dressing) : null
+  const dressed = dress !== null && quality.dressing !== 'none'
 
   return (
     <div ref={wrap} className={`relative h-full w-full overflow-hidden bg-void ${className}`} role={label ? 'img' : undefined} aria-label={label}>
@@ -311,10 +331,11 @@ export function LabStage({
       >
         <color attach="background" args={[FX_COLORS.void]} />
         <fogExp2 attach="fog" args={[FX_COLORS.void, fog]} />
-        <CameraRig position={position} target={target} parallax={calm ? 0 : parallax} />
+        <CameraRig position={position} target={target} parallax={calm ? 0 : parallax} fit={cameraFit} />
         <LabLights />
-        {floor && <LabFloor />}
+        {floor && <LabFloor sunk={dressed} />}
         {atmosphere && <LabAtmosphere />}
+        {dressed && dress && <LabDressing {...dress} />}
         <Suspense fallback={null}>{children}</Suspense>
         <QualityGovernor />
         {postfxOn && <PostFX ref={postfxRef} {...(typeof postfx === 'object' ? postfx : {})} />}

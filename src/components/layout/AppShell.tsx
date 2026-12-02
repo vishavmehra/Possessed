@@ -15,6 +15,7 @@ import { Toaster, toast } from '@/components/ui/Toaster'
 import { TooltipProvider, WithTooltip } from '@/components/ui/tooltip'
 import { GrainOverlay } from '@/components/effects/GrainOverlay'
 import { GhostCursor } from '@/components/effects/GhostCursor'
+import { EasterEggs } from '@/components/effects/EasterEggs'
 import { cn } from '@/lib/utils'
 import { currentRoom, isBareRoute, ROOMS, titleFor } from './nav'
 import { RitualRail } from './RitualRail'
@@ -141,6 +142,7 @@ export function AppShell() {
         <PossessionEffects onToast={(line) => toast(line)} />
         <Toaster />
         <GhostCursor />
+        <EasterEggs />
         <GrainOverlay animated={pathname === '/'} />
         <ScrollRestoration />
       </TooltipProvider>

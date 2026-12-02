@@ -26,6 +26,8 @@ export const TRANSITION_BASE_MS: Readonly<Record<TransitionKind, number>> = {
   glitch: 360,
   stitch: 640,
 }
+/** the stitch is the climax of a Fusion Birth: it gets a longer seam than the quick wipe other formats use */
+export const FUSION_STITCH_MS = 1000
 export const HOOK_MS = 2400
 export const END_CARD_MS = 2600
 /** silence before / after the line inside a scene so cuts and transitions land cleanly */
@@ -244,7 +246,7 @@ export const buildReelTimeline = (script: ReelScript, fps: number, opts: Timelin
     const transitionMs =
       i === 0 || !prev
         ? 0
-        : Math.round(Math.min(TRANSITION_BASE_MS[s.transition], 0.4 * Math.min(prev.durationMs, durationMs)))
+        : Math.round(Math.min(s.transition === 'stitch' && script.format === 'fusion_birth' ? FUSION_STITCH_MS : TRANSITION_BASE_MS[s.transition], 0.4 * Math.min(prev.durationMs, durationMs)))
 
     scenes.push({
       index: i,

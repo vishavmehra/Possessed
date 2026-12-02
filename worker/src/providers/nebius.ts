@@ -9,15 +9,12 @@
  * - The key travels only in the Authorization header. It is never put in the URL, in an error, or in a log.
  * - Errors carry a status and a short enum-like label, never a response body.
  *
- * `Provider.id` is currently the union 'gemini' | 'anthropic' in types.ts. That file is owned by someone else, so this
- * adapter returns `NebiusProvider` (a Provider with id 'nebius'). See design.md "Integration" for the one-line widening.
+ * Wired into the Spirit Router as the last step of every route (worker/src/config.ts), only when NEBIUS_API_KEY is set.
  */
 import { classifyStatus, isAbort, ProviderError, safeLabel } from './types'
 import type { FetchLike, GenerateInput, GenerateOutput, Provider } from './types'
 
 export const NEBIUS_CHAT_URL = 'https://api.tokenfactory.nebius.com/v1/chat/completions'
-
-export type NebiusProvider = Omit<Provider, 'id'> & { readonly id: 'nebius' }
 
 interface NebiusPart {
   type?: string
@@ -46,7 +43,7 @@ function contentToText(c: string | NebiusPart[] | null | undefined): string {
   return ''
 }
 
-export function createNebius(apiKey: string, fetchImpl: FetchLike): NebiusProvider {
+export function createNebius(apiKey: string, fetchImpl: FetchLike): Provider {
   /** safe label, dropped entirely if the provider echoed any part of the key (safeLabel alone would keep it) */
   const label = (v: unknown): string | undefined => {
     if (typeof v === 'string' && apiKey && v.includes(apiKey.slice(0, 8))) return undefined

@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { requiresHumanApproval } from '@shared/guardrails'
+import type { Newborn } from '@shared/offline/script'
 import { HOOK_STYLES, ReelScript, type Creature, type HookStyle, type Language, type Product, type ReelFormat, type ReelShareInput, type SpiritMode } from '@shared/schemas'
 import { db, newId, nowIso, putBlob, type ReelRecord } from '@/services/db'
 import { loadImage } from '@/services/images'
@@ -47,6 +48,7 @@ import {
   sampleScript,
   scriptRequestFor,
   setLine,
+  shapeFusionScript,
   voiceIdentity,
   voiceKey,
   type AudioParts,
@@ -118,6 +120,8 @@ interface DraftExtras {
 export const QUALITY = { hd: { w: 1080, h: 1920, label: '1080 x 1920' }, sd: { w: 720, h: 1280, label: '720 x 1280' } } as const
 export type Quality = keyof typeof QUALITY
 
+/** joins one voice identity per cast member into a single memo dependency */
+const VOICE_SEP = '\u0001'
 const extrasKey = (id: string) => `unleash:reel:${id}`
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 /** The creature's own voice, built exactly as Haunt builds it (useAsk): tuned VoiceConfig + slider-shaped options; a cursed variant always speaks in its Midnight voice. */
@@ -152,6 +156,7 @@ async function stubSlots(entries: Entry[]): Promise<ReelCreatureSlot[]> {
         imageSize: product.cutoutSize,
         faceAnchor: product.faceAnchor,
         accent: creature.appearance.accent,
+        accessories: creature.appearance.accessories,
       }),
     })),
   )
@@ -160,6 +165,8 @@ async function stubSlots(entries: Entry[]): Promise<ReelCreatureSlot[]> {
 export function useUnleash(o: {
   main: Entry
   rival: Entry | null
+  /** the two parents of a fused star, when both are still in the Crypt (memoised by the page); Fusion Birth only */
+  parents?: [Entry, Entry] | null
   format: ReelFormat
   mobile: boolean
   /** a brief handed over from Whispers (router state, already parsed); starts a fresh draft */
@@ -195,8 +202,11 @@ export function useUnleash(o: {
   // the kit's logo, decoded once; until it has (or when it fails) the reel draws the wordmark and export waits (blockedReason)
   const { logo: brandLogo, pending: logoPending } = useBrandLogo(brand ? kit?.logo?.blobId : undefined)
   const baseBrand: ReelBrand = useMemo(
-    () => (brand ? { ...toReelBrand(brand, kit), logo: brandLogo } : { name: main.product.name, tagline: main.product.isDemo ? 'A fictional lab product' : undefined }),
-    [brand, kit, main.product, brandLogo],
+    () =>
+      brand
+        ? { ...toReelBrand(brand, kit), logo: brandLogo }
+        : { name: main.product.name, tagline: main.product.isDemo ? 'A fictional lab product' : main.creature.isFusion ? 'A fictional fusion concept' : undefined },
+    [brand, kit, main.product, main.creature.isFusion, brandLogo],
   )
 
   /* ───────── inputs ───────── */
@@ -207,7 +217,30 @@ export function useUnleash(o: {
   const [quality, setQuality] = useState<Quality>(o.mobile ? 'sd' : 'hd')
   const [preferWebm, setPreferWebm] = useState(false)
   const activeRival = format === 'roast_battle' && rival ? rival : null
-
+  /** Fusion Birth: the star is a Stitch result. Its parents (when both are still in the Crypt) share the table until the seam closes. */
+  const fusionReel = format === 'fusion_birth' && main.creature.isFusion
+  const parents = fusionReel ? (o.parents ?? null) : null
+  /** every creature the reel can show, in speaker order: [main, rival?] or Fusion Birth [parent A, parent B, newborn] / [newborn] */
+  const cast = useMemo<Entry[]>(() => (fusionReel ? [...(parents ?? []), main] : [main, ...(activeRival ? [activeRival] : [])]), [fusionReel, parents, main, activeRival])
+  const [concept, setConcept] = useState<{ tagline?: string; pitch?: string } | null>(null)
+  useEffect(() => {
+    setConcept(null)
+    if (!fusionReel) return
+    let alive = true
+    void db.fusions
+      .filter((f) => f.resultingCreatureId === main.creature.id)
+      .first()
+      .then((f) => alive && setConcept(f ? { tagline: f.concept.tagline, pitch: f.concept.pitch } : null))
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [fusionReel, main.creature.id])
+  /** the newborn of a Fusion Birth: named by the creature, described by the stored concept (no concept = no tagline) */
+  const newborn = useMemo<Newborn | undefined>(
+    () => (fusionReel ? { name: main.creature.name, tagline: concept?.tagline, pitch: concept?.pitch ?? main.product.identity.likelyUse } : undefined),
+    [fusionReel, main.creature.name, main.product.identity.likelyUse, concept],
+  )
   /* ───────── script ───────── */
   const [variants, setVariants] = useState<Variants>(NO_VARIANTS)
   const [script, setScript] = useState<ReelScript | null>(null)
@@ -313,7 +346,10 @@ export function useUnleash(o: {
     return () => window.clearTimeout(t)
   }, [restored, script, written, variants, brief, sound, rewritten, main.creature.id])
 
-  const shape = useCallback((h: HookStyle, data: ReelScript) => (fix ? applyFixLines(data, fix, { ownHook: h !== 'question' }) : data), [fix])
+  const shape = useCallback(
+    (h: HookStyle, data: ReelScript) => (fix ? applyFixLines(data, fix, { ownHook: h !== 'question' }) : fusionReel ? shapeFusionScript(data, !!parents) : data),
+    [fix, fusionReel, parents],
+  )
 
   const write = useCallback(async () => {
     if (writingRef.current) return
@@ -328,8 +364,7 @@ export function useUnleash(o: {
     setWriting(true)
     setVariants({ question: { status: 'pending' }, shock: { status: 'pending' }, joke: { status: 'pending' } })
     play('summonWhoosh')
-    const entries = [main, ...(activeRival ? [activeRival] : [])]
-    const req = scriptRequestFor(entries, { format, hookStyle: 'question', language, brief: briefText, brand })
+    const req = scriptRequestFor(cast, { format, hookStyle: 'question', language, brief: briefText, brand, newborn })
     let invalid = false
     let landed = 0
     const results = await Promise.all(
@@ -372,23 +407,22 @@ export function useUnleash(o: {
     setWritten({ format, rivalId: activeRival?.creature.id ?? null, language })
     setSound((x) => (x.mood === cardFor(written?.format ?? format).mood ? { ...x, mood: midnight ? 'cursed' : cardFor(format).mood } : x))
     cb.current.onWritten?.()
-  }, [brief, incoming?.text, shape, main, activeRival, format, language, brand, kit, guardCtx, script?.hookStyle, midnight, written?.format, play])
+  }, [brief, incoming?.text, shape, cast, newborn, activeRival, format, language, brand, kit, guardCtx, script?.hookStyle, midnight, written?.format, play])
 
   const retryHook = useCallback(
     async (h: HookStyle) => {
       if (!script) return
       setVariants((v) => ({ ...v, [h]: { status: 'pending' } }))
-      const entries = [main, ...(activeRival ? [activeRival] : [])]
       try {
         const r = await spirit.script(
-          scriptRequestFor(entries, { format: script.format, hookStyle: h, language: script.language, brief: composeBrief(brief, incoming?.text).text, brand }),
+          scriptRequestFor(cast, { format: script.format, hookStyle: h, language: script.language, brief: composeBrief(brief, incoming?.text).text, brand, newborn }),
         )
         setVariants((v) => ({ ...v, [h]: { status: 'ready', data: shape(h, r.data), mode: r.mode, reason: r.fallbackReason } }))
       } catch (e) {
         setVariants((v) => ({ ...v, [h]: { status: 'error', message: errMsg(e, 'Could not write this hook.') } }))
       }
     },
-    [script, main, activeRival, brief, incoming?.text, shape, brand],
+    [script, cast, newborn, brief, incoming?.text, shape, brand],
   )
 
   const chooseHook = useCallback(
@@ -427,12 +461,12 @@ export function useUnleash(o: {
 
   /* ───────── creature slots (real WebGL renderer, honest 2D fallback) ───────── */
   const [slots, setSlots] = useState<{ slots: ReelCreatureSlot[]; kind: 'real' | 'stub' } | null>(null)
-  const slotKey = `${main.creature.id}|${activeRival?.creature.id ?? ''}`
+  const slotKey = cast.map((e) => e.creature.id).join('|')
   useEffect(() => {
     let alive = true
     let dispose: (() => void) | null = null
     setSlots(null)
-    const entries = [main, ...(activeRival ? [activeRival] : [])]
+    const entries = cast
     void (async () => {
       let made: { slots: ReelCreatureSlot[]; kind: 'real' | 'stub' }
       try {
@@ -460,10 +494,9 @@ export function useUnleash(o: {
   const [voiceNonce, setVoiceNonce] = useState(0)
   const abortVoice = useRef<AbortController | null>(null)
   const cancelledKey = useRef<string | null>(null)
-  const speakerOf = useCallback((speaker: number) => (speaker === 1 && activeRival ? activeRival : main), [activeRival, main])
-  const mainVoiceId = voiceIdentity(main.creature)
-  const rivalVoiceId = activeRival ? voiceIdentity(activeRival.creature) : ''
-  const vKey = useMemo(() => (script ? voiceKey(script, [mainVoiceId, rivalVoiceId], midnight) : null), [script, mainVoiceId, rivalVoiceId, midnight])
+  const speakerOf = useCallback((speaker: number) => cast[speaker] ?? main, [cast, main])
+  const castVoices = cast.map((e) => voiceIdentity(e.creature)).join(VOICE_SEP)
+  const vKey = useMemo(() => (script ? voiceKey(script, castVoices.split(VOICE_SEP), midnight) : null), [script, castVoices, midnight])
   useEffect(() => {
     abortVoice.current?.abort()
     abortVoice.current = null
@@ -555,8 +588,7 @@ export function useUnleash(o: {
   // before a script exists the stage still plays: the offline template for this creature, labelled "Sample", never exported
   const samplePlan = useMemo<ReelPlan | null>(() => {
     if (script || !slots) return null
-    const entries = [main, ...(activeRival ? [activeRival] : [])]
-    const s0 = sampleScript(scriptRequestFor(entries, { format, hookStyle: 'question', language, brand }), guardCtx)
+    const s0 = sampleScript(scriptRequestFor(cast, { format, hookStyle: 'question', language, brand, newborn }), guardCtx)
     const s = s0 && fix ? guardScript(applyFixLines(s0, fix), guardCtx).script : s0
     if (!s) return null
     try {
@@ -564,7 +596,7 @@ export function useUnleash(o: {
     } catch {
       return null
     }
-  }, [script, slots, main, activeRival, format, language, brand, guardCtx, baseBrand, midnight, fix])
+  }, [script, slots, cast, newborn, format, language, brand, guardCtx, baseBrand, midnight, fix])
 
   /* ───────── soundtrack ───────── */
   const [mix, setMix] = useState<MixState>({ status: 'idle' })
@@ -743,7 +775,8 @@ export function useUnleash(o: {
 
   /* ───────── after the file: brand review (F55) + public link (F31) ───────── */
   const post = useReelPost(exp.status === 'done' ? exp.reelId : null, needsApproval)
-  const isDemo = !!(main.creature.isDemo || main.product.isDemo || activeRival?.creature.isDemo || activeRival?.product.isDemo)
+  // a fusion of demo parents is a demo reel, even though its own record is not flagged
+  const isDemo = cast.some((e) => e.creature.isDemo || e.product.isDemo)
   const shareInput: ReelShareInput | null = useMemo(
     () => (script ? shareInputFor({ script, star: main.creature, demo: isDemo, brandName: brand?.name }) : null),
     [script, main.creature, isDemo, brand?.name],
@@ -798,7 +831,7 @@ export function useUnleash(o: {
       if (!scene?.dialogue) return
       stopAllSpeech()
       voiceRef.current?.dispose()
-      const who = scene.speaker === 1 && activeRival ? activeRival : main
+      const who = speakerOf(scene.speaker)
       setHearing({ index, status: 'generating' })
       try {
         const v = creatureVoice(who.creature, script!.language, midnight)
@@ -815,7 +848,7 @@ export function useUnleash(o: {
         setHearing({ index, status: 'error', label: errMsg(e, 'No voice is available here. Captions still work.') })
       }
     },
-    [script, activeRival, main, muted, midnight],
+    [script, speakerOf, muted, midnight],
   )
 
   // unmount: abort everything in flight, stop speech, revoke the file URL, drop late mixes
@@ -837,6 +870,10 @@ export function useUnleash(o: {
   return {
     main,
     rival: activeRival,
+    /** Fusion Birth: the two parents found in the Crypt (null = the newborn tells it alone), and the newborn */
+    parents,
+    newborn,
+    cast,
     format,
     brand,
     kit,

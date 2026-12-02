@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { ROOMS, RITUALS } from './nav'
-import { useShellToggles } from './UtilityCluster'
+import { useShellToggles, useVolumeControl, VolumeSlider } from './UtilityCluster'
 
 /**
  * Mobile/tablet dock (< lg): the five rituals in the thumb zone + "More" (rooms and session settings in a
@@ -112,9 +112,28 @@ function MoreSheetBody({ pathname, onNavigate }: { pathname: string; onNavigate:
       <fieldset className="flex flex-col gap-1 rounded-panel border border-slab p-1.5">
         <legend className="px-2 font-mono text-label uppercase text-dust">Session</legend>
         <ToggleRow icon={<Volume2 className="size-4.5" strokeWidth={1.75} />} label="Sound" hint={t.muted ? 'Muted' : 'On'} checked={!t.muted} onChange={t.toggleMuted} />
+        <VolumeRow />
         <ToggleRow icon={<Moon className="size-4.5" strokeWidth={1.75} />} label="Midnight Mode" hint="Blood-red cursed theme" checked={t.midnight} onChange={t.toggleMidnight} />
         <ToggleRow icon={<Waves className="size-4.5" strokeWidth={1.75} />} label="Reduce motion" hint="Calmer transitions, no tilt or shake" checked={t.reduced} onChange={t.toggleReduced} />
       </fieldset>
+    </div>
+  )
+}
+
+/** Master volume in the More sheet: label + live percent above a full-width slider (44px touch height). Mute above still wins. */
+function VolumeRow() {
+  const v = useVolumeControl()
+  return (
+    <div className="flex flex-col gap-0.5 rounded-control px-2.5 pb-1.5">
+      <div className="flex items-baseline justify-between gap-3 pt-2">
+        <span id="more-volume-label" className="text-body text-bone">
+          Volume
+        </span>
+        <span aria-hidden className="font-mono text-label tabular-nums text-dust">
+          {v.muted ? 'MUTED' : `${v.percent}%`}
+        </span>
+      </div>
+      <VolumeSlider labelledBy="more-volume-label" />
     </div>
   )
 }

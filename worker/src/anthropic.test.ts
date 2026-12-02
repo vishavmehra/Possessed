@@ -133,7 +133,7 @@ describe('Anthropic response handling', () => {
     const res = await harness({ env: onlyAnthropic }).send('GET', '/health')
     const text = await res.text()
     const body = HealthResponse.parse(JSON.parse(text))
-    expect(body.providers).toEqual({ gemini: false, anthropic: true })
+    expect(body.providers).toMatchObject({ gemini: false, anthropic: true }) // matches also once HealthResponse names nebius
     expect(body.mode).toBe('live')
     expect(noSecrets(text)).toBe(true)
   })

@@ -10,6 +10,7 @@ import { CreatureThumb } from '@/components/creatures/CreatureThumb'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { IconButton } from '@/components/ui/IconButton'
 import { Chip } from '@/components/ui/Chip'
+import { CryptHallLayer } from './CryptHallLayer'
 import { DemoTag } from '@/components/ui/Stamp'
 import { GlitchText } from '@/components/ui/GlitchText'
 import { Switch } from '@/components/ui/switch'
@@ -112,6 +113,7 @@ export function CryptShelf({ specimens, counts, filter, onFilter, onWake, compac
   const coarse = useMediaQuery('(pointer: coarse)')
   const [lightsOn, setLightsOn] = useLightsOn()
   const isStatic = reduced || lightsOn
+
   const ghost = useRef<GhostLightHandle>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -502,6 +504,8 @@ export function CryptShelf({ specimens, counts, filter, onFilter, onWake, compac
           // touch-pan-y lets a vertical swipe scroll the page while a sideways drag moves the torch
           className={cn('rounded-b-panel focus-visible:outline-solid', !isStatic && 'touch-pan-y', compact ? 'px-1 pt-2 pb-1' : 'px-3 pt-4 pb-2')}
         >
+          {/* the Blender hall behind the niches: the torch reveals the room as well as the sleepers */}
+          <CryptHallLayer compact={compact} />
           {reduced ? (
             <div key={`${filter}:${page}:${cols}`} ref={gridRef} className="grid gap-y-3" style={gridStyle}>
               {alcoves}

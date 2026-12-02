@@ -6,9 +6,10 @@
  *   useAmbience('crypt')            hold an ambience scene while this component is mounted
  *   useDuck(isSpeaking)             lower ambience while a creature talks
  *   const status = useAudioStatus() 'locked' | 'running' | 'muted' | 'suspended' | 'unsupported'
+ *   const volume = useMasterVolume() 0..1; set it with audio.setMasterVolume(v)
  */
 import { useEffect, useSyncExternalStore } from 'react'
-import type { AudioStatus, DuckOptions } from './engine'
+import { DEFAULT_MASTER_VOLUME, type AudioStatus, type DuckOptions } from './engine'
 import { ambience, audio, music, sfx } from './runtime'
 import type { MusicMood } from './music'
 import type { SceneName } from './scenes'
@@ -23,6 +24,11 @@ export function useSfx(): PlayFn {
 
 export function useAudioStatus(): AudioStatus {
   return useSyncExternalStore(audio.subscribe, audio.getStatus, () => 'locked' as AudioStatus)
+}
+
+/** Master volume 0..1 (persisted by the engine). Mute is separate and always wins: `useSession().muted`. */
+export function useMasterVolume(): number {
+  return useSyncExternalStore(audio.subscribeVolume, audio.getMasterVolume, () => DEFAULT_MASTER_VOLUME)
 }
 
 /**

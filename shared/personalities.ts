@@ -17,10 +17,11 @@
  *    (hi-IN) or captions — see resolveKokoroVoice().
  */
 import { PERSONALITY_IDS } from './schemas'
+import { SECRET_CARD_ID } from './cursed'
 import type { CreatureAppearance, EyeStyle, Language, MouthStyle, PersonalityId, Sliders, VoiceConfig } from './schemas'
 
 // The unlock rule lives in ./cursed (no zod/schemas import) so cheap callers can skip this module.
-export { CURSED_UNLOCK_COUNT, isCursedUnlocked, cursedUnlockProgress, cursedLockedReason } from './cursed'
+export { CURSED_UNLOCK_COUNT, isCursedUnlocked, cursedUnlockProgress, cursedLockedReason, SECRET_CARD_ID } from './cursed'
 
 /** The 28 voice ids kokoro-js@1.2.1 will accept (American + British English). */
 export const KOKORO_JS_VOICES = [
@@ -1821,4 +1822,77 @@ export function getCardView(id: PersonalityId, language: Language = 'en', cursed
     cursed,
     ...(cursed ? { eyeGlow: c.eyeGlow } : {}),
   }
+}
+
+/* ───────────────────────── the secret thirteenth card ───────────────────────── */
+
+/**
+ * What a collectible card needs to render (PersonalityCard accepts this, so both the twelve presets and the secret
+ * relic go through the same face). `id` is a plain string here: the relic is not a PersonalityId.
+ */
+export interface CardFacePreset {
+  id: string
+  name: string
+  tagline: string
+  archetypeGlyph: string
+  rarity: Rarity
+  stats: Record<string, number>
+  card: PersonalityPreset['card']
+  animation: Pick<PersonalityPreset['animation'], 'eyeStyle' | 'mouthStyle'>
+  cursed: Pick<PersonalityPreset['cursed'], 'name' | 'tagline' | 'palette' | 'eyeStyle' | 'mouthStyle' | 'eyeGlow'>
+}
+
+export interface SecretCardPreset extends CardFacePreset {
+  id: typeof SECRET_CARD_ID
+  secret: true
+  /** ≤ 240 chars, shown to screen readers and in the reveal */
+  description: string
+  /** what it murmurs when pressed (≥ 3 per language, ≤ 140 chars, no tokens) */
+  whispers: Record<Language, string[]>
+}
+
+/**
+ * "The Unnamed": an original relic card that sits outside the twelve. A specimen tag with the name scratched out.
+ * It cannot be assigned to a creature (it has no voice, rig or prompt, and the creature schema only knows the twelve);
+ * it is a keepsake you earn, and it murmurs when pressed. Pure style, no factual claims.
+ */
+export const SECRET_CARD: SecretCardPreset = {
+  id: SECRET_CARD_ID,
+  secret: true,
+  name: 'The Unnamed',
+  tagline: 'Not on the list. It knows yours.',
+  description: 'A specimen tag with the name scratched out. It was never filed with the others, and it has been counting them.',
+  archetypeGlyph: 'blank-tag',
+  rarity: 'mythic',
+  stats: { drama: 62, sass: 91, energy: 28, spookiness: 100 },
+  card: { palette: ['#F4EFE6', '#8B5CF6', '#0B0A10'], foil: 'bone', pattern: 'sigils' },
+  animation: { eyeStyle: 'hollow', mouthStyle: 'ghostly' },
+  cursed: {
+    name: 'The Unnamed',
+    tagline: 'Not on the list. It knows yours.',
+    palette: ['#FF2E63', '#0B0A10', '#F4EFE6'],
+    eyeStyle: 'hollow',
+    mouthStyle: 'ghostly',
+    eyeGlow: { color: '#FF2E63', intensity: 0.7, pulseHz: 0.3 },
+  },
+  whispers: {
+    en: [
+      'I was never on the list.',
+      'Say my name. Go on. You cannot.',
+      'Every card here is a face. I am the gap between them.',
+      'Thirteen. You counted wrong on purpose.',
+    ],
+    hi: [
+      'सूची में मेरा नाम कभी था ही नहीं।',
+      'मेरा नाम लो। लो ना। नहीं ले पाओगे।',
+      'हर कार्ड एक चेहरा है। मैं उनके बीच की ख़ाली जगह हूँ।',
+      'तेरह। तुमने गिनती जानबूझकर ग़लत की थी।',
+    ],
+    hinglish: [
+      'List mein mera naam kabhi tha hi nahi.',
+      'Mera naam lo. Lo na. Nahi le paoge.',
+      'Har card ek chehra hai. Main unke beech ki khaali jagah hoon.',
+      'Terah. Tumne ginti jaanbujhkar galat ki thi.',
+    ],
+  },
 }

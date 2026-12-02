@@ -69,7 +69,23 @@ export function useLabelKits(product: Product, creatureId: string) {
   return { kits, refresh }
 }
 
-export function LabelKitPanel({ creature, product, origin }: { creature: Creature; product: Product; origin: string | null }) {
+/**
+ * `publicId`: the shelf id of a published creature; the label's QR then opens that (any phone) instead of the local id.
+ * `localOnly`: a creature made here that is not published, so a label's QR would open on this device only.
+ */
+export function LabelKitPanel({
+  creature,
+  product,
+  origin,
+  publicId,
+  localOnly = false,
+}: {
+  creature: Creature
+  product: Product
+  origin: string | null
+  publicId?: string
+  localOnly?: boolean
+}) {
   const [size, setSize] = useState<LabelSizeId>('a6')
   const [bake, setBake] = useState<Bake>({ kind: 'idle' })
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -96,7 +112,7 @@ export function LabelKitPanel({ creature, product, origin }: { creature: Creatur
     try {
       const { bakeHauntedLabel } = await import('@/engine/ar/renderLabel')
       const baked = await bakeHauntedLabel(
-        { creature, product, size, density, ...(origin ? { origin } : {}) },
+        { creature: publicId ? { ...creature, id: publicId } : creature, product, size, density, ...(origin ? { origin } : {}) },
         { signal: c.signal, onProgress: (p) => setBake((b) => (b.kind === 'baking' ? { ...b, progress: p } : b)) },
       )
       if (c.signal.aborted) return
@@ -192,6 +208,9 @@ export function LabelKitPanel({ creature, product, origin }: { creature: Creatur
                 <p className="text-small text-bone">{kit.prebaked ? 'Shipped kit for this demo prop.' : `Baked on this device${kit.bakedAt ? ` on ${kit.bakedAt.slice(0, 10)}` : ''}.`}</p>
                 {kit.info && <QualityLine level={kit.info.level} score={kit.info.score} features={kit.info.featureCount} />}
                 {kit.qrUrl && <p className="font-mono text-micro break-all text-ash">QR opens {kit.qrUrl}</p>}
+                {publicId && kit.qrUrl && !kit.qrUrl.includes(publicId) && (
+                  <p className="text-small text-candy">This label was made before {creature.name} went on the shelf, so its QR opens on this device only. Make a fresh label.</p>
+                )}
                 {kit.prebaked && kit.qrUrl && origin && !kit.qrUrl.startsWith(origin) && (
                   <p className="text-small text-candy">This QR points at another address. Make a fresh label for {origin}.</p>
                 )}
@@ -205,6 +224,7 @@ export function LabelKitPanel({ creature, product, origin }: { creature: Creatur
           <StickerButton variant="secondary" icon={<Printer strokeWidth={1.75} />} onClick={() => void run('standard')} disabled={!origin} disabledReason="Reading the public address">
             {kit ? 'Make a fresh label' : 'Make the label'}
           </StickerButton>
+          {localOnly && <p className="text-small text-candy">Publish {creature.name} to the shelf first, or this label's QR will open on this device only.</p>}
           <p className="font-mono text-micro uppercase tracking-label text-dust">
             {LABEL_SIZES[size].widthPx} x {LABEL_SIZES[size].heightPx} px at 300 dpi. Print at 100% (actual size).
           </p>

@@ -25,6 +25,7 @@ export function BeatFrame({
   flip,
   wide,
   center,
+  footer,
   children,
   sectionRef,
 }: {
@@ -38,6 +39,8 @@ export function BeatFrame({
   wide?: boolean
   /** exhibit height never changes: centre the copy against it instead of sticking it to the top (no dead column under it) */
   center?: boolean
+  /** a full-width row under the exhibit, still inside the beat (the rail keeps this ritual current while it is on screen) */
+  footer?: ReactNode
   children: ReactNode
   sectionRef?: (el: HTMLElement | null) => void
 }) {
@@ -99,6 +102,7 @@ export function BeatFrame({
           <div className={cn('relative lg:col-span-7 min-[1440px]:col-span-8', flip ? 'lg:order-2' : 'lg:order-1')}>{exhibit}</div>
         </>
       )}
+      {footer && <div className="relative mt-14 lg:order-3 lg:col-span-12 lg:mt-16">{footer}</div>}
     </section>
   )
 }

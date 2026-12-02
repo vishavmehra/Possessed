@@ -143,6 +143,27 @@ describe('removeProduct', () => {
   })
 })
 
+describe('onRemoved hook (shelf copy takedown)', () => {
+  it('fires for removeCreature and for the removeProduct cascade, never for a refused removal', async () => {
+    const onRemoved = vi.fn()
+    const mem = memoryStorage()
+    const store = createCryptStore(mem.storage, onRemoved)
+    await store.getState().load()
+    await store.getState().upsertProduct(userProduct())
+    await store.getState().upsertCreature(userCreature('cr_a'))
+    await store.getState().upsertCreature(userCreature('cr_bb'))
+    await store.getState().removeCreature('cr_a')
+    expect(onRemoved).toHaveBeenLastCalledWith(['cr_a'])
+    await store.getState().upsertCreature(userCreature('cr_c'))
+    onRemoved.mockClear()
+    expect((await store.getState().removeProduct('prod_user1')).ok).toBe(false)
+    expect(onRemoved).not.toHaveBeenCalled()
+    await store.getState().removeProduct('prod_user1', { cascade: true })
+    expect(onRemoved).toHaveBeenCalledTimes(1)
+    expect([...onRemoved.mock.calls[0]![0]].sort()).toEqual(['cr_bb', 'cr_c'])
+  })
+})
+
 describe('createdCreatureCount', () => {
   it('starts at 0 with only the Demo Crypt (demo creatures never count)', async () => {
     const { store, mem } = await loadedStore()

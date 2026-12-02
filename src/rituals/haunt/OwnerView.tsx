@@ -15,6 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { duration, ease, stagger } from '@/styles/motion'
 import { LabelKitPanel } from './LabelKitPanel'
+import { PublishPanel } from './PublishPanel'
+import { usePublish } from './usePublish'
 import { OwnerIdentity, PlacementPanel, QrSeal, TargetPanel, WhisperPeek, useQrSeal } from './OwnerPanels'
 import { ShopperExperience } from './ShopperExperience'
 import { usePlacement, useStoredTarget } from './useHauntData'
@@ -37,10 +39,14 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
   const { target, setTarget } = useStoredTarget(product)
   const targetAspect = target?.info ? target.info.width / target.info.height : product.cutoutSize.w / product.cutoutSize.h
   const pl = usePlacement(creature, product, targetAspect)
-  const seal = useQrSeal(creature)
+  // a creature made on this device opens on other phones only once published: the seal then carries its shelf id
+  const local = !product.isDemo && !creature.isDemo
+  const pub = usePublish(creature, product, local)
+  const seal = useQrSeal(creature, pub.record?.id)
+  const publishPanel = local ? <PublishPanel creature={creature} product={product} url={seal.url} pub={pub} /> : null
 
   const identity = <OwnerIdentity creature={creature} product={product} />
-  const labelKit = <LabelKitPanel creature={creature} product={product} origin={seal.origin} />
+  const labelKit = <LabelKitPanel creature={creature} product={product} origin={seal.origin} publicId={pub.record?.id} localOnly={local && !pub.record} />
   const targetPanel = <TargetPanel product={product} target={target} onTarget={setTarget} />
   const placement = (
     <PlacementPanel
@@ -90,6 +96,7 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
           </TabsList>
           <TabsContent value="seal" className="space-y-4 pt-4">
             <QrSeal product={product} seal={seal} barOwnsDownload />
+            {publishPanel}
             {labelKit}
             {identity}
           </TabsContent>
@@ -153,6 +160,7 @@ export function OwnerView({ creature, product, brand }: { creature: Creature; pr
         body: (
           <>
             <QrSeal product={product} seal={seal} />
+            {publishPanel}
             {labelKit}
           </>
         ),

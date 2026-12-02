@@ -48,10 +48,11 @@ const req = (hookStyle: ScriptRequest['hookStyle'], language: ScriptRequest['lan
 })
 
 describe('formats', () => {
-  it('exactly two formats are ready; every other one says why', () => {
-    expect(FORMAT_CARDS.filter((c) => c.status === 'ready').map((c) => c.format)).toEqual(['roast_battle', 'product_confession'])
+  it('four formats are finished; the one still planned says why (Customer Q&A opens from Whispers)', () => {
+    expect(FORMAT_CARDS.filter((c) => c.status === 'ready').map((c) => c.format)).toEqual(['roast_battle', 'product_confession', 'launch_teaser', 'fusion_birth'])
     for (const c of FORMAT_CARDS.filter((c) => c.status !== 'ready')) expect(c.disabledReason).toMatch(/\w/)
-    expect(isReady('fusion_birth')).toBe(false)
+    expect(isReady('fusion_birth')).toBe(true)
+    expect(isReady('customer_qa')).toBe(false)
   })
 })
 

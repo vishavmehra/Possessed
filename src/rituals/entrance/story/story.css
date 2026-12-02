@@ -14,6 +14,8 @@
 .beat[data-ritual='stitch'] { --beat-accent: var(--color-violet); --beat-pool-mix: 20%; }
 .beat[data-ritual='unleash'] { --beat-accent: var(--color-blood); --beat-pool-mix: 14%; }
 .beat[data-ritual='haunt'] { --beat-accent: var(--color-ecto); --beat-pool-mix: 15%; }
+/* the business band is not a ritual: candy is the warning colour, and its subject is what the label fails to say */
+.beat[data-ritual='whispers'] { --beat-accent: var(--color-candy); --beat-pool-mix: 11%; --beat-pool-x: 74%; }
 
 /* the pool sits under the exhibit: left for normal beats, right for flipped ones, centre-left for wide ones */
 .beat[data-flip='true'] { --beat-pool-x: 68%; }
@@ -38,3 +40,8 @@
   filter: none;
 }
 
+
+/* Whispers sample bars: an open information gap is hatched, never colour alone (same hatch as /whispers) */
+.gap-hatch {
+  background: repeating-linear-gradient(135deg, var(--color-candy) 0 3px, color-mix(in oklab, var(--color-candy) 55%, var(--color-crypt)) 3px 6px);
+}

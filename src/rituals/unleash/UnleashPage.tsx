@@ -14,9 +14,9 @@ import { ActionBar, ExportTab, SoundPanel } from './components/OutputPanels'
 import { ReelDeck } from './components/ReelDeck'
 import { ReelStage } from './components/ReelStage'
 import { ScriptPanel } from './components/ScriptPanel'
-import { BriefPanel, CreatureRow, FormatDeck, RivalPicker } from './components/SetupPanels'
-import { DEFAULT_FORMAT, isOpen } from './formats'
-import { parseIncomingBrief, qaUnlocked, type IncomingBrief } from './reelOps'
+import { BriefPanel, CreatureRow, FormatDeck, FusionCast, RivalPicker } from './components/SetupPanels'
+import { defaultFormatFor, isOpen } from './formats'
+import { parentsOfFusion, parseIncomingBrief, qaUnlocked, type IncomingBrief } from './reelOps'
 import { useUnleash, type Entry } from './useUnleash'
 
 export default function UnleashPage() {
@@ -50,9 +50,12 @@ export default function UnleashPage() {
       ? incoming
       : null
   const qa = qaUnlocked(brief)
+  const fusion = main?.creature.isFusion === true
   const parsedFormat = ReelFormat.safeParse(params.get('format'))
-  const handed = brief?.format && isOpen(brief.format, { qa }) ? brief.format : null
-  const format = parsedFormat.success && isOpen(parsedFormat.data, { qa }) ? parsedFormat.data : (handed ?? DEFAULT_FORMAT)
+  const handed = brief?.format && isOpen(brief.format, { qa, fusion }) ? brief.format : null
+  const format = parsedFormat.success && isOpen(parsedFormat.data, { qa, fusion }) ? parsedFormat.data : (handed ?? defaultFormatFor({ isFusion: fusion }))
+  // Fusion Birth shows the parents on the table: both must still be in the Crypt, else the newborn tells it alone
+  const parents = useMemo(() => (main ? parentsOfFusion(main, all) : null), [main, all])
   const rivalId = params.get('with')
   const rival = rivalId && rivalId !== main?.creature.id ? pair(rivalId) : null
 
@@ -111,6 +114,7 @@ export default function UnleashPage() {
       key={main.creature.id}
       main={main}
       rival={rival}
+      parents={parents}
       all={all}
       format={format}
       explicit={{ format: params.has('format') || !!brief, rival: params.has('with') || !!brief }}
@@ -128,6 +132,7 @@ export default function UnleashPage() {
 function UnleashScreen({
   main,
   rival,
+  parents,
   all,
   format,
   explicit,
@@ -138,6 +143,7 @@ function UnleashScreen({
 }: {
   main: Entry
   rival: Entry | null
+  parents: [Entry, Entry] | null
   all: Entry[]
   format: ReelFormat
   explicit: { format: boolean; rival: boolean }
@@ -159,6 +165,7 @@ function UnleashScreen({
   const u = useUnleash({
     main,
     rival,
+    parents,
     format,
     mobile: !wide,
     incoming,
@@ -207,6 +214,7 @@ function UnleashScreen({
     <>
       <CreatureRow u={u} all={all} onChange={setCreature} />
       {format === 'roast_battle' && <RivalPicker u={u} all={all} rivalId={rival?.creature.id ?? null} onChange={setRival} />}
+      {format === 'fusion_birth' && <FusionCast u={u} />}
     </>
   )
   const formatSection = (
@@ -217,13 +225,14 @@ function UnleashScreen({
       <LearnNote
         format={format}
         qa={qaUnlocked(incoming)}
+        fusion={main.creature.isFusion}
         disabled={u.writing || u.exp.status === 'running'}
         onTake={(f, h) => {
           if (f !== format) setFormat(f)
           u.takeLearned(f, h)
         }}
       />
-      <FormatDeck value={format} onChange={setFormat} qa={qaUnlocked(incoming)} disabled={u.writing || u.exp.status === 'running'} />
+      <FormatDeck value={format} onChange={setFormat} qa={qaUnlocked(incoming)} fusion={main.creature.isFusion} disabled={u.writing || u.exp.status === 'running'} />
     </section>
   )
   const briefSection = (

@@ -224,7 +224,7 @@ function SceneList({ u, current }: { u: Unleash; current: number }) {
       <ol className="flex flex-col gap-2">
         {s.scenes.map((sc, i) => {
           const t = u.plan?.timeline.scenes[i]
-          const who = u.plan ? u.plan.creatures[speakerSlot(u.plan, sc.speaker)]?.name : sc.speaker === 1 && u.rival ? u.rival.creature.name : u.main.creature.name
+          const who = u.plan ? u.plan.creatures[speakerSlot(u.plan, sc.speaker)]?.name : (u.cast[sc.speaker] ?? u.main).creature.name
           const key: LineKey = `scene:${i}`
           const hearing = u.hearing?.index === i ? u.hearing : null
           return (

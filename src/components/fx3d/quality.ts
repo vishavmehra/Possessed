@@ -24,12 +24,14 @@ export interface QualitySettings {
   multisampling: number
   /** fake volumetric light shafts in LabAtmosphere */
   shafts: number
+  /** Blender lab props behind the stage (LabDressing): none = skip entirely, lite = fewer props and lights */
+  dressing: 'none' | 'lite' | 'full'
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  high: { tier: 'high', dpr: [1.25, 1.75], particleScale: 1, smokeScale: 1, postfx: true, multisampling: 0, shafts: 3 },
-  mid: { tier: 'mid', dpr: [1, 1.25], particleScale: 0.55, smokeScale: 0.6, postfx: true, multisampling: 0, shafts: 2 },
-  low: { tier: 'low', dpr: [1, 1], particleScale: 0.3, smokeScale: 0.35, postfx: false, multisampling: 0, shafts: 1 },
+  high: { tier: 'high', dpr: [1.25, 1.75], particleScale: 1, smokeScale: 1, postfx: true, multisampling: 0, shafts: 3, dressing: 'full' },
+  mid: { tier: 'mid', dpr: [1, 1.25], particleScale: 0.55, smokeScale: 0.6, postfx: true, multisampling: 0, shafts: 2, dressing: 'lite' },
+  low: { tier: 'low', dpr: [1, 1], particleScale: 0.3, smokeScale: 0.35, postfx: false, multisampling: 0, shafts: 1, dressing: 'none' },
 }
 
 const LOWER: Record<QualityTier, QualityTier> = { high: 'mid', mid: 'low', low: 'low' }

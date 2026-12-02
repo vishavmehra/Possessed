@@ -5,9 +5,10 @@
  * 4-module quiet zone, error correction Q (H when a frame/logo is added). Brand colours are allowed only
  * when they pass; otherwise we fall back to Void-on-Bone and say so in `warnings`.
  *
- * NOTE (privacy, docs/16 §16): the creature id in the URL is the local database id. A shopper's phone
- * cannot resolve it until the creature is published through the Worker with an opaque, revocable token
- * (the optional `token` field below is reserved for that).
+ * NOTE (privacy, docs/16 §16): for a creature made on this device the id in the URL is the local database id, which
+ * another phone cannot resolve. "Publish to the shelf" (worker/src/publish) gives the creature an opaque public id that
+ * the owner can revoke; the seal then carries that id (`creatureId` below is whichever id the caller passes).
+ * The optional `token` field is separate and unused by the shelf.
  */
 import QRCode from 'qrcode'
 

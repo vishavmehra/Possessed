@@ -446,7 +446,8 @@ export const HealthResponse = z.object({
   contractVersion: z.number().int(),
   /** 'live' iff at least one provider key is configured; otherwise every task is answered by the offline spirit */
   mode: z.enum(['live', 'offline']),
-  providers: z.object({ gemini: z.boolean(), anthropic: z.boolean() }),
+  /** nebius is optional so a Worker deployed before the Nebius fallback still parses */
+  providers: z.object({ gemini: z.boolean(), anthropic: z.boolean(), nebius: z.boolean().optional() }),
   storage: z.object({
     cache: z.enum(['kv', 'memory']),
     rateLimit: z.enum(['kv', 'memory']),
@@ -507,3 +508,51 @@ export const ReelStats = z.object({
   note: z.string(),
 })
 export type ReelStats = z.infer<typeof ReelStats>
+
+/* ───────────────────────── Published creatures (Haunt shelf) ─────────────────────────
+ * A creature made on one device opens on another phone only after its owner presses "Publish to the shelf".
+ * Everything in PublishedCreatureInput plus the cut-out picture becomes public behind an unguessable id
+ * (worker/src/publish, R2 only). Nothing else about the creature, product, camera or device is uploaded.
+ */
+
+/** the cut-out picture: PNG or WebP, at most 2 MB (the browser re-encodes it to fit) */
+export const PUBLISH_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+export const PUBLISH_IMAGE_TYPES = ['image/png', 'image/webp'] as const
+/** at most this many verified label facts go on the shelf */
+export const PUBLISH_MAX_FACTS = 12
+
+/** unguessable public id: 128 random bits as base64url (22 chars). It is what the printed QR carries. */
+export const PublishedId = z.string().regex(/^[A-Za-z0-9_-]{22}$/)
+
+export const PublishedCreatureInput = z.object({
+  /** the owner's product id (opaque), so questions asked on a shelf copy reach the owner's Whispers */
+  productId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  name: z.string().trim().min(1).max(60),
+  personalityCardId: PersonalityId,
+  catchphrase: z.string().trim().max(140).optional(),
+  sliders: Sliders,
+  voiceConfig: VoiceConfig,
+  appearance: CreatureAppearance,
+  cursedVariant: z.boolean().default(false),
+  product: z.object({
+    name: z.string().trim().min(1).max(80),
+    category: z.string().trim().min(1).max(60),
+    colors: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1).max(6),
+    cutoutSize: z.object({ w: z.number().int().min(1).max(4096), h: z.number().int().min(1).max(4096) }),
+    faceAnchor: FaceAnchor,
+    /** only facts the owner ticked, and only verified ones */
+    facts: z.array(ProductFact.extend({ verified: z.literal(true) })).max(PUBLISH_MAX_FACTS),
+  }),
+})
+export type PublishedCreatureInput = z.infer<typeof PublishedCreatureInput>
+
+export const PublishedCreature = PublishedCreatureInput.extend({
+  id: PublishedId,
+  createdAt: z.string(),
+  image: z.object({ contentType: z.enum(PUBLISH_IMAGE_TYPES), bytes: z.number().int().positive().max(PUBLISH_IMAGE_MAX_BYTES) }),
+})
+export type PublishedCreature = z.infer<typeof PublishedCreature>
+
+/** POST /publish data. `deleteToken` is shown once: keep it to unpublish later. */
+export const PublishResult = z.object({ creature: PublishedCreature, path: z.string(), deleteToken: z.string().min(20).max(64) })
+export type PublishResult = z.infer<typeof PublishResult>

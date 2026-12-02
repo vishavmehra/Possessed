@@ -61,6 +61,8 @@ export interface Env {
   /* secrets (wrangler secret put / .dev.vars) — never exposed to the browser or /health */
   GEMINI_API_KEY?: string
   ANTHROPIC_API_KEY?: string
+  /** optional Nebius Token Factory key: last-resort fallback after Gemini/Anthropic (worker/src/providers/nebius.ts). Unset = Nebius is skipped. */
+  NEBIUS_API_KEY?: string
   /** optional bearer token required by GET /whispers */
   WHISPERS_READ_TOKEN?: string
   /** optional salt for the IP hash used by the rate limiter */
@@ -79,12 +81,17 @@ export interface Env {
   GEMINI_MODEL_LITE?: string
   ANTHROPIC_MODEL_SONNET?: string
   ANTHROPIC_MODEL_HAIKU?: string
+  /** Nebius model ids: flash = vision-capable (used by identify, fuse, script), lite = text only (speak, ask). Defaults in config.ts, unverified. */
+  NEBIUS_MODEL_FLASH?: string
+  NEBIUS_MODEL_LITE?: string
+  /** "true" | "false": whether NEBIUS_MODEL_FLASH accepts images, so /identify may use Nebius. Default: true for the default model, false once NEBIUS_MODEL_FLASH is overridden. */
+  NEBIUS_FLASH_VISION?: string
   /** optional: sets generationConfig.thinkingConfig.thinkingLevel for Gemini 3.x (e.g. "low") */
   GEMINI_THINKING_LEVEL?: string
   /** optional: output_config.effort sent to Anthropic, low (default) | medium | high. Higher = slower, more thinking. */
   ANTHROPIC_EFFORT?: string
 
-  /* routing overrides, e.g. SPIRIT_ROUTE_FUSE="anthropic:sonnet,gemini:flash" */
+  /* routing overrides, e.g. SPIRIT_ROUTE_FUSE="anthropic:sonnet,gemini:flash,nebius:flash" */
   SPIRIT_ROUTE_IDENTIFY?: string
   SPIRIT_ROUTE_SPEAK?: string
   SPIRIT_ROUTE_FUSE?: string

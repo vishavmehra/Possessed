@@ -24,3 +24,10 @@ export function cursedLockedReason(createdCreatureCount: number): string {
   const { have, need } = cursedUnlockProgress(createdCreatureCount)
   return `Unlocks after ${need} creatures (${have} / ${need})`
 }
+
+/**
+ * The secret thirteenth card. It is NOT a PersonalityId and never joins PERSONALITY_IDS / PERSONALITY_LIST: it is a
+ * collectible relic that a hidden key sequence unlocks (see src/components/effects/EasterEggs.tsx). Data lives in
+ * shared/personalities.ts (SECRET_CARD); only the id is here so cheap callers can name it without the 12 presets.
+ */
+export const SECRET_CARD_ID = 'the-unnamed' as const

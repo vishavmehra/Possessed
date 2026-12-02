@@ -8,6 +8,7 @@
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
  *   /auth/*                                    optional Google sign-in (D1 sessions), see src/auth
  *   /reels/*                                   shareable reels (R2 videos + KV attention counters), see src/reels
+ *   /publish/*                                 published creatures for other phones (R2 only), see src/publish
  *
  * Every response says how it was produced: header `x-spirit-mode: live | cache | offline` and `meta.mode`.
  * See worker/README.md (run, secrets, deploy) and docs/_handoff/SPIRIT.md.
@@ -31,11 +32,13 @@ import { runTask } from './pipeline'
 import type { RunContext } from './pipeline'
 import { createAnthropic } from './providers/anthropic'
 import { createGemini } from './providers/gemini'
+import { createNebius } from './providers/nebius'
 import type { FetchLike } from './providers/types'
 import { ProviderError } from './providers/types'
 import type { Provider } from './providers/types'
 import { clientIp, DailyCallBudget, KvBuckets, MemoryBuckets, RateLimiter } from './ratelimit'
 import type { BucketStore } from './ratelimit'
+import { handlePublish } from './publish'
 import { handleReels, memoryKv } from './reels'
 import { PROMPT_VERSIONS, TASKS } from './tasks'
 import { KvWhispers, MemoryWhispers, safeEqual } from './whispers'
@@ -138,15 +141,23 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         return finish(await handleReels(req, env, path, url, { cors, requestId, now, rateLimit, kv: env.SPIRIT_KV ?? memReelCounters }))
       }
 
+      /* published creatures (R2 only; the shared limiter is the only KV write): owned by worker/src/publish */
+      if (path === '/publish' || path.startsWith('/publish/')) {
+        const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
+        return finish(await handlePublish(req, env, path, { cors, requestId, now, rateLimit }))
+      }
+
       /* health */
       if (path === '/health') {
         if (req.method !== 'GET') throw new SpiritError('METHOD_NOT_ALLOWED', 'Use GET', { headers: { allow: 'GET, OPTIONS' } })
+        // booleans only, never a key. nebius is optional in HealthResponse so older Workers still parse.
+        const providers = { gemini: cfg.configured.gemini, anthropic: cfg.configured.anthropic, nebius: cfg.configured.nebius }
         const body: HealthResponse = {
           ok: true,
           service: 'spirit-router',
           contractVersion: CONTRACT_VERSION,
-          mode: cfg.configured.gemini || cfg.configured.anthropic ? 'live' : 'offline',
-          providers: { gemini: cfg.configured.gemini, anthropic: cfg.configured.anthropic },
+          mode: cfg.configured.gemini || cfg.configured.anthropic || cfg.configured.nebius ? 'live' : 'offline',
+          providers,
           storage: { cache: cache.kind, rateLimit: buckets.kind, whispers: whispers.kind },
           whispersReadProtected: !!cfg.whispersReadToken,
           promptVersions: PROMPT_VERSIONS,
@@ -209,6 +220,7 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         providers: {
           ...(cfg.keys.gemini ? { gemini: metered(createGemini(cfg.keys.gemini, fetchImpl, { thinkingLevel: cfg.geminiThinkingLevel })) } : {}),
           ...(cfg.keys.anthropic ? { anthropic: metered(createAnthropic(cfg.keys.anthropic, fetchImpl, { effort: cfg.anthropicEffort })) } : {}),
+          ...(cfg.keys.nebius ? { nebius: metered(createNebius(cfg.keys.nebius, fetchImpl)) } : {}),
         },
         cache,
         now,

@@ -100,10 +100,49 @@ export const stitchClip = (ctx: Ctx2D, p: number, tMs: number) => {
   ctx.clip()
 }
 
+/**
+ * The lab's seam is live: an ectoplasm glow along the thread and sparks leaping off it. Line work only (no luminance
+ * strobe), sparks re-roll at <= 15 Hz, everything a closed-form function of (p, tMs, seed) so export == preview.
+ */
+const drawSeamSparks = (ctx: Ctx2D, p: number, tMs: number, theme: FormatTheme, k: number) => {
+  const slice = Math.floor(tMs / 66)
+  ctx.save()
+  ctx.lineCap = 'round'
+  // glow: three passes of the seam path, widest first
+  for (const [w, a] of [[54, 0.1], [26, 0.2]] as const) {
+    ctx.strokeStyle = rgba(theme.secondary, a * k)
+    ctx.lineWidth = w
+    ctx.beginPath()
+    for (let y = -SEAM_STEP; y <= H + SEAM_STEP; y += SEAM_STEP) {
+      const x = seamX(y, p, tMs)
+      if (y < 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+  // sparks: short bright strokes thrown off the seam
+  for (let n = 0; n < 26; n++) {
+    const y = hash01(n, slice, 91) * H
+    const x = seamX(y, p, tMs)
+    const a = hash01(n, slice, 92) * Math.PI * 2
+    const len = 28 + hash01(n, slice, 93) * 70
+    const x0 = x + Math.cos(a) * 14
+    const y0 = y + Math.sin(a) * 14
+    ctx.strokeStyle = rgba(n % 3 === 0 ? theme.secondary : C.bone, 0.9 * k)
+    ctx.lineWidth = n % 4 === 0 ? 6 : 3.5
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 /** Thread + cross-stitches along the seam. */
 export const drawStitchSeam = (ctx: Ctx2D, p: number, tMs: number, theme: FormatTheme) => {
   const k = bell(clamp01(p * 1.0)) // thread only exists while the seam is on screen
   if (k <= 0.01) return
+  if (theme.backdrop === 'lab') drawSeamSparks(ctx, p, tMs, theme, k)
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'

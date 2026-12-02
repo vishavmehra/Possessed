@@ -4,17 +4,24 @@
 # --- provider keys (secrets): ONE of them is enough. Anthropic alone routes every task (incl. /identify with an image) to Claude ---
 GEMINI_API_KEY=
 ANTHROPIC_API_KEY=
+# Optional last-resort fallback (Nebius Token Factory): only used after the providers above fail or hit quota. Empty = skipped.
+# In production: `wrangler secret put NEBIUS_API_KEY`. Never put the key in wrangler.toml.
+NEBIUS_API_KEY=
 
 # --- model ids (defaults shown; verify against each provider's live model list) ---
 # GEMINI_MODEL_FLASH=gemini-3.5-flash
 # GEMINI_MODEL_LITE=gemini-3.5-flash-lite
 # ANTHROPIC_MODEL_SONNET=claude-sonnet-5-5
 # ANTHROPIC_MODEL_HAIKU=claude-haiku-5-5
+# NEBIUS_MODEL_FLASH=Qwen/Qwen2.5-VL-72B-Instruct       # vision-capable (identify, fuse, script). Default is UNVERIFIED: check GET https://api.tokenfactory.nebius.com/v1/models
+# NEBIUS_MODEL_LITE=meta-llama/Llama-3.3-70B-Instruct   # text only (speak, ask). Same caveat
+# NEBIUS_FLASH_VISION=true       # set true if you override NEBIUS_MODEL_FLASH with a vision model; an overridden flash model is treated as text-only otherwise, so /identify skips Nebius
 # GEMINI_THINKING_LEVEL=low
 # ANTHROPIC_EFFORT=low           # low (default) | medium | high: how much Claude thinks. Higher = slower. Models must support output_config.effort
 
-# --- routing override per task: provider:tier[,provider:tier...]  tiers: gemini flash|lite, anthropic sonnet|haiku ---
-# SPIRIT_ROUTE_FUSE=anthropic:sonnet,gemini:flash
+# --- routing override per task: provider:tier[,provider:tier...]  tiers: gemini flash|lite, anthropic sonnet|haiku, nebius flash|lite ---
+# Default: Nebius is the LAST step of every route. For identify only nebius:flash can run (it needs a vision model).
+# SPIRIT_ROUTE_FUSE=anthropic:sonnet,gemini:flash,nebius:flash
 
 # --- optional Google sign-in (docs/_handoff/AUTH.md). Leave empty and sign-in shows as "unavailable"; everything else works ---
 GOOGLE_CLIENT_ID=

@@ -142,12 +142,15 @@ describe('checkText properties', () => {
       fc.property(textArb, ctxArb, (text, c) => {
         const r = checkText(text, c)
         const parts = splitSentences(text)
+        const safeSentences = splitSentences(r.safeText).map((p) => p.text)
         const hedges = Object.values(HEDGES).flat()
         for (const f of r.findings ?? []) {
           const s = parts[f.sentence]?.text ?? ''
           if (s.length < 8 || hedges.some((h) => h.includes(s) || s.includes(h))) continue
-          // an identical sentence can only survive if it was NOT flagged, which would contradict determinism
-          expect(r.safeText.includes(s)).toBe(false)
+          // an identical sentence can only survive if it was NOT flagged, which would contradict determinism.
+          // Compared sentence-by-sentence: a different, unflagged sentence may legitimately END with s
+          // (e.g. "_0pBetter than Pepsi." has no word boundary, so only the clean copy is flagged).
+          expect(safeSentences.includes(s)).toBe(false)
         }
       }),
       RUNS,

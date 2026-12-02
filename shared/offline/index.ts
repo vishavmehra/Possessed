@@ -17,7 +17,7 @@ import { offlineIdentify } from './identify'
 import { offlineScript } from './script'
 import { offlineSpeak } from './speak'
 
-export const OFFLINE_SPIRIT_VERSION = '1.0.0'
+export const OFFLINE_SPIRIT_VERSION = '1.1.0'
 
 export const offlineSpirit = {
   identify: offlineIdentify,

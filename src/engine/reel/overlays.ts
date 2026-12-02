@@ -15,7 +15,7 @@ import {
   springOut,
   valueNoise,
 } from './math'
-import { fitWrapped, getGrainTile, pathStar, sticker, stickerText, type Ctx2D } from './draw'
+import { fitWrapped, getGrainTile, pathStar, sticker, stickerText, wrapLines, type Ctx2D } from './draw'
 import { endCardColours, fitInside, inkOn } from './brandKit'
 import { REEL_H, REEL_W } from './types'
 import type { ReelLogo, ReelPlan, TimelineScene } from './types'
@@ -333,14 +333,19 @@ export const drawEndCard = (
     ctx.translate(REEL_W / 2, 1400)
     ctx.scale(kc, kc)
     ctx.font = `800 48px ${FONT_DISPLAY}`
-    const f = fitWrapped(ctx, cta.toUpperCase(), (s) => `800 ${s}px ${FONT_DISPLAY}`, 760, 1, 48, 28)
-    ctx.font = `800 ${f.size}px ${FONT_DISPLAY}`
-    const w = ctx.measureText(f.lines[0] ?? '').width + 150
-    sticker(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -58, w, 116, 58) }, { fill: pill, lineWidth: 6, shadow: 10, shadowColor: secondary })
+    const ctaFont = (s: number) => `800 ${s}px ${FONT_DISPLAY}`
+    const one = fitWrapped(ctx, cta.toUpperCase(), ctaFont, 760, 1, 48, 28)
+    // a call to action too long for one line at the smallest size takes two lines, never a sentence cut in half
+    const f = wrapLines(ctx, cta.toUpperCase(), 760).length <= 1 ? one : fitWrapped(ctx, cta.toUpperCase(), ctaFont, 760, 2, 40, 28)
+    ctx.font = ctaFont(f.size)
+    const lh = f.size * 1.15
+    const h = f.lines.length > 1 ? Math.round(lh * f.lines.length + 56) : 116
+    const w = f.lines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0) + 150
+    sticker(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h / 2 > 58 ? 58 : h / 2) }, { fill: pill, lineWidth: 6, shadow: 10, shadowColor: secondary })
     ctx.fillStyle = ink
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(f.lines[0] ?? '', -w / 2 + 50, 4)
+    f.lines.forEach((l, i) => ctx.fillText(l, -w / 2 + 50, 4 + (i - (f.lines.length - 1) / 2) * lh))
     // arrow glyph (drawn, so it never depends on font coverage)
     ctx.strokeStyle = ink
     ctx.lineWidth = 9

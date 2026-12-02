@@ -2,7 +2,7 @@
  * The focal object: a live CreatureStage on an inset well, the taped specimen label, the control deck
  * (six expressions + voice state + stop/pause/replay), captions and the honest mouth readout.
  */
-import { useMemo, useRef, type ReactNode, type Ref } from 'react'
+import { Suspense, lazy, useMemo, useRef, type ReactNode, type Ref } from 'react'
 import { Angry, Laugh, Moon, Pause, Play, RotateCcw, ScanEye, Smile, Sparkles, Square } from 'lucide-react'
 import { getCardView, getPersonality } from '@shared/personalities'
 import type { Creature, Emotion, Product } from '@shared/schemas'
@@ -20,6 +20,8 @@ import { useSpeechFrame, type SpokenLine, type VoiceChannel } from './hooks'
 import { ENGINE_LABEL, EMOTES, LANGUAGE_LABEL, VOICE_STATE_COPY, syncCopy, type Emote } from './logic'
 
 const WEBGL = typeof window !== 'undefined' && hasWebGL()
+// the Blender lab behind the creature: its own chunk (three + GLBs), never fetched without WebGL or on the lowest tier
+const LabBackdrop = lazy(() => import('@/components/fx3d/LabBackdrop'))
 const DEMO_TITLE = 'Demo creature from the Demo Crypt'
 
 /** Text equivalent of the 3D stage (DD 12): who it is, its spirit, the product and what it is doing right now. */
@@ -67,7 +69,13 @@ export function StageView({
   const name = creature.cursedVariant ? p.cursed.name : p.name
   return (
     <figure className={cn('relative m-0', className)}>
-      <Panel variant="inset" padding="none" className="overflow-visible">
+      <Panel variant="inset" padding="none" className="relative isolate overflow-visible">
+        {/* The lab is the FIRST child so the transparent creature canvas paints over it. */}
+        {WEBGL && (
+          <Suspense fallback={null}>
+            <LabBackdrop className="rounded-panel" />
+          </Suspense>
+        )}
         {/* GSAP owns this wrapper's transform (glitch jitter, meter escape); the glitch colour split is CSS. */}
         <div
           ref={wrapRef}

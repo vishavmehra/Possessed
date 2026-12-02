@@ -4,6 +4,8 @@
  * skipped, timing stays the same). Play: tl.play(). Undo the exorcism: tl.reverse() (creature re-forms).
  * Reduced motion (`calm`): ~40 % shorter; effects already switch to their calm look by themselves.
  * Glitch pulses are always ≥ 0.4 s apart (PostFX rule).
+ * createFxProxy / createPostProxy stand in for a handle that does not exist yet (a stage still compiling): build the timeline
+ * on the proxies, attach the real handle when it arrives and it picks up at the timeline's current value (Exorcism rite).
  */
 import gsap from 'gsap'
 import type { FxHandle } from './handle'
@@ -107,6 +109,8 @@ export interface ExorcismHandles {
 export interface ExorcismOptions extends SequenceOptions {
   /** seconds held between pouring and sealing, for the creature's plea + shake (default 1.6) */
   plea?: number
+  /** seconds the salt takes to pour, before calm scaling (default 1.8) */
+  pour?: number
 }
 
 /**
@@ -114,15 +118,16 @@ export interface ExorcismOptions extends SequenceOptions {
  * + glitch → creature vaporises. Labels: salt, plea, seal, vaporise, gone. Start the 5 s resurrection window at
  * 'gone' (tl.eventCallback('onComplete')); undo = tl.reverse(). ≈ 5.8 s with the default plea.
  */
-export function createExorcismSequence(h: ExorcismHandles, { calm = false, plea = 1.6 }: ExorcismOptions = {}) {
+export function createExorcismSequence(h: ExorcismHandles, { calm = false, plea = 1.6, pour = 1.8 }: ExorcismOptions = {}) {
   const k = calm ? 0.6 : 1
   const tl = gsap.timeline({ paused: true })
   const all = has(h.salt, h.dissolve, h.ecto)
   if (all.length) tl.set(all, { progress: 0 }, 0)
+  const pourT = Math.max(0.1, pour) * k
   tl.addLabel('salt', 0)
-  if (h.salt) tl.to(h.salt, { progress: 0.85, duration: 1.8 * k, ease: 'power1.inOut' }, 0)
-  tl.addLabel('plea', 1.8 * k)
-  const sealAt = 1.8 * k + Math.max(0, plea)
+  if (h.salt) tl.to(h.salt, { progress: 0.85, duration: pourT, ease: 'power1.inOut' }, 0)
+  tl.addLabel('plea', pourT)
+  const sealAt = pourT + Math.max(0, plea)
   tl.addLabel('seal', sealAt)
   if (h.salt) tl.to(h.salt, { progress: 1, duration: 0.45 * k, ease: 'power2.out' }, 'seal')
   glitch(tl, h.post, sealAt + 0.1)
@@ -131,4 +136,65 @@ export function createExorcismSequence(h: ExorcismHandles, { calm = false, plea 
   if (h.ecto) tl.to(h.ecto, { progress: 1, duration: 2.1 * k, ease: 'none' }, 'vaporise')
   tl.addLabel('gone', Math.max(tl.duration(), sealAt + 2.4 * k))
   return tl
+}
+
+/** An FX handle that may not exist yet: it remembers what the timeline wrote and replays it onto the real handle on attach. */
+export interface FxProxy extends FxHandle {
+  attach(target: FxHandle | null): void
+}
+
+/**
+ * Lets ONE timeline be built before the 3D stage is ready (the stage compiles shaders and may arrive late): tween the
+ * proxy, attach the real handle when it exists, and the effect picks up at the timeline's current value, no restart.
+ */
+export function createFxProxy(): FxProxy {
+  let target: FxHandle | null = null
+  let progress = 0
+  let intensity = 1
+  return {
+    get progress() {
+      return progress
+    },
+    set progress(v: number) {
+      progress = v
+      if (target) target.progress = v
+    },
+    get intensity() {
+      return intensity
+    },
+    set intensity(v: number) {
+      intensity = v
+      if (target) target.intensity = v
+    },
+    attach(t) {
+      target = t
+      if (t) {
+        t.progress = progress
+        t.intensity = intensity
+      }
+    },
+  }
+}
+
+export interface PostProxy extends PostFXHandle {
+  attach(target: PostFXHandle | null): void
+}
+
+/** createFxProxy for the PostFX glitch pulse. */
+export function createPostProxy(): PostProxy {
+  let target: PostFXHandle | null = null
+  let glitch = 0
+  return {
+    get glitch() {
+      return glitch
+    },
+    set glitch(v: number) {
+      glitch = v
+      if (target) target.glitch = v
+    },
+    attach(t) {
+      target = t
+      if (t) t.glitch = glitch
+    },
+  }
 }

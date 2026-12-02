@@ -7,47 +7,57 @@ import type { SpiritTask } from '../../shared/schemas'
 import type { Env } from './env'
 import type { Effort } from './providers/anthropic'
 
-export type ProviderId = 'gemini' | 'anthropic'
+export type ProviderId = 'gemini' | 'anthropic' | 'nebius'
 export type Tier = 'flash' | 'lite' | 'sonnet' | 'haiku'
 export interface RouteStep {
   provider: ProviderId
   tier: Tier
 }
 
-/** provider preference per job (CLAUDE §10.3 / docs/07 §5.2). Steps whose provider has no key are skipped. */
+/**
+ * provider preference per job (CLAUDE §10.3 / docs/07 §5.2). Steps whose provider has no key are skipped.
+ * Nebius (.kiro/specs/nebius-provider) is the last step of every route: it only answers when the providers before it
+ * are unconfigured, out of quota or down, so a quota or outage on Anthropic does not end in the offline spirit.
+ * nebius:flash is a vision-capable model (identify needs one, see resolveRoute); nebius:lite is text only.
+ */
 export const DEFAULT_ROUTES: Record<SpiritTask, RouteStep[]> = {
   identify: [
     { provider: 'gemini', tier: 'flash' },
     { provider: 'anthropic', tier: 'sonnet' },
+    { provider: 'nebius', tier: 'flash' },
   ],
   speak: [
     { provider: 'gemini', tier: 'lite' },
     { provider: 'gemini', tier: 'flash' },
     { provider: 'anthropic', tier: 'haiku' },
+    { provider: 'nebius', tier: 'lite' },
   ],
   fuse: [
     { provider: 'anthropic', tier: 'sonnet' },
     { provider: 'gemini', tier: 'flash' },
+    { provider: 'nebius', tier: 'flash' },
   ],
   script: [
     { provider: 'anthropic', tier: 'sonnet' },
     { provider: 'gemini', tier: 'flash' },
+    { provider: 'nebius', tier: 'flash' },
   ],
   ask: [
     { provider: 'gemini', tier: 'lite' },
     { provider: 'anthropic', tier: 'haiku' },
+    { provider: 'nebius', tier: 'lite' },
   ],
 }
 
-const TIERS_BY_PROVIDER: Record<ProviderId, Tier[]> = { gemini: ['flash', 'lite'], anthropic: ['sonnet', 'haiku'] }
+const TIERS_BY_PROVIDER: Record<ProviderId, Tier[]> = { gemini: ['flash', 'lite'], anthropic: ['sonnet', 'haiku'], nebius: ['flash', 'lite'] }
 
-/** "gemini:flash,anthropic:sonnet" -> steps; invalid entries are ignored */
+/** "gemini:flash,anthropic:sonnet,nebius:lite" -> steps; invalid entries are ignored */
 export function parseRoute(spec: string | undefined): RouteStep[] | undefined {
   if (!spec || !spec.trim()) return undefined
   const steps: RouteStep[] = []
   for (const part of spec.split(',')) {
     const [p, t] = part.trim().toLowerCase().split(':')
-    if ((p === 'gemini' || p === 'anthropic') && t && (TIERS_BY_PROVIDER[p] as string[]).includes(t)) {
+    if ((p === 'gemini' || p === 'anthropic' || p === 'nebius') && t && (TIERS_BY_PROVIDER[p] as string[]).includes(t)) {
       steps.push({ provider: p, tier: t as Tier })
     }
   }
@@ -109,6 +119,10 @@ const DEFAULT_MODELS = {
   geminiLite: 'gemini-3.5-flash-lite',
   anthropicSonnet: 'claude-sonnet-5-5',
   anthropicHaiku: 'claude-haiku-5-5',
+  // Nebius ids are the ones named in .kiro/specs/nebius-provider/design.md. UNVERIFIED against GET /v1/models
+  // (no key has been used yet): override with NEBIUS_MODEL_FLASH / NEBIUS_MODEL_LITE once the live list is known.
+  nebiusFlash: 'Qwen/Qwen2.5-VL-72B-Instruct', // vision-capable: identify sends an image
+  nebiusLite: 'meta-llama/Llama-3.3-70B-Instruct', // text only
 } as const
 
 const PLACEHOLDER = /^(your|change|xxx|todo|placeholder|test_?key$|sk-\.\.\.|<)/i
@@ -125,9 +139,12 @@ function intEnv(v: string | undefined, min: number, max: number): number | undef
 
 export interface Config {
   production: boolean
-  keys: { gemini?: string; anthropic?: string }
-  configured: { gemini: boolean; anthropic: boolean }
-  models: Record<Tier, { gemini?: string; anthropic?: string }>
+  keys: { gemini?: string; anthropic?: string; nebius?: string }
+  configured: { gemini: boolean; anthropic: boolean; nebius: boolean }
+  models: Record<Tier, { gemini?: string; anthropic?: string; nebius?: string }>
+  /** true when the nebius:flash model accepts images, so /identify may use it. Default model: yes. An overridden
+   *  NEBIUS_MODEL_FLASH counts as text only unless NEBIUS_FLASH_VISION=true (never guess a model's abilities). */
+  nebiusVision: boolean
   geminiThinkingLevel?: string
   anthropicEffort: Effort
   routes: Record<SpiritTask, RouteStep[]>
@@ -179,6 +196,9 @@ export function loadConfig(env: Env): Config {
   const production = isProduction(env.ENVIRONMENT)
   const gemini = looksLikeKey(env.GEMINI_API_KEY) ? env.GEMINI_API_KEY.trim() : undefined
   const anthropic = looksLikeKey(env.ANTHROPIC_API_KEY) ? env.ANTHROPIC_API_KEY.trim() : undefined
+  const nebius = looksLikeKey(env.NEBIUS_API_KEY) ? env.NEBIUS_API_KEY.trim() : undefined
+  const nebiusFlash = env.NEBIUS_MODEL_FLASH?.trim() || undefined
+  const visionFlag = env.NEBIUS_FLASH_VISION?.trim().toLowerCase()
   const attemptCap = intEnv(env.AI_REQUEST_TIMEOUT_MS, 1000, 60_000)
 
   const routes = {} as Record<SpiritTask, RouteStep[]>
@@ -204,14 +224,15 @@ export function loadConfig(env: Env): Config {
 
   return {
     production,
-    keys: { gemini, anthropic },
-    configured: { gemini: !!gemini, anthropic: !!anthropic },
+    keys: { gemini, anthropic, nebius },
+    configured: { gemini: !!gemini, anthropic: !!anthropic, nebius: !!nebius },
     models: {
-      flash: { gemini: env.GEMINI_MODEL_FLASH?.trim() || DEFAULT_MODELS.geminiFlash },
-      lite: { gemini: env.GEMINI_MODEL_LITE?.trim() || DEFAULT_MODELS.geminiLite },
+      flash: { gemini: env.GEMINI_MODEL_FLASH?.trim() || DEFAULT_MODELS.geminiFlash, nebius: nebiusFlash ?? DEFAULT_MODELS.nebiusFlash },
+      lite: { gemini: env.GEMINI_MODEL_LITE?.trim() || DEFAULT_MODELS.geminiLite, nebius: env.NEBIUS_MODEL_LITE?.trim() || DEFAULT_MODELS.nebiusLite },
       sonnet: { anthropic: env.ANTHROPIC_MODEL_SONNET?.trim() || DEFAULT_MODELS.anthropicSonnet },
       haiku: { anthropic: env.ANTHROPIC_MODEL_HAIKU?.trim() || DEFAULT_MODELS.anthropicHaiku },
     },
+    nebiusVision: visionFlag === 'true' ? true : visionFlag === 'false' ? false : !nebiusFlash,
     geminiThinkingLevel: env.GEMINI_THINKING_LEVEL?.trim() || undefined,
     anthropicEffort: (['low', 'medium', 'high'] as const).find((e) => e === env.ANTHROPIC_EFFORT?.trim().toLowerCase()) ?? 'low',
     routes,
@@ -234,6 +255,8 @@ export function resolveRoute(cfg: Config, task: SpiritTask): ResolvedStep[] {
   const out: ResolvedStep[] = []
   for (const step of cfg.routes[task]) {
     if (!cfg.configured[step.provider]) continue
+    // /identify sends an image: Nebius takes part only through its vision-capable tier (flash) and only when configured so
+    if (task === 'identify' && step.provider === 'nebius' && !(step.tier === 'flash' && cfg.nebiusVision)) continue
     const model = cfg.models[step.tier][step.provider]
     if (model) out.push({ ...step, model })
   }

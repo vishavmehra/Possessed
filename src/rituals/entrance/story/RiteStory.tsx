@@ -9,9 +9,11 @@ import { COPY } from '../copy'
 import { HERO } from '../heroSpecimen'
 import { useDemoCrypt } from '../useDemoCrypt'
 import { BeatFrame, type RitualId } from './BeatFrame'
+import { BusinessBand } from './BusinessBand'
 import { FinalBand } from './FinalBand'
 import { HauntBeat } from './HauntBeat'
 import { PossessBeat } from './PossessBeat'
+import { ReelShelf } from './ReelShelf'
 import { RiteRail } from './RiteRail'
 import { StitchBeat } from './StitchBeat'
 import { SummonBeat } from './SummonBeat'
@@ -96,12 +98,13 @@ export default function RiteStory() {
             <BeatFrame id="stitch" wide title={R.stitch.title} lead={R.stitch.lead} fact={R.stitch.fact} link={R.stitch.link} to="/stitch" sectionRef={ref('stitch')}>
               <StitchBeat crypt={crypt} />
             </BeatFrame>
-            <BeatFrame id="unleash" flip center title={R.unleash.title} lead={R.unleash.lead} fact={R.unleash.fact} link={R.unleash.link} to="/unleash" sectionRef={ref('unleash')}>
+            <BeatFrame id="unleash" flip center title={R.unleash.title} lead={R.unleash.lead} fact={R.unleash.fact} link={R.unleash.link} to="/unleash" sectionRef={ref('unleash')} footer={<ReelShelf />}>
               <UnleashBeat crypt={crypt} />
             </BeatFrame>
             <BeatFrame id="haunt" title={R.haunt.title} lead={R.haunt.lead} fact={R.haunt.fact} link={R.haunt.link} to={`/haunt/${HERO.creatureId}`} sectionRef={ref('haunt')}>
               <HauntBeat crypt={crypt} />
             </BeatFrame>
+            <BusinessBand crypt={crypt} />
           </>
         )}
         <FinalBand crypt={crypt} />

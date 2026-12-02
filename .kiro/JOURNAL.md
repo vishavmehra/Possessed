@@ -441,3 +441,10 @@ All are logic-only; no screen called them when each finished.
 - **Custom agents** (`.kiro/agents/`): `animator`, `copywriter`, `fusion-scientist` and `qa-exorcist`. Each has a prompt with owned paths and rules, tool access, and steering resources. The job files name `qa-exorcist` and `copywriter` for the jobs listed above; no job file names the other two.
 - **MCP** (`.kiro/settings/mcp.json`): the project's `possessed-mcp` server (`mcp/`, 11 tools, smoke test 14 of 14), plus `context7` and `playwright`, both disabled. Job 30's retry called its `check_claims` tool.
 - **Hooks** (`.kiro/hooks/`): `pbt-on-save`, `personality-lint`, `pre-tool-guard`, `writeup-log`, `bundle-budget` and `golden-frames`. Helper scripts in `.kiro/scripts/` pass `hooks.selftest.mjs` (14 checks). No job log shows a hook firing during a Kiro run.
+
+### 171 Kiro skills
+
+- **Files:** new `.kiro/skills/possessed-feature-builder/SKILL.md`, `possessed-ui-reviewer/SKILL.md`, `possessed-3d-reviewer/SKILL.md`, `possessed-ai-reviewer/SKILL.md`, `possessed-release-checker/SKILL.md`.
+- **What:** created five Kiro Agent Skills from docs/08 section 12. Each has YAML frontmatter with `name`, `description`, and `version: "1.0.0"`, plus repo-specific checklists pointing at real paths. The feature-builder guides spec-driven implementation; the ui-reviewer checks design-system compliance; the 3d-reviewer covers Three.js rendering, materials, and performance; the ai-reviewer covers prompts, guardrails, and provider abstraction; the release-checker lists the real deploy order (`npm run build` → `wrangler deploy` from worker/ → `wrangler deploy` from root) and smoke URLs (`https://app.possessed.workers.dev/` and `/api/health`).
+- **Commands:** `kiro-cli --help` (failed: kiro-cli not in PATH); verified all referenced paths exist with `Test-Path` in PowerShell.
+- **Run:** glm-5, exit 0.

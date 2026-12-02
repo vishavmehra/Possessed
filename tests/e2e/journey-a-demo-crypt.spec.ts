@@ -48,9 +48,18 @@ test('A: Demo Crypt journey works with no camera', async ({ page }, testInfo) =>
     await talk.getByRole('textbox', { name: 'Message' }).fill(question)
     await talk.getByRole('button', { name: 'Send', exact: true }).click()
     const items = talk.getByRole('log', { name: 'Conversation' }).getByRole('listitem')
-    await expect(items).toHaveCount(2, { timeout: 30_000 })
-    await expect(items.nth(0)).toContainText(question)
-    const reply = (await items.nth(1).innerText()).trim()
+    // Picking a spirit in the previous step already put its reveal line in the log, so find the question and take the turn after it.
+    const turns = async () => (await items.allInnerTexts()).map((t) => t.trim())
+    const questionAt = (t: string[]) => t.findIndex((x) => x.includes(question))
+    await expect
+      .poll(async () => {
+        const t = await turns()
+        const i = questionAt(t)
+        return i >= 0 && t.length > i + 1
+      }, { timeout: 30_000 })
+      .toBe(true)
+    const all = await turns()
+    const reply = all[questionAt(all) + 1]!
     expect(reply.length, 'creature reply text').toBeGreaterThan(10)
     // The caption under the stage is the line the creature speaks: it must be the same text as the reply.
     const caption = page.locator('main p[lang]').filter({ hasText: /\w/ }).first()

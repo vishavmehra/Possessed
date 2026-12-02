@@ -22,6 +22,8 @@ import {
   type MaskGrid,
 } from '../rig/face'
 import { buildRigMesh, deform, deformEnvelope, deformPoints, sanitizeDeform, type AlphaMask, type DeformParams, type RigMesh } from '../rig/mesh'
+import { AccessoryLayer } from './accessoryLayer'
+import { probeFromMask, type AccessoryKind } from './accessories'
 import { createBodyMaterial } from './bodyMaterial'
 import { createFaceMaterial } from './faceMaterial'
 import { TOKENS, auraFromAccent, color, irisFromAccent } from './palette'
@@ -89,6 +91,7 @@ export class CreatureView extends THREE.Group {
   private readonly mask: AlphaMask
   readonly body: THREE.Mesh
   readonly face: THREE.Mesh
+  private readonly accessories: AccessoryLayer
   private disposed = false
 
   constructor(opts: CreatureViewOptions) {
@@ -153,7 +156,10 @@ export class CreatureView extends THREE.Group {
     this.face.name = 'creature-face'
     this.updateFaceRest()
 
-    this.inner.add(this.body, this.face)
+    // ── accessories: crown / horns / sunglasses / monocle, deformed with the body (accessoryLayer.ts) ──
+    this.accessories = new AccessoryLayer(this.rig, probeFromMask(this.mask, this.aspect), this.layout)
+
+    this.inner.add(this.body, this.face, this.accessories.group)
     this.add(this.inner)
 
     // ── contact shadow ──
@@ -189,12 +195,14 @@ export class CreatureView extends THREE.Group {
   setFaceAnchor(anchor: FaceAnchor): FaceLayout {
     this.layout = layoutFace(anchor, this.aspect, this.grid)
     this.updateFaceRest()
+    this.accessories.setLayout(this.layout)
     return this.layout
   }
 
   setAppearance(a: Partial<CreatureAppearance>): void {
     if (a.eyeStyle && EYE_STYLE_SPECS[a.eyeStyle]) this.eyeStyle = a.eyeStyle
     if (a.mouthStyle && MOUTH_STYLE_SPECS[a.mouthStyle]) this.mouthStyle = a.mouthStyle
+    if (a.accessories !== undefined) this.accessories.setKinds(a.accessories)
     const u = this.faceMat.uniforms
     u.uEyeStyle.value = EYE_STYLE_SPECS[this.eyeStyle].id
     u.uMouthStyle.value = MOUTH_STYLE_SPECS[this.mouthStyle].id
@@ -206,6 +214,11 @@ export class CreatureView extends THREE.Group {
 
   get styles(): { eyeStyle: EyeStyle; mouthStyle: MouthStyle } {
     return { eyeStyle: this.eyeStyle, mouthStyle: this.mouthStyle }
+  }
+
+  /** The accessories actually drawn (persisted ids that we have art for, canonical order). */
+  get accessoryKinds(): readonly AccessoryKind[] {
+    return this.accessories.worn
   }
 
   /** Apply a pose. Pure function of the pose: the same pose always renders the same picture. */
@@ -246,6 +259,7 @@ export class CreatureView extends THREE.Group {
     const cursed = clamp01(pose.cursedLevel ?? (pose.cursed ? 1 : 0))
     const face = pose.face ?? faceFromPose(pose, this.eyeStyle, this.mouthStyle)
     this.applyFace(face, pose.tMs, awake, cursed)
+    this.accessories.update(params, { lean: params.lean, wobble: params.wobble, breath: params.breath, mouthOpen: pose.mouthOpen }, face, pose.tMs, awake, cursed)
 
     const b = this.bodyMat.uniforms
     b.uAwake.value = awake
@@ -344,12 +358,21 @@ export class CreatureView extends THREE.Group {
     const inv = 1 / this.rig.height
     const px = this.rig.pivot.x
     const py = this.rig.pivot.y
-    return {
+    const box: FrameBox = {
       minX: (env.minX - px) * inv - margin,
       maxX: (env.maxX - px) * inv + margin,
       minY: Math.min(-0.06, (env.minY - py) * inv) - margin,
       maxY: (env.maxY - py) * inv + 0.12 + margin,
     }
+    // a crown or a pair of horns reaches above the product: the frame grows with them (never cut off)
+    const acc = this.accessories.bounds()
+    if (acc) {
+      box.minX = Math.min(box.minX, (acc.minX - px) * inv - margin)
+      box.maxX = Math.max(box.maxX, (acc.maxX - px) * inv + margin)
+      box.minY = Math.min(box.minY, (acc.minY - py) * inv - margin)
+      box.maxY = Math.max(box.maxY, (acc.maxY - py) * inv + margin)
+    }
+    return box
   }
 
   dispose(): void {
@@ -359,6 +382,7 @@ export class CreatureView extends THREE.Group {
     this.bodyMat.dispose()
     this.faceGeo.dispose()
     this.faceMat.dispose()
+    this.accessories.dispose()
     this.texture.dispose()
     if (this.shadowMesh) {
       this.shadowMesh.geometry.dispose()

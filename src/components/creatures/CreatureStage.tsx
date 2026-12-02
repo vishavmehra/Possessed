@@ -184,7 +184,8 @@ function CreatureScene(p: SceneProps) {
   const fr = p.framing
   useEffect(() => {
     frameCamera(camera, view.frameBox(0.03), size.width / Math.max(1, size.height), { align: fr?.align ?? 0.4, zoom: fr?.zoom, padding: fr?.padding })
-  }, [camera, view, size.width, size.height, fr?.align, fr?.zoom, fr?.padding])
+    // appearanceKey: a crown or horns toggled live change the frame box, so re-frame when the look changes
+  }, [camera, view, size.width, size.height, fr?.align, fr?.zoom, fr?.padding, appearanceKey])
 
   // pointer / touch anywhere on the page → gaze
   const pointer = useRef<{ x: number; y: number; t: number } | null>(null)

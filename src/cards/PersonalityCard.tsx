@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Check } from 'lucide-react'
-import { CURSED_UNLOCK_COUNT, getPersonality, PERSONALITY_LIST, type CardPattern, type PersonalityPreset } from '@shared/personalities'
+import { CURSED_UNLOCK_COUNT, getPersonality, PERSONALITY_LIST, type CardFacePreset, type CardPattern } from '@shared/personalities'
 import type { PersonalityId } from '@shared/schemas'
 import { useSfx } from '@/engine/audio'
 import { Stamp } from '@/components/ui/Stamp'
@@ -16,13 +16,18 @@ import { ArchetypeGlyph } from './glyphs'
  *   <PersonalityCard personality="dramatic-diva" index={1} selected={id === 'dramatic-diva'} onSelect={setId} />
  */
 export interface PersonalityCardProps {
-  personality: PersonalityPreset | PersonalityId
+  /** one of the twelve (preset or id) or any card face, e.g. the secret relic */
+  personality: CardFacePreset | PersonalityId
   selected?: boolean
   cursed?: boolean
   locked?: boolean
   lockedReason?: string
   onSelect?: (id: PersonalityId) => void
-  /** deck position 1..12, printed as "No. 01" */
+  /** a card that is pressed but never chosen (a relic): plain button, no aria-pressed, no selection state */
+  onPress?: () => void
+  /** replace the paper rarity tag and the blood stamp (default: the rarity name and "Cursed") */
+  labels?: { tag?: string; stamp?: string }
+  /** deck position 1..13, printed as "No. 01" */
   index?: number
   gyro?: boolean
   /** play the card-flip sfx on select (respects mute) */
@@ -57,7 +62,7 @@ function patternCss(p: CardPattern, a: string, b: string): string {
   }
 }
 
-export function PersonalityCard({ personality, selected, cursed, locked, lockedReason, onSelect, index, gyro, sound = true, className }: PersonalityCardProps) {
+export function PersonalityCard({ personality, selected, cursed, locked, lockedReason, onSelect, onPress, labels, index, gyro, sound = true, className }: PersonalityCardProps) {
   const p = typeof personality === 'string' ? getPersonality(personality) : personality
   const play = useSfx()
   const name = cursed ? p.cursed.name : p.name
@@ -66,7 +71,7 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
   const rarity: HoloRarity = cursed ? 'cursed' : p.rarity
   const stats = STAT_KEYS.map(([k, short]) => ({ k, short, v: Math.round(p.stats[k] ?? 0) }))
   const lockText = locked ? (lockedReason ?? `Unlocks after ${CURSED_UNLOCK_COUNT} creatures`) : undefined
-  const label = `${name}, ${RARITY_LABEL[rarity]} personality. ${tagline} ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.${lockText ? ` Locked: ${lockText}.` : ''}`
+  const label = `${name}, ${labels?.tag ?? RARITY_LABEL[rarity]} personality. ${tagline} ${stats.map((s) => `${s.k} ${s.v}`).join(', ')}.${lockText ? ` Locked: ${lockText}.` : ''}`
 
   return (
     <HoloCard
@@ -74,9 +79,14 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
         onSelect
           ? () => {
               if (sound) play(selected ? 'cardFlip' : 'holoShimmer', { intensity: 0.6 })
-              onSelect(p.id)
+              onSelect(p.id as PersonalityId)
             }
-          : undefined
+          : onPress
+            ? () => {
+                if (sound) play('holoShimmer', { intensity: 0.5 })
+                onPress()
+              }
+            : undefined
       }
       aria-pressed={onSelect ? Boolean(selected) : undefined}
       aria-label={label}
@@ -103,7 +113,7 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
         >
           <span className="absolute top-2 left-2 rounded-[3px] bg-void/75 px-1.5 py-0.5 font-mono text-micro leading-none font-bold text-bone">No. {String(index ?? 0).padStart(2, '0')}</span>
           <span className="paper absolute top-2 right-2 rounded-[3px] border border-ink px-1.5 py-0.5 font-mono text-[0.625rem] font-bold uppercase leading-none tracking-[0.12em] text-void">
-            {RARITY_LABEL[rarity]}
+            {labels?.tag ?? RARITY_LABEL[rarity]}
           </span>
           <span className="text-bone" style={{ filter: `drop-shadow(3px 3px 0 ${primary})` } as CSSProperties}>
             <ArchetypeGlyph name={p.archetypeGlyph} size={72} strokeWidth={1.5} />
@@ -114,7 +124,7 @@ export function PersonalityCard({ personality, selected, cursed, locked, lockedR
           {cursed && (
             <span className="absolute right-2 bottom-8">
               <Stamp tone="blood" rotate={-8}>
-                Cursed
+                {labels?.stamp ?? 'Cursed'}
               </Stamp>
             </span>
           )}

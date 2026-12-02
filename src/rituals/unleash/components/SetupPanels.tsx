@@ -9,7 +9,7 @@ import { getPersonality } from '@shared/personalities'
 import { LANGUAGES, type Creature, type Language, type Product, type ReelFormat } from '@shared/schemas'
 import { CreatureThumb } from '@/components/creatures/CreatureThumb'
 import { OuijaPrompt } from '@/components/interactions'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Chip, DemoTag, Field, Input, Panel, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleGroup, ToggleGroupItem } from '@/components/ui'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Chip, DemoTag, Field, Input, Panel, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sigil, StickerLink, ToggleGroup, ToggleGroupItem } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useSfx } from '@/engine/audio'
 import { ctaOptions } from '@/rituals/brand/brandStore'
@@ -76,7 +76,40 @@ export function RivalPicker({ u, all, rivalId, onChange }: { u: Unleash; all: Pa
   )
 }
 
-export function FormatDeck({ value, onChange, disabled, qa = false }: { value: ReelFormat; onChange: (f: ReelFormat) => void; disabled?: boolean; qa?: boolean }) {
+/** Fusion Birth is told with the two parents on the table: show who they are, or say honestly that the newborn tells it alone. */
+export function FusionCast({ u }: { u: Unleash }) {
+  const { parents, main } = u
+  return (
+    <div className="flex flex-col gap-2.5 rounded-panel border border-slab bg-crypt px-3.5 py-3">
+      <p className="font-mono text-label uppercase tracking-label text-ash">On the table</p>
+      {parents ? (
+        <>
+          <ul className="grid grid-cols-[1fr_auto_1fr] items-center gap-2" aria-label="The parents of this creature">
+            {parents.flatMap((p, i) => [
+              ...(i > 0 ? [<li key="plus" aria-hidden className="font-display text-title leading-none text-candy">+</li>] : []),
+              <li key={p.creature.id} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+                <span className="h-16 w-14">
+                  <CreatureThumb creature={p.creature} product={p.product} />
+                </span>
+                <span className="line-clamp-2 min-w-0 text-small font-semibold leading-tight text-bone">{p.creature.name}</span>
+              </li>,
+            ])}
+          </ul>
+          <p className="text-small text-ash">
+            They share the table, the lightning arrives, the seam closes, and {main.creature.name} speaks its first lines.
+          </p>
+        </>
+      ) : (
+        <p className="text-small text-ash">
+          The parents of {main.creature.name} are no longer in the Crypt, so it tells the story alone, as the one who survived the table.
+        </p>
+      )}
+      <p className="font-mono text-micro uppercase tracking-label text-dust">A fictional concept, labelled as one in the reel</p>
+    </div>
+  )
+}
+
+export function FormatDeck({ value, onChange, disabled, qa = false, fusion = false }: { value: ReelFormat; onChange: (f: ReelFormat) => void; disabled?: boolean; qa?: boolean; fusion?: boolean }) {
   const reduced = useReducedMotion()
   const play = useSfx()
   const id = useId()
@@ -84,7 +117,7 @@ export function FormatDeck({ value, onChange, disabled, qa = false }: { value: R
   // one pick per change even if both the arrow-focus path and radix's own value change fire for the same key press
   const picked = useRef<ReelFormat | null>(null)
   const pick = (f: ReelFormat) => {
-    if (f === value || picked.current === f || !isOpen(f, { qa }) || disabled) return
+    if (f === value || picked.current === f || !isOpen(f, { qa, fusion }) || disabled) return
     picked.current = f
     play('cardFlip')
     onChange(f)
@@ -101,7 +134,8 @@ export function FormatDeck({ value, onChange, disabled, qa = false }: { value: R
       className="flex flex-col gap-2.5"
     >
       {FORMAT_CARDS.map((c, i) => {
-        const ready = isOpen(c.format, { qa })
+        const ready = isOpen(c.format, { qa, fusion })
+        const needsFusion = !ready && c.needs === 'fusion'
         const checked = c.format === value
         const reasonId = `${id}-${c.format}-reason`
         return (
@@ -135,14 +169,14 @@ export function FormatDeck({ value, onChange, disabled, qa = false }: { value: R
                   {checked && <Check aria-hidden className="size-4 text-violet" strokeWidth={3} />}
                   {!ready && (
                     <Chip size="sm" variant="outline" className="ml-auto">
-                      Not finished
+                      {needsFusion ? 'Needs a fusion' : 'Not finished'}
                     </Chip>
                   )}
                 </span>
                 <span className="text-small text-ash">{c.blurb}</span>
                 {checked && <span className="text-small italic text-bone/85">&ldquo;{c.example}&rdquo;</span>}
                 <span className="flex flex-wrap gap-x-2 font-mono text-micro uppercase tracking-label text-dust">
-                  {[`~${Math.round(c.seconds)} S`, c.creatures.max > 1 ? '1 or 2 creatures' : '1 creature', '9:16'].map((m, i) => (
+                  {[`~${Math.round(c.seconds)} S`, c.needs === 'fusion' ? 'A fused creature' : c.creatures.max > 1 ? '1 or 2 creatures' : '1 creature', '9:16'].map((m, i) => (
                     <span key={m} className="whitespace-nowrap">
                       {i > 0 ? '· ' : ''}
                       {m}
@@ -156,6 +190,11 @@ export function FormatDeck({ value, onChange, disabled, qa = false }: { value: R
                 )}
               </span>
             </RG.Item>
+            {needsFusion && (
+              <StickerLink to="/stitch" variant="secondary" size="sm" icon={<Sigil name="stitch" size={16} />} className="mt-2 coarse:min-h-11">
+                Open the operating table
+              </StickerLink>
+            )}
           </motion.div>
         )
       })}

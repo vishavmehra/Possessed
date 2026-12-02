@@ -43,7 +43,7 @@ export interface GenerateOutput {
 }
 
 export interface Provider {
-  readonly id: 'gemini' | 'anthropic'
+  readonly id: 'gemini' | 'anthropic' | 'nebius'
   generate(model: string, input: GenerateInput): Promise<GenerateOutput>
 }
 

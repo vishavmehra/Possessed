@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { Lock } from 'lucide-react'
+import { toast } from '@/components/ui/Toaster'
+import { useMediaQuery } from '@/components/ui/hooks'
 import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/state/session'
+import { releaseCard, tapCard, useGyro } from './gyro'
 
 /**
  * HoloCard — the collectible card shell (personality cards, Codex entries, calling cards).
  * Pointer/touch tilt (≤ maxTilt°, text never distorted), moving holographic foil + glare that follow the
  * pointer, optional device tilt (`gyro`, never required). Reduced motion → static foil, no tilt.
+ * Device tilt: on by default for touch-first devices. The card you last tapped follows the phone; on iOS that first tap
+ * also asks for motion access (the browser requires a gesture, see ./gyro.ts). A "no" keeps touch tilt and says so once.
  * States: `selected` (violet edge + slab), `locked` (dimmed + lock + reason), `rarity="cursed"` (blood foil +
  * scan-jitter). Renders a <button> when `onClick` is given (pass aria-pressed for toggles), else a <div>.
  * A locked button stays focusable (aria-disabled) so the reason can be read; its onClick is not called.
@@ -27,7 +32,7 @@ export interface HoloCardProps extends Omit<HTMLAttributes<HTMLElement>, 'childr
   lockedReason?: string
   /** pointer/touch tilt (default true) */
   tilt?: boolean
-  /** follow device orientation where the browser provides it without a permission prompt */
+  /** follow device orientation (the last-tapped card). Default: on for touch-first devices, off for mouse devices. */
   gyro?: boolean
   maxTilt?: number
   disabled?: boolean
@@ -46,7 +51,7 @@ export function HoloCard({
   locked,
   lockedReason,
   tilt = true,
-  gyro = false,
+  gyro,
   maxTilt = 9,
   disabled,
   badge,
@@ -58,6 +63,11 @@ export function HoloCard({
   const ref = useRef<HTMLElement | null>(null)
   const frame = useRef(0)
   const live = tilt && !reduced
+  const id = useId()
+  const touchFirst = useMediaQuery('(hover: none) and (pointer: coarse)')
+  const gyroOn = (gyro ?? touchFirst) && live
+  const gy = useGyro()
+  const following = gyroOn && gy.status === 'granted' && gy.active === id
 
   const write = useCallback(
     (x: number, y: number) => {
@@ -92,20 +102,35 @@ export function HoloCard({
     write(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)))
   }
 
-  // Optional device tilt (Android/desktop browsers that emit deviceorientation without a permission prompt).
+  // Device tilt for the card in hand: only while permission is granted and this is the last-tapped card.
   useEffect(() => {
-    if (!gyro || !live || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return
+    if (!following) return
+    const el = ref.current
     let base: { b: number; g: number } | null = null
     const onTilt = (e: DeviceOrientationEvent) => {
       if (e.beta == null || e.gamma == null) return
       base ??= { b: e.beta, g: e.gamma }
       const clamp = (v: number) => Math.max(0, Math.min(1, v))
       write(clamp(0.5 + (e.gamma - base.g) / 50), clamp(0.5 + (e.beta - base.b) / 50))
-      ref.current?.setAttribute('data-active', '')
+      el?.setAttribute('data-active', '')
     }
     window.addEventListener('deviceorientation', onTilt)
-    return () => window.removeEventListener('deviceorientation', onTilt)
-  }, [gyro, live, write])
+    return () => {
+      window.removeEventListener('deviceorientation', onTilt)
+      el?.removeAttribute('data-active')
+      settle()
+    }
+  }, [following, write, settle])
+
+  useEffect(() => () => releaseCard(id), [id])
+
+  // First tap on a card = the user gesture iOS needs for motion access; it also hands this card the phone's tilt.
+  const onTap = () => {
+    if (!gyroOn) return
+    void tapCard(id, () =>
+      toast('Tilt by phone is off', { id: 'gyro-denied', description: 'Touch and drag a card to tilt it instead. Motion access can be allowed in the browser settings.' }),
+    )
+  }
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
@@ -115,7 +140,16 @@ export function HoloCard({
       {...rest}
       ref={ref as never}
       type={onClick ? 'button' : undefined}
-      onClick={locked ? undefined : onClick}
+      onClick={
+        onClick
+          ? () => {
+              onTap()
+              if (!locked) onClick()
+            }
+          : gyroOn
+            ? onTap
+            : undefined
+      }
       disabled={onClick ? disabled : undefined}
       aria-disabled={(onClick && locked) || rest['aria-disabled'] || undefined}
       className={cn('holo block w-full text-left [touch-action:pan-y]', onClick && 'cursor-pointer disabled:cursor-not-allowed', className)}

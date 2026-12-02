@@ -273,14 +273,14 @@ describe('offline speak / fuse behaviour', () => {
       expect(loud.emotion).toBe(calm.emotion)
       expect(loud.text).not.toMatch(/You're welcome|Hello! I'm|I'm Rouge, a|Bold words|packaging joke/)
       // the same words typed by a shopper DO still trigger them (the skip is séance-only)
-      expect(say('Thanks!').text).toContain("You're welcome")
+      expect(say('Thanks!').text).toMatch(/thank|welcome|gratitude/i)
     })
 
     it('addresses the creature the prompt names, in every language, and stays valid', () => {
       for (const language of LANGUAGES) {
         for (const personality of PERSONALITY_IDS) {
-          expect(say(quoted('hi'), language, personality).text.startsWith('Volt, ')).toBe(true)
-          expect(say(address, language, personality).text.startsWith('Volt, ')).toBe(true)
+          expect(say(quoted('hi'), language, personality).text, `${language} ${personality}`).toMatch(/^Volt[,!.?]/)
+          expect(say(address, language, personality).text, `${language} ${personality}`).toMatch(/^Volt[,!.?]/)
         }
       }
       expect(say('SEANCE TABLE: open the séance. Introduce yourself to the table with a hook.').text.length).toBeGreaterThan(0)

@@ -77,6 +77,8 @@ export interface AudioEngine {
   graph(): AudioGraph | null
   getMasterVolume(): number
   setMasterVolume(volume: number): void
+  /** notified when the master volume changes (mute is separate: it overrides volume, see `subscribe`). Returns an unsubscribe. */
+  subscribeVolume(listener: () => void): () => void
   /** Lower ambience (and slightly sfx) while e.g. a creature speaks. Returns an idempotent release function. */
   duck(key: string, options?: DuckOptions): () => void
   unduck(key: string): void
@@ -108,6 +110,7 @@ export function createAudioEngine(session: AudioSession, env: EngineEnv, rand: (
   let suspendTimer: ReturnType<typeof setTimeout> | null = null
   const ducks = new Map<string, { depth: number; timer: ReturnType<typeof setTimeout> | null }>()
   const listeners = new Set<() => void>()
+  const volumeListeners = new Set<() => void>()
   let lastStatus: AudioStatus = 'locked'
 
   const computeStatus = (): AudioStatus => {
@@ -281,9 +284,16 @@ export function createAudioEngine(session: AudioSession, env: EngineEnv, rand: (
     graph: () => graph,
     getMasterVolume: () => volume,
     setMasterVolume(v) {
-      volume = clamp(Number.isFinite(v) ? v : DEFAULT_MASTER_VOLUME, 0, 1)
+      const next = clamp(Number.isFinite(v) ? v : DEFAULT_MASTER_VOLUME, 0, 1)
+      const changed = next !== volume
+      volume = next
       env.saveVolume(volume)
       applyMaster()
+      if (changed) volumeListeners.forEach((l) => l())
+    },
+    subscribeVolume(listener) {
+      volumeListeners.add(listener)
+      return () => volumeListeners.delete(listener)
     },
     duck(key, options = {}) {
       unduck(key)
@@ -307,6 +317,7 @@ export function createAudioEngine(session: AudioSession, env: EngineEnv, rand: (
       unsubscribeMute()
       unsubscribeVisibility()
       listeners.clear()
+      volumeListeners.clear()
       if (ctx) {
         ctx.onstatechange = null
         void ctx.close().catch(() => undefined)

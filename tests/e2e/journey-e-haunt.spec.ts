@@ -64,7 +64,7 @@ test('E: Haunt owner QR, shopper page in a new context, AR attempt, fallback, as
       await form.getByRole('textbox', { name: `Your question for ${DIVA.name}` }).fill(q)
       await form.getByRole('button', { name: 'Ask', exact: true }).click()
       // First question on a device asks for Whispers consent; a shopper may decline and still get an answer.
-      const consent = shopper.getByRole('group', { name: 'Help the brand fix its label?' })
+      const consent = shopper.getByRole('alertdialog', { name: 'Help the brand fix its label?' })
       await expect(consent).toBeVisible({ timeout: 10_000 })
       await consent.getByRole('button', { name: 'Ask without sharing' }).click()
       const log = shopper.getByRole('log', { name: `Conversation with ${DIVA.name}` })

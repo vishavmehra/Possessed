@@ -7,10 +7,12 @@ import { Eye } from 'lucide-react'
 import { PERSONALITY_LIST, cursedLockedReason, cursedUnlockProgress, getPersonality } from '@shared/personalities'
 import type { Creature, PersonalityId } from '@shared/schemas'
 import { PersonalityCard } from '@/cards/PersonalityCard'
+import { SecretCardSlot } from '@/cards/SecretCardSlot'
 import { Chip } from '@/components/ui/Chip'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
+import { useSecrets } from '@/state/secrets'
 import { useReducedMotion } from '@/state/session'
 
 /** memo: the twelve foil cards are the heaviest subtree; the studio re-renders on every voice/meter tick */
@@ -79,6 +81,7 @@ export const SpiritDeck = memo(function SpiritDeck({
       if (to !== null) box.scrollTo({ left: Math.max(0, to), behavior })
     }
   }, [selectedKey, layout, reducedMotion])
+  const hasUnnamed = useSecrets((s) => s.unnamed)
   const switchId = useId()
   const progress = cursedUnlockProgress(created ?? 0)
   const unlocked = created !== null && progress.unlocked
@@ -201,6 +204,8 @@ export const SpiritDeck = memo(function SpiritDeck({
             </div>
           )
         })}
+        {/* the secret thirteenth card: only once the hidden sequence has unlocked it, and never selectable */}
+        {hasUnnamed && <SecretCardSlot language={draft.voiceConfig.language} layout={layout} />}
       </div>
       <div ref={after} id="possess-after-deck" tabIndex={-1} className="sr-only">
         End of personality deck

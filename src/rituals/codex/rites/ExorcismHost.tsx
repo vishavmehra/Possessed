@@ -2,24 +2,33 @@
  * ExorcismHost (F39 + F43): mount once per screen, then call requestExorcise(creatureId) from anywhere.
  * Flow: confirm Dialog (Keep it / Send to sleep / Banish forever) -> ritual overlay -> 5 s resurrection window
  * (toastUndo + any in-page Undo via undoExorcise) -> the real write. Nothing is written before the window closes.
+ * `onRitualStart` fires at the rite's handover (the scene holds, about 0.7 s before the end) or on Skip, not on the press.
+ *
+ * The ritual is NOT lazy: its 2D layer, timeline and sound start on the press. Only the heavy 3D stage (three, R3F,
+ * postprocessing) is lazy, and it is mounted as soon as the confirm dialog opens, parked off-screen in a container the
+ * rite later uses as its void veil, so shaders and the WebGL context are ready by the time the user decides.
  */
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import type { Creature, Product } from '@shared/schemas'
+import type { Creature } from '@shared/schemas'
 import { useCrypt } from '@/state/crypt'
 import { bumpPossession } from '@/state/possession'
 import { db } from '@/services/db'
-import { useImageUrl } from '@/services/images'
 import { sfx } from '@/engine/audio'
 import { stopAllSpeech } from '@/engine/voice'
 import { RESURRECTION_MS } from '@/engine/possession/exorcise'
+import { hasWebGL } from '@/components/creatures/useCreatureImage'
+import { useReducedMotion } from '@/state/session'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StickerButton } from '@/components/ui/StickerButton'
 import { Sigil } from '@/components/ui/Sigil'
 import { toast, toastUndo } from '@/components/ui/Toaster'
 import { useArchive } from './archive'
 import { exorciseSession, type ExorciseMode, type ExorciseSnapshot } from './exorciseSession'
+import { ExorcismRite } from './ExorcismRite'
+import { riteLayout, type Viewport } from './riteLayout'
+import { createStageBridge, type RiteStageBridge } from './riteStage'
 
 interface RiteState {
   /** creature id whose confirm dialog is open */
@@ -29,8 +38,70 @@ interface RiteState {
 }
 const useRites = create<RiteState>()(() => ({ request: null, ritual: null }))
 
-// The ritual pulls in the 3D FX kit (three, R3F, postprocessing): load it only when an exorcism starts.
-const ExorcismRite = lazy(() => import('./ExorcismRite').then((m) => ({ default: m.ExorcismRite })))
+// The 3D stage pulls in the FX kit (three, R3F, postprocessing): load it only when an exorcism is requested.
+const ExorcismStage3D = lazy(() => import('./ExorcismStage3D'))
+
+/** Where the stage container waits while the dialog is open: out of view, so a compiled stage pauses itself. */
+const PARKED = 'translate3d(-120vw, 0, 0)'
+
+/**
+ * The stage container (also the rite's void veil) and its bridge, alive from the moment the confirm dialog opens until
+ * the ritual ends. The container is created invisible and un-parked by the rite on press; once the 3D stage has compiled
+ * it parks itself off-screen until then (a parked WebGL stage stops rendering, so waiting in the dialog costs nothing).
+ */
+function useRiteStage(active: boolean): { stage: RiteStageBridge | null; abandoned: boolean } {
+  const [stage, setStage] = useState<RiteStageBridge | null>(null)
+  const [abandoned, setAbandoned] = useState(false)
+  useLayoutEffect(() => {
+    if (!active) return
+    const el = document.createElement('div')
+    el.className = 'fixed inset-0 z-(--z-cinematic) bg-void'
+    el.setAttribute('aria-hidden', 'true')
+    el.inert = true // never interactive (R3F's canvas wrapper sets its own pointer-events inline)
+    el.dataset.exorcismStage = ''
+    el.style.opacity = '0'
+    el.style.pointerEvents = 'none'
+    document.body.appendChild(el)
+    const bridge = createStageBridge(el)
+    const off = bridge.whenCompiled(() => {
+      if (!el.dataset.live) el.style.transform = PARKED
+    })
+    const offAbandon = bridge.onAbandon(() => setAbandoned(true))
+    setAbandoned(false)
+    setStage(bridge)
+    return () => {
+      off()
+      offAbandon()
+      setStage(null)
+      bridge.reset()
+      el.remove()
+    }
+  }, [active])
+  return { stage, abandoned }
+}
+
+/** The stage container's size (the fixed full-screen box the rite and the 3D canvas both fill), kept current on resize. */
+function useStageViewport(stage: RiteStageBridge | null): Viewport | null {
+  const [vp, setVp] = useState<Viewport | null>(null)
+  useLayoutEffect(() => {
+    if (!stage) return
+    const read = () => {
+      const r = stage.el.getBoundingClientRect()
+      const width = Math.round(r.width) || window.innerWidth
+      const height = Math.round(r.height) || window.innerHeight
+      setVp((p) => (p && p.width === width && p.height === height ? p : { width, height }))
+    }
+    read()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', read)
+      return () => window.removeEventListener('resize', read)
+    }
+    const ro = new ResizeObserver(read)
+    ro.observe(stage.el)
+    return () => ro.disconnect()
+  }, [stage])
+  return stage ? vp : null
+}
 
 export const useExorciseSession = (): ExorciseSnapshot => useSyncExternalStore(exorciseSession.subscribe, exorciseSession.get)
 
@@ -80,6 +151,17 @@ export function ExorcismHost({ onRitualStart, onWindowOpen, onResurrected, onCom
   const creatures = useCrypt((s) => s.creatures)
   const products = useCrypt((s) => s.products)
   const reqCreature = request ? (creatures.find((c) => c.id === request) ?? null) : null
+  const reduced = useReducedMotion()
+  const [webgl] = useState(hasWebGL)
+  // the creature the stage is for: the one in the confirm dialog, then the one in the rite
+  const subject = ritual?.creature ?? reqCreature
+  const subjectProduct = subject ? (products[subject.productId] ?? null) : null
+  const { stage, abandoned } = useRiteStage(Boolean(request || ritual))
+  const viewport = useStageViewport(stage)
+  const cutW = subjectProduct?.cutoutSize.w
+  const cutH = subjectProduct?.cutoutSize.h
+  const layout = useMemo(() => (viewport ? riteLayout(cutW && cutH ? { w: cutW, h: cutH } : null, viewport) : null), [viewport, cutW, cutH])
+  const pageLeft = useRef<string | null>(null)
   const cb = useRef({ onRitualStart, onWindowOpen, onResurrected, onCommitted })
   cb.current = { onRitualStart, onWindowOpen, onResurrected, onCommitted }
 
@@ -88,22 +170,27 @@ export function ExorcismHost({ onRitualStart, onWindowOpen, onResurrected, onCom
     if (request && useCrypt.getState().ready && !reqCreature) useRites.setState({ request: null })
   }, [request, reqCreature])
 
-  // Warm the ritual chunk (three, R3F, postprocessing) while the confirm dialog is open, so the rite starts without a lead-in.
-  useEffect(() => {
-    if (request) void import('./ExorcismRite').catch(() => undefined)
-  }, [request])
-
   const confirm = (creature: Creature, mode: ExorciseMode) => {
+    performance.mark('exorcism:confirm')
     stopAllSpeech() // the creature stops talking the moment the rite begins
     bumpPossession('exorcise')
+    pageLeft.current = null
     useRites.setState({ request: null, ritual: { creature, mode } })
+  }
+
+  // The page behind the veil changes (detail view closes, the shelf mounts) while the scene holds its breath at the
+  // handover, never at the press: mounting a shelf of living thumbnails costs hundreds of ms and would freeze the salt pour.
+  const leavePage = (creature: Creature) => {
+    if (pageLeft.current === creature.id) return
+    pageLeft.current = creature.id
     cb.current.onRitualStart?.(creature.id)
   }
 
   const openWindow = (creature: Creature, mode: ExorciseMode) => {
-    // Runs at most once per ritual: Skip before the rite chunk loaded and the rite's own onDone share this path.
+    // Runs at most once per ritual: Skip and the rite's own onDone share this path.
     const current = useRites.getState().ritual
     if (!current || current.creature.id !== creature.id) return
+    leavePage(creature) // Skip before the handover: the page still has to let go of the creature
     useRites.setState({ ritual: null })
     const { id, name, isDemo } = creature
     const started = exorciseSession.begin({
@@ -147,66 +234,30 @@ export function ExorcismHost({ onRitualStart, onWindowOpen, onResurrected, onCom
       {reqCreature && (
         <ExorciseDialog creature={reqCreature} onCancel={() => useRites.setState({ request: null })} onConfirm={(mode) => confirm(reqCreature, mode)} />
       )}
-      {ritual && (
-        <Suspense fallback={<RiteLoading name={ritual.creature.name} product={products[ritual.creature.productId] ?? null} mode={ritual.mode} onSkip={() => openWindow(ritual.creature, ritual.mode)} />}>
-          <ExorcismRite
-            key={ritual.creature.id}
-            creature={ritual.creature}
-            product={products[ritual.creature.productId] ?? null}
-            mode={ritual.mode}
-            onDone={() => openWindow(ritual.creature, ritual.mode)}
-          />
-        </Suspense>
+      {stage && layout && webgl && !reduced && !abandoned && subject && subjectProduct && (
+        // the 3D stage joins the rite when it has drawn real frames; warm while the confirm dialog is still open
+        <>
+          {createPortal(
+            <Suspense fallback={null}>
+              <ExorcismStage3D bridge={stage} layout={layout} creatureId={subject.id} mode={ritual?.mode ?? 'sleep'} />
+            </Suspense>,
+            stage.el,
+          )}
+        </>
+      )}
+      {ritual && stage && layout && (
+        <ExorcismRite
+          key={ritual.creature.id}
+          creature={ritual.creature}
+          product={products[ritual.creature.productId] ?? null}
+          mode={ritual.mode}
+          layout={layout}
+          stage={stage}
+          onHandover={() => leavePage(ritual.creature)}
+          onDone={() => openWindow(ritual.creature, ritual.mode)}
+        />
       )}
     </>
-  )
-}
-
-/**
- * Shown while the ritual chunk (three, R3F, postprocessing) loads: a labelled opaque dialog with the salt ring, the
- * creature's cutout and a working Skip (Escape too), so the ritual is never a dim empty veil and never un-skippable.
- * Portaled to the body: a transform on <main> (the possession shake) would otherwise re-parent its fixed layout.
- */
-function RiteLoading({ name, product, mode, onSkip }: { name: string; product: Product | null; mode: ExorciseMode; onSkip: () => void }) {
-  const cutoutSrc = useImageUrl(product?.cutout)
-  const skipRef = useRef<HTMLButtonElement>(null)
-  const latest = useRef(onSkip)
-  latest.current = onSkip
-  useEffect(() => {
-    skipRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        latest.current()
-      } else if (e.key === 'Tab') {
-        e.preventDefault() // the only control is Skip
-        skipRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Exorcism of ${name}`} className="fixed inset-0 z-(--z-cinematic) bg-void" data-exorcism-rite-loading>
-      <div className="absolute inset-x-0 top-[8dvh] grid place-items-center" aria-hidden>
-        <div className="relative grid aspect-square w-[min(78vw,52dvh)] place-items-center">
-          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full">
-            <circle cx="100" cy="100" r="94" fill="none" stroke={mode === 'banish' ? 'var(--color-blood)' : 'var(--color-violet)'} strokeOpacity="0.2" strokeWidth="8" />
-            <circle cx="100" cy="100" r="88" fill="none" stroke="var(--color-bone)" strokeOpacity="0.6" strokeWidth="3" strokeDasharray="0.8 3.2" strokeLinecap="round" />
-          </svg>
-          {cutoutSrc && <img src={cutoutSrc} alt="" draggable={false} className="relative h-[58%] object-contain" />}
-        </div>
-      </div>
-      <p className="sr-only" aria-live="polite">
-        Salt circle closing.
-      </p>
-      <div className="fixed right-4 bottom-[max(1.5rem,env(safe-area-inset-bottom))] md:right-10">
-        <StickerButton ref={skipRef} variant="secondary" onClick={onSkip} sound={false}>
-          Skip the ritual
-        </StickerButton>
-      </div>
-    </div>,
-    document.body,
   )
 }
 

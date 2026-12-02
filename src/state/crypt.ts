@@ -102,7 +102,11 @@ export const selectCreatedCreatureCount = (s: CryptState) => s.createdCreatureCo
 /** Cursed variants unlock (shared/cursed isCursedUnlocked) from the persisted counter. */
 export const selectCursedUnlocked = (s: CryptState) => isCursedUnlocked(s.createdCreatureCount)
 
-export function createCryptStore(storage: CryptStorage) {
+/**
+ * `onRemoved` runs for every permanent creature delete (removeCreature and the removeProduct cascade). The app uses it
+ * to take a published shelf copy down; the unpublish key lives in this device's settings, so it must not outlive the creature.
+ */
+export function createCryptStore(storage: CryptStorage, onRemoved?: (creatureIds: string[]) => void) {
   return create<CryptState>()((set, get) => ({
     ready: false,
     products: {},
@@ -157,6 +161,7 @@ export function createCryptStore(storage: CryptStorage) {
     },
 
     removeCreature: async (id) => {
+      onRemoved?.([id])
       await storage.deleteCreatures([id])
       set((s) => ({ creatures: s.creatures.filter((c) => c.id !== id) }))
     },
@@ -171,6 +176,7 @@ export function createCryptStore(storage: CryptStorage) {
         return { ok: true, removedCreatureIds: creatureIds }
       })
       if (!result.ok) return result
+      if (result.removedCreatureIds.length > 0) onRemoved?.(result.removedCreatureIds)
       const gone = new Set(result.removedCreatureIds)
       set((s) => {
         const products = { ...s.products }
@@ -189,4 +195,9 @@ export function createCryptStore(storage: CryptStorage) {
   }))
 }
 
-export const useCrypt = createCryptStore(dexieStorage)
+export const useCrypt = createCryptStore(dexieStorage, (ids) => {
+  // fire and forget; unpublishIfPublished never throws, the catch only covers the lazy import
+  void import('@/services/publish')
+    .then((m) => Promise.all(ids.map((id) => m.unpublishIfPublished(id))))
+    .catch(() => undefined)
+})
