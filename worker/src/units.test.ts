@@ -4,9 +4,9 @@ import { KvCache, MemoryLru } from './cache'
 import { extractJson, ModelOutputError } from './coerce'
 import { looksLikeKey, loadConfig, parseRoute, resolveRoute } from './config'
 import { consume } from './ratelimit'
-import { KvBuckets, hashIp } from './ratelimit'
+import { KvBuckets, MemoryBuckets, hashIp } from './ratelimit'
 import { rescaleDurations } from './tasks'
-import { KvWhispers, safeEqual } from './whispers'
+import { KvWhispers, MemoryWhispers, safeEqual } from './whispers'
 import type { KVNamespace } from './env'
 
 function fakeKv(): KVNamespace & { store: Map<string, { v: string; ttl?: number }> } {
@@ -100,6 +100,36 @@ describe('stores', () => {
     const out = await w.list('p1', 10)
     expect(out.whispers.map((x) => x.id)).toEqual(['new', 'old'])
     expect(out.truncated).toBe(false)
+  })
+  it('KvWhispers reads from the per-product index (one get, no list) once a whisper was added', async () => {
+    const kv = fakeKv()
+    let lists = 0
+    const list = kv.list.bind(kv)
+    kv.list = (async (o: Parameters<typeof list>[0]) => (lists++, list(o))) as typeof kv.list
+    const mk = (id: string, at: number) => ({ id, productId: 'p1', question: id, language: 'en' as const, isDemo: false, createdAt: new Date(at).toISOString() })
+    // a whisper stored before the index existed is picked up when the index is seeded
+    kv.store.set(`w:p1:${String(9_999_999_999_999 - 1_000_000).padStart(13, '0')}:legacy`, { v: JSON.stringify(mk('legacy', 1_000_000)) })
+    const w = new KvWhispers(kv, undefined, () => 5_000_000)
+    await w.add(mk('a', 2_000_000), 86_400)
+    await w.add(mk('b', 3_000_000), 86_400)
+    const seededLists = lists
+    for (let i = 0; i < 5; i++) expect((await w.list('p1', 10)).whispers.map((x) => x.id)).toEqual(['b', 'a', 'legacy'])
+    expect(lists).toBe(seededLists) // reads never list
+    expect(seededLists).toBe(1) // only the first add seeded the index
+  })
+  it('KV failures fall back to memory instead of throwing (free-plan quota, outage)', async () => {
+    const broken = fakeKv()
+    broken.put = async () => {
+      throw new Error('KV put() limit exceeded for the day')
+    }
+    const mem = new MemoryBuckets()
+    const b = new KvBuckets(broken, mem)
+    await b.put('x', { tokens: 3, ts: 9 }, 60)
+    expect(await b.get('x')).toEqual({ tokens: 3, ts: 9 }) // KV read works, but the write failed: memory answers
+    const memW = new MemoryWhispers()
+    const w = new KvWhispers(broken, memW)
+    await w.add({ id: 'q', productId: 'p1', question: 'q', language: 'en', isDemo: false, createdAt: new Date(0).toISOString() }, 60)
+    expect((await w.list('p1', 5)).whispers.map((x) => x.id)).toEqual(['q'])
   })
   it('safeEqual compares strings of any length', () => {
     expect(safeEqual('abc', 'abc')).toBe(true)

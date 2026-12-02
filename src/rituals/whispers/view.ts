@@ -2,10 +2,12 @@
  * Whispers screen: PURE view helpers (no React, no DOM, no Dexie). Everything here is a function of
  * engine output, so every number on screen is traceable to WhisperInsights (CLAUDE.md §3.5).
  */
-import type { Language } from '@shared/schemas'
+import type { Language, Whisper } from '@shared/schemas'
 import type { InformationGap, TopicCategory, TopicStat, WhisperInsights } from '@shared/whispers'
 import { shoppersAsked } from '@shared/whispers'
 import type { ReelBrief } from '@shared/whispers/fix'
+import type { LiveArrival } from '@shared/whispers/live'
+import { isPublicDemoProductId, PUBLIC_DEMO_PRODUCT_IDS } from '@shared/whispers/publicDemo'
 
 export type Dataset = 'live' | 'demo'
 
@@ -327,6 +329,46 @@ export function pickPollIds(all: readonly string[], hot: ReadonlySet<string>, cu
   const out = take(hotIds, hotN, cursor * hotN)
   const coldN = max - out.length
   return [...out, ...take(cold, coldN, cursor * coldN)]
+}
+
+export interface WallScope {
+  /** true: the PUBLIC demo wall (Demo Crypt products, no key). false: the private wall (your own products, router key). */
+  publicScope: boolean
+  /** products the public wall asks the router about */
+  publicIds: string[]
+  /** products the private wall (and "Pull from router") asks about: never a Demo Crypt product */
+  privateIds: string[]
+}
+
+/**
+ * Which wall a scope belongs to. The demo source is always the public wall. In the live source a product of your own
+ * (or any of your products, with none picked) is the private wall; when there is nothing of your own to ask the router
+ * about (a Demo Crypt product picked, or only demo creatures in the Crypt) the public wall is the one worth watching.
+ */
+export function wallScope(dataset: Dataset, productId: string | undefined, allProductIds: readonly string[]): WallScope {
+  const isPublic = productId !== undefined && isPublicDemoProductId(productId)
+  const privateIds = productId !== undefined ? (isPublic ? [] : [productId]) : allProductIds.filter((id) => !isPublicDemoProductId(id))
+  const publicIds = isPublic ? [productId] : [...PUBLIC_DEMO_PRODUCT_IDS]
+  return { publicScope: dataset === 'demo' || privateIds.length === 0, publicIds, privateIds }
+}
+
+/** The router key travels only with a product that needs it. A Demo Crypt product is public, so no key is ever sent for it, whatever was typed. */
+export const keyFor = (kind: 'public' | 'private', productId: string, typed: string | undefined): string | undefined => (kind === 'public' || isPublicDemoProductId(productId) ? undefined : typed)
+
+/**
+ * The public wall lists what is on the router, not only what arrived since the page opened: anyone opening it later
+ * must see the questions already shared. New arrivals keep the engine's arrival time (they sort first); older rows
+ * sort by when they were asked. Capped, de-duplicated by id.
+ */
+export function mergePublicRows(prev: readonly LiveArrival[], rows: readonly Whisper[], fresh: readonly LiveArrival[], nowMs: number, keep: number): LiveArrival[] {
+  const freshById = new Map(fresh.map((a) => [a.id, a]))
+  const byId = new Map(prev.map((a) => [a.id, a]))
+  for (const w of rows) {
+    if (byId.has(w.id)) continue
+    const asked = Date.parse(w.createdAt)
+    byId.set(w.id, freshById.get(w.id) ?? { id: w.id, productId: w.productId, question: w.question, language: w.language, createdAt: w.createdAt, arrivedAtMs: Number.isFinite(asked) ? asked : nowMs, poll: 0 })
+  }
+  return wallRows([...byId.values()], keep)
 }
 
 /** New questions per topic id, counted only for ids that arrived during this Live session. */

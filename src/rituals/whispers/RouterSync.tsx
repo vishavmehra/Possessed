@@ -19,6 +19,9 @@ type S =
  * Optional: pull shopper whispers that phones logged to the Spirit Router into this browser's Dexie store.
  * Anonymised again on the way in. Unreachable router = a labelled note, local rows untouched, never "0 shoppers".
  * No AI call and no provider key: it reads stored questions only.
+ * `productIds` are the visitor's OWN products (the page never passes a Demo Crypt product): those need the router key,
+ * and the key form below appears only when the router asks for it. The demo products are public and have their own
+ * key-free wall (LiveWall kind 'public'), so nothing here ever asks for a key on their account.
  */
 /** router cap per product and request (worker clamps GET /whispers to 50) */
 const LIMIT = 50

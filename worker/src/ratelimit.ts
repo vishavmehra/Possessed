@@ -59,12 +59,24 @@ export class MemoryBuckets implements BucketStore {
   }
 }
 
+/**
+ * KV-backed buckets. A KV failure (daily write quota reached on the free plan, an outage) must not turn every limited
+ * route into a 500, so reads and writes fall back to the per-isolate `fallback` store: limits still hold per isolate.
+ */
 export class KvBuckets implements BucketStore {
   readonly kind = 'kv' as const
-  constructor(private readonly kv: KVNamespace) {}
+  constructor(
+    private readonly kv: KVNamespace,
+    private readonly fallback: BucketStore = new MemoryBuckets(),
+  ) {}
   async get(id: string): Promise<BucketState | null> {
-    const raw = await this.kv.get(`rl:${id}`)
-    if (!raw) return null
+    let raw: string | null
+    try {
+      raw = await this.kv.get(`rl:${id}`)
+    } catch {
+      return this.fallback.get(id)
+    }
+    if (!raw) return this.fallback.get(id)
     try {
       const v = JSON.parse(raw) as BucketState
       return typeof v.tokens === 'number' && typeof v.ts === 'number' ? v : null
@@ -72,8 +84,12 @@ export class KvBuckets implements BucketStore {
       return null
     }
   }
-  put(id: string, state: BucketState, ttlSec: number): Promise<void> {
-    return this.kv.put(`rl:${id}`, JSON.stringify(state), { expirationTtl: Math.max(60, Math.trunc(ttlSec)) })
+  async put(id: string, state: BucketState, ttlSec: number): Promise<void> {
+    try {
+      await this.kv.put(`rl:${id}`, JSON.stringify(state), { expirationTtl: Math.max(60, Math.trunc(ttlSec)) })
+    } catch {
+      await this.fallback.put(id, state, ttlSec)
+    }
   }
 }
 

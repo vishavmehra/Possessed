@@ -2,7 +2,8 @@
  * Whispers: anonymous shopper question log (docs/16 §5.5, §18.7). A record holds the scrubbed question, a language
  * tag and a timestamp. Never an IP, user agent, token or any identifier. POST /whispers does NOT store a
  * caller-written answer (security review finding 5): the Worker cannot vouch that the creature said it.
- * Storage: KV when bound (one key per whisper, newest first, TTL = retention), otherwise per-isolate memory.
+ * Storage: KV when bound (one key per whisper plus a per-product index of the newest rows, TTL = retention), otherwise
+ * per-isolate memory.
  * ponytail: KV lists cost one subrequest per item, so GET is capped at 50; add D1 for real analytics later.
  */
 import type { Whisper } from '../../shared/schemas'
@@ -46,15 +47,78 @@ export class MemoryWhispers implements WhisperStore {
   }
 }
 
+/** Newest whispers kept in a product's index key (GET is capped at 50 anyway). */
+export const WHISPER_INDEX_CAP = 50
+type IndexRow = { w: Whisper; exp: number }
+
+/**
+ * One key per whisper (the record) plus one index key per product holding its newest rows. Reads cost one KV get
+ * instead of a list plus N gets: KV lists are the scarcest quota (about 1,000 a day on the free plan) and the Live
+ * wall polls. A product with no index yet (whispers stored before it existed) is listed once and the index seeded.
+ * A KV failure falls back to the per-isolate `fallback` store instead of a 500.
+ * ponytail: index read-modify-write is not atomic; two posts in the same instant can drop one row from the index
+ * (the record itself stays). Fine for a question log; move to D1 or a Durable Object if exact counts matter.
+ */
 export class KvWhispers implements WhisperStore {
   readonly kind = 'kv' as const
-  constructor(private readonly kv: KVNamespace) {}
+  constructor(
+    private readonly kv: KVNamespace,
+    private readonly fallback?: WhisperStore,
+    private readonly now: () => number = Date.now,
+  ) {}
+  private indexKey = (productId: string) => `wi:${seg(productId)}`
+  private async readIndex(productId: string): Promise<IndexRow[] | null> {
+    const raw = await this.kv.get(this.indexKey(productId))
+    if (raw === null) return null
+    try {
+      const rows = JSON.parse(raw) as IndexRow[]
+      const t = this.now()
+      return Array.isArray(rows) ? rows.filter((r) => r?.w?.productId === productId && r.exp > t) : []
+    } catch {
+      return []
+    }
+  }
   async add(w: Whisper, ttlSec: number): Promise<void> {
-    // reverse timestamp so KV's lexicographic list order is newest first
-    const rev = String(9_999_999_999_999 - Date.parse(w.createdAt)).padStart(13, '0')
-    await this.kv.put(`w:${seg(w.productId)}:${rev}:${w.id}`, JSON.stringify(w), { expirationTtl: Math.max(60, Math.trunc(ttlSec)) })
+    const ttl = Math.max(60, Math.trunc(ttlSec))
+    try {
+      // reverse timestamp so KV's lexicographic list order is newest first
+      const rev = String(9_999_999_999_999 - Date.parse(w.createdAt)).padStart(13, '0')
+      await this.kv.put(`w:${seg(w.productId)}:${rev}:${w.id}`, JSON.stringify(w), { expirationTtl: ttl })
+      let rows = await this.readIndex(w.productId)
+      if (rows === null) {
+        const seeded = await this.listByScan(w.productId, WHISPER_INDEX_CAP)
+        rows = seeded.whispers.filter((x) => x.id !== w.id).map((x) => ({ w: x, exp: Date.parse(x.createdAt) + ttl * 1000 }))
+      }
+      const next = [{ w, exp: this.now() + ttl * 1000 }, ...rows.filter((r) => r.w.id !== w.id)]
+        .sort((a, b) => Date.parse(b.w.createdAt) - Date.parse(a.w.createdAt))
+        .slice(0, WHISPER_INDEX_CAP)
+      await this.kv.put(this.indexKey(w.productId), JSON.stringify(next), { expirationTtl: ttl })
+    } catch (e) {
+      if (!this.fallback) throw e
+      await this.fallback.add(w, ttlSec)
+    }
   }
   async list(productId: string, limit: number) {
+    let kvOut: { whispers: Whisper[]; truncated: boolean }
+    try {
+      const rows = await this.readIndex(productId)
+      kvOut =
+        rows === null
+          ? await this.listByScan(productId, limit)
+          : { whispers: rows.slice(0, limit).map((r) => r.w), truncated: rows.length > limit || rows.length >= WHISPER_INDEX_CAP }
+    } catch (e) {
+      if (!this.fallback) throw e
+      return this.fallback.list(productId, limit)
+    }
+    if (!this.fallback) return kvOut
+    // whispers written while KV refused writes live in the fallback store of this isolate: show them too
+    const mem = await this.fallback.list(productId, limit)
+    if (!mem.whispers.length) return kvOut
+    const seen = new Set(kvOut.whispers.map((w) => w.id))
+    const merged = [...kvOut.whispers, ...mem.whispers.filter((w) => !seen.has(w.id))].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    return { whispers: merged.slice(0, limit), truncated: kvOut.truncated || mem.truncated || merged.length > limit }
+  }
+  private async listByScan(productId: string, limit: number) {
     const page = await this.kv.list({ prefix: `w:${seg(productId)}:`, limit: limit + 1 })
     const names = page.keys.slice(0, limit).map((k) => k.name)
     const rows = await Promise.all(names.map((n) => this.kv.get(n)))

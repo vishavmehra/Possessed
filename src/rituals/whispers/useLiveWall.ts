@@ -3,6 +3,12 @@
  * stores new real questions in Dexie and reports which ids arrived this session. The poller, schedule, sanitising and
  * demo/live partitioning are the engine's (`@shared/whispers/live`); this hook only wires it to the browser.
  * Demo rows can never arrive (the engine rejects them) and never share a Dexie id with a live row.
+ *
+ * Two kinds of wall, one hook each (the page runs both and enables the one that fits the scope):
+ *   'private'  your own products. Needs the router key; new questions are stored in Dexie (the dashboard counts them).
+ *   'public'   the Demo Crypt products. The router lets anyone read these, so no key is ever sent; rows are only held
+ *              in memory (other visitors' demo questions must not enter this browser's own Whispers), and the wall
+ *              lists everything on the router, not only what arrived since the page opened.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Whisper } from '@shared/schemas'
@@ -10,7 +16,7 @@ import { createLiveWhispers, demoIdCollisions, mergeWhispers, type LiveArrival, 
 import { db } from '@/services/db'
 import { spirit } from '@/services/spirit'
 import { C } from './copy'
-import { pickPollIds } from './view'
+import { keyFor, mergePublicRows, pickPollIds } from './view'
 
 /** per product, per poll (the router caps GET /whispers at 50) */
 const LIMIT = 50
@@ -34,7 +40,10 @@ export interface LiveWall {
   on: boolean
   setOn: (on: boolean) => void
   status: LiveStatus
+  /** questions that arrived during this Live session (newest 40) */
   arrivals: LiveArrival[]
+  /** what the wall lists: the arrivals (private) or everything the router holds for the demo products (public) */
+  rows: LiveArrival[]
   arrivedIds: ReadonlySet<string>
   token: string
   setToken: (t: string) => void
@@ -46,12 +55,14 @@ export interface LiveWall {
 }
 
 export function useLiveWall({
+  kind = 'private',
   productIds,
   liveRows,
   demoRows,
   allowed,
   announce,
 }: {
+  kind?: 'public' | 'private'
   productIds: readonly string[]
   liveRows: readonly Whisper[]
   demoRows: readonly Whisper[]
@@ -63,6 +74,7 @@ export function useLiveWall({
   const [on, setOn] = useState(true)
   const [status, setStatus] = useState<LiveStatus>(OFF)
   const [arrivals, setArrivals] = useState<LiveArrival[]>([])
+  const [recent, setRecent] = useState<LiveArrival[]>([])
   const [token, setToken] = useState('')
   const [saveError, setSaveError] = useState(false)
   const [truncated, setTruncated] = useState(false)
@@ -78,7 +90,7 @@ export function useLiveWall({
   useEffect(() => {
     const fetchAll = async (): Promise<LiveFetchResult> => {
       const all = ref.current.productIds
-      const tok = ref.current.token.trim() || undefined
+      const typed = ref.current.token.trim() || undefined
       if (all.length === 0) return { ok: false, reason: 'no_products' }
       const first = (pollerRef.current?.getSession()?.polls ?? 0) === 0
       const hot = new Set(ref.current.liveRows.map((w) => w.productId))
@@ -86,7 +98,8 @@ export function useLiveWall({
       const rows: unknown[] = []
       let truncated = false
       for (const pid of ids) {
-        const r = await spirit.listWhispers(pid, { token: tok, limit: LIMIT })
+        // the key only ever goes with a product that needs it: demo products are public
+        const r = await spirit.listWhispers(pid, { token: keyFor(kind, pid, typed), limit: LIMIT })
         if (r.mode !== 'live') {
           const fatal = r.fallbackReason === 'http_401' || r.fallbackReason === 'http_403'
           // slowed down mid-round: keep what arrived, the rest is asked on a later round (never on the first sweep)
@@ -102,7 +115,8 @@ export function useLiveWall({
       fetch: fetchAll,
       timers: { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (h) => window.clearTimeout(h as number) },
       now: Date.now,
-      knownLiveIds: ref.current.liveRows.map((w) => w.id),
+      // public wall: the visitor's own shared question is on the wall too, so nothing is "already known"
+      knownLiveIds: kind === 'public' ? [] : ref.current.liveRows.map((w) => w.id),
       visible: document.visibilityState === 'visible',
     })
     pollerRef.current = poller
@@ -112,6 +126,14 @@ export function useLiveWall({
         return
       }
       if (e.truncated) setTruncated(true)
+      if (kind === 'public') {
+        setRecent((prev) => mergePublicRows(prev, e.rows, e.arrivals, Date.now(), KEEP))
+        if (e.arrivals.length > 0) {
+          setArrivals((prev) => [...e.arrivals, ...prev].slice(0, KEEP))
+          ref.current.announce(C.live.arrived(e.arrivals.length))
+        }
+        return
+      }
       // Never overwrite a local row: a question asked on this device keeps its stored answer (router rows carry none).
       const liveRows = ref.current.liveRows
       const local = new Set(liveRows.map((w) => w.id))
@@ -142,6 +164,7 @@ export function useLiveWall({
       poller.stop()
       pollerRef.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `kind` is fixed for the life of a wall
   }, [])
 
   const enabled = on && allowed
@@ -158,5 +181,5 @@ export function useLiveWall({
   }, [])
 
   const arrivedIds = useMemo(() => new Set(arrivals.map((a) => a.id)), [arrivals])
-  return { on, setOn, status: enabled ? status : { ...OFF, visible: status.visible }, arrivals, arrivedIds, token, setToken, retryKey, saveError, truncated: enabled && truncated }
+  return { on, setOn, status: enabled ? status : { ...OFF, visible: status.visible }, arrivals, rows: kind === 'public' ? recent : arrivals, arrivedIds, token, setToken, retryKey, saveError, truncated: enabled && truncated }
 }

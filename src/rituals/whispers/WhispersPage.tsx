@@ -35,7 +35,8 @@ import { exportCsv } from './exportCsv'
 import { FixSheet } from './FixSheet'
 import { FocalBand } from './FocalBand'
 import { GapList } from './GapList'
-import { LiveTeaser, LiveWall } from './LiveWall'
+import { demoCreatureIdFor } from '@shared/whispers/publicDemo'
+import { LiveWall } from './LiveWall'
 import { AskedBoard, ConcernList } from './Lists'
 import { MoreDetail } from './MethodNotes'
 import { RouterSync } from './RouterSync'
@@ -47,7 +48,7 @@ import { useLiveWall } from './useLiveWall'
 import { useOnline, useWhispersData, type WhispersData } from './useWhispersData'
 import { VolumeChart } from './VolumeChart'
 import { WhisperTicker } from './WhisperTicker'
-import { focalInsight, freshByTopic, isUiCategory, pickDataset, toConcernRows, type Dataset, type UiCategory } from './view'
+import { focalInsight, freshByTopic, isUiCategory, pickDataset, toConcernRows, wallScope, type Dataset, type UiCategory } from './view'
 
 type Ready = Extract<WhispersData, { status: 'ready' }>
 
@@ -220,11 +221,17 @@ function Dashboard({ data }: { data: Ready }) {
     )
   }
 
-  const routerReason = dataset !== 'live' ? C.router.disabledDemo : !online ? C.router.disabledOffline : data.storageError ? C.router.disabledStorage : null
   const allProductIds = useMemo(() => Object.keys(data.products), [data.products])
-  const routerIds = useMemo(() => (productId ? [productId] : allProductIds), [productId, allProductIds])
-  const wallReason = !online ? C.router.disabledOffline : data.storageError ? C.router.disabledStorage : routerIds.length === 0 ? C.live.noProducts : null
-  const wall = useLiveWall({ productIds: routerIds, liveRows: data.live.rows, demoRows: data.demo.rows, allowed: dataset === 'live' && wallReason === null, announce })
+  // Two walls. The PUBLIC one listens to the Demo Crypt products, which the router lets anyone read: no key, and it
+  // works even when local storage is blocked. The PRIVATE one listens to your own products and needs the router key.
+  const ws = useMemo(() => wallScope(dataset, productId, allProductIds), [dataset, productId, allProductIds])
+  const routerReason = dataset !== 'live' ? C.router.disabledDemo : !online ? C.router.disabledOffline : data.storageError ? C.router.disabledStorage : ws.privateIds.length === 0 ? C.router.disabledPublic : null
+  const privateReason = !online ? C.router.disabledOffline : data.storageError ? C.router.disabledStorage : null
+  const publicReason = !online ? C.router.disabledOffline : null
+  const privateWall = useLiveWall({ kind: 'private', productIds: ws.privateIds, liveRows: data.live.rows, demoRows: data.demo.rows, allowed: !ws.publicScope && privateReason === null, announce })
+  const publicWall = useLiveWall({ kind: 'public', productIds: ws.publicIds, liveRows: data.live.rows, demoRows: data.demo.rows, allowed: ws.publicScope && publicReason === null, announce })
+  const wall = ws.publicScope ? publicWall : privateWall
+  const wallReason = ws.publicScope ? publicReason : privateReason
   const scope = (layout: 'rail' | 'row' | 'sheet') => (
     <ScopePanel
       layout={layout}
@@ -238,15 +245,15 @@ function Dashboard({ data }: { data: Ready }) {
       allCount={source.total}
       onProduct={(id) => setScope({ product: id ?? null })}
     >
-      <RouterSync disabledReason={routerReason} productIds={routerIds} announce={announce} token={wall.token} onToken={wall.setToken} />
+      <RouterSync disabledReason={routerReason} productIds={ws.privateIds} announce={announce} token={privateWall.token} onToken={privateWall.setToken} />
     </ScopePanel>
   )
 
   const gapIds = useMemo(() => new Set(ins.gaps.map((g) => g.topicId)), [ins])
   const lexicon = useMemo(() => ins.topics.filter((t) => t.kind === 'lexicon'), [ins])
   const fresh = useMemo(
-    () => (dataset === 'live' && wall.arrivedIds.size > 0 ? freshByTopic(lexicon.flatMap((t) => source.reader.questionsFor(t.id, productId)), wall.arrivedIds) : undefined),
-    [dataset, wall.arrivedIds, lexicon, source, productId],
+    () => (dataset === 'live' && privateWall.arrivedIds.size > 0 ? freshByTopic(lexicon.flatMap((t) => source.reader.questionsFor(t.id, productId)), privateWall.arrivedIds) : undefined),
+    [dataset, privateWall.arrivedIds, lexicon, source, productId],
   )
   const clusters = useMemo(() => ins.topics.filter((t) => t.kind !== 'lexicon'), [ins])
   // Demo rows only ever live in the demo reader; allDemo is checked too so a demo-only scope is always badged.
@@ -382,13 +389,20 @@ function Dashboard({ data }: { data: Ready }) {
   const volume = <VolumeChart points={ins.timeline.points} unit={ins.timeline.unit} />
   const more = <MoreDetail ins={ins} clusters={clusters} demo={demo} onOpen={openTopic} />
   const ledger = <SummaryLedger ins={ins} grid={bp === 'mobile'} />
-  // Live wall: live data source only. Demo rows never reach it; the demo count sits outside its figures.
-  const liveWall =
-    dataset === 'live' ? (
-      <LiveWall wall={wall} liveTotal={data.live.total} demoTotal={data.demo.total} products={data.products} disabledReason={wallReason} askHref={askHref} />
-    ) : (
-      <LiveTeaser onListen={() => pickData('live')} />
-    )
+  // Live wall, in both data sources. Hand-written demo rows never reach it; the sample count sits outside its figures.
+  // The public wall's "ask" link goes to a Demo Crypt creature, because only those questions land on the public wall.
+  const demoCreatureId = demoCreatureIdFor(ws.publicIds[0] ?? '')
+  const liveWall = (
+    <LiveWall
+      kind={ws.publicScope ? 'public' : 'private'}
+      wall={wall}
+      liveTotal={data.live.total}
+      demoTotal={data.demo.total}
+      products={data.products}
+      disabledReason={wallReason}
+      askHref={ws.publicScope ? (demoCreatureId ? `/h/${demoCreatureId}` : null) : askHref}
+    />
+  )
 
   const filterCount = productId ? 1 : 0
 

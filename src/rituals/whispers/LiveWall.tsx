@@ -13,11 +13,16 @@ import { liveStatusText, wallRows } from './view'
 const SHOWN = 6
 
 /**
- * The Live wall: real shopper questions arriving from the router while it is switched on. It only exists in the
- * live data source, carries the LIVE stamp only while the latest poll succeeded, and keeps the demo count outside
- * its own figures (a dashed, dimmed note), so nobody can read sample data as live.
+ * The Live wall: real shopper questions arriving from the router while it is switched on. It carries the LIVE stamp
+ * only while the latest poll succeeded and keeps the hand-written sample outside its own figures (a dashed, dimmed
+ * note), so nobody can read sample data as live.
+ *
+ * Two kinds. 'private' is the brand's own products: it needs the router key and shows the key form when the router
+ * asks for one. 'public' is the Demo Crypt: the router lets anyone read those questions, so it never asks for a key
+ * and says plainly that the wall is public.
  */
 export function LiveWall({
+  kind = 'private',
   wall,
   liveTotal,
   demoTotal,
@@ -25,6 +30,7 @@ export function LiveWall({
   disabledReason,
   askHref = null,
 }: {
+  kind?: 'public' | 'private'
   wall: LiveWallState
   liveTotal: number
   demoTotal: number
@@ -38,16 +44,17 @@ export function LiveWall({
   const reduced = useReducedMotion()
   const { status } = wall
   const listening = status.enabled && status.source === 'live'
-  const rows = wallRows(wall.arrivals, SHOWN)
-  const line = disabledReason && !status.enabled ? `${disabledReason}.` : liveStatusText(status)
+  const isPublic = kind === 'public'
+  const rows = wallRows(wall.rows, SHOWN)
+  const line = disabledReason && !status.enabled ? `${disabledReason}.` : isPublic && status.phase === 'blocked' ? C.live.publicBlocked : liveStatusText(status)
 
   return (
     <section aria-labelledby={hid} className="flex min-w-0 flex-col gap-3">
       <Panel padding="md" accent="ecto" className={cn('flex flex-col gap-4', listening && 'border-ecto/50')}>
         <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex items-center gap-3">
-              <h2 id={hid} className="font-sans text-heading text-bone">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 id={hid} className="font-sans text-heading whitespace-nowrap text-bone">
                 {C.live.title}
               </h2>
               {listening && (
@@ -56,8 +63,9 @@ export function LiveWall({
                   {C.live.stamp}
                 </Stamp>
               )}
+              {isPublic && <span className="rounded-stamp border border-ecto/40 px-2 py-1 font-mono text-micro uppercase tracking-label text-ecto">{C.live.publicTag}</span>}
             </div>
-            <p className="max-w-[62ch] text-small text-ash">{C.live.sub}</p>
+            <p className="max-w-[62ch] text-small text-ash">{isPublic ? C.live.subPublic : C.live.sub}</p>
           </div>
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-small text-bone">
             <Switch checked={wall.on} onCheckedChange={wall.setOn} disabled={Boolean(disabledReason) && !wall.on} aria-describedby={sid} />
@@ -66,15 +74,15 @@ export function LiveWall({
         </header>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <p className="font-mono text-label uppercase text-bone tabular-nums">{C.live.counts(liveTotal, wall.arrivals.length)}</p>
-          <p className="rounded-stamp border border-dashed border-rune px-2 py-1 font-mono text-micro uppercase tracking-label text-dust">{C.live.demoApart(demoTotal)}</p>
+          <p className="font-mono text-label uppercase text-bone tabular-nums">{isPublic ? C.live.countsPublic(wall.rows.length, wall.arrivals.length) : C.live.counts(liveTotal, wall.arrivals.length)}</p>
+          <p className="rounded-stamp border border-dashed border-rune px-2 py-1 font-mono text-micro uppercase tracking-label text-dust">{isPublic ? C.live.sampleApart(demoTotal) : C.live.demoApart(demoTotal)}</p>
         </div>
 
         <p id={sid} className={cn('text-small', status.source === 'offline' || status.phase === 'blocked' ? 'text-candy' : 'text-ash')}>
           {line} {status.enabled && status.phase !== 'blocked' && status.source !== 'offline' && <span className="text-dust">{C.live.lag}</span>}
         </p>
 
-        {status.phase === 'blocked' && (
+        {status.phase === 'blocked' && !isPublic && (
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
@@ -82,7 +90,7 @@ export function LiveWall({
               wall.retryKey()
             }}
           >
-            <Field label={C.router.keyLabel} hint={C.router.keyHint} className="min-w-[220px] flex-1">
+            <Field label={C.router.keyLabel} hint={`${C.live.keyScope} ${C.router.keyHint}`} className="min-w-[220px] flex-1">
               <Input type="password" autoComplete="off" spellCheck={false} value={wall.token} onChange={(e) => wall.setToken(e.target.value)} />
             </Field>
             <StickerButton type="submit" variant="secondary" size="sm" disabled={!wall.token.trim()} disabledReason={C.live.keyFirst}>
@@ -97,13 +105,13 @@ export function LiveWall({
           (rows.length > 0 || (status.phase !== 'blocked' && status.source !== 'offline')) &&
           (rows.length === 0 ? (
             <div className="flex flex-col items-start gap-3 border-l-2 border-rune pl-3">
-              <p className="text-small text-ash">{C.live.waiting}</p>
+              <p className="text-small text-ash">{isPublic ? C.live.waitingPublic : C.live.waiting}</p>
               {askHref && (
                 <>
                   <StickerLink to={askHref} target="_blank" rel="noopener" variant="special" size="sm" className="coarse:min-h-11" icon={<Sigil name="whispers" size={16} strokeWidth={1.75} />}>
-                    {C.live.ask}
+                    {isPublic ? C.live.askPublic : C.live.ask}
                   </StickerLink>
-                  <p className="max-w-[62ch] text-small text-dust">{C.live.askHint}</p>
+                  <p className="max-w-[62ch] text-small text-dust">{isPublic ? C.live.askHintPublic : C.live.askHint}</p>
                 </>
               )}
             </div>
@@ -142,25 +150,6 @@ export function LiveWall({
               })}
             </ol>
           ))}
-      </Panel>
-    </section>
-  )
-}
-
-/** Demo data source: the wall itself never shows sample data, so a compact way in sits where it would be. */
-export function LiveTeaser({ onListen }: { onListen: () => void }) {
-  const hid = useId()
-  return (
-    <section aria-labelledby={hid}>
-      <Panel padding="md" className="flex flex-col items-start gap-3">
-        <h2 id={hid} className="flex items-center gap-2.5 font-sans text-heading text-bone">
-          <span aria-hidden className="inline-block size-2 rounded-full border border-ecto" />
-          {C.live.title}
-        </h2>
-        <p className="max-w-[62ch] text-small text-ash">{C.live.teaser}</p>
-        <StickerButton variant="secondary" size="sm" onClick={onListen} className="coarse:min-h-11">
-          {C.live.toggle}
-        </StickerButton>
       </Panel>
     </section>
   )

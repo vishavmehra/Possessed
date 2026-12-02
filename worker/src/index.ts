@@ -3,7 +3,7 @@
  *
  *   POST /identify /speak /fuse /script /ask   validated, rate-limited, cached, guardrailed AI tasks
  *   POST /whispers                             anonymous shopper question log
- *   GET  /whispers?productId=                  list (bearer token required in production)
+ *   GET  /whispers?productId=                  list (bearer token required in production, except the public Demo Crypt products)
  *   GET  /health                               which providers are configured (booleans only)
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
  *   /auth/*                                    optional Google sign-in (D1 sessions), see src/auth
@@ -12,8 +12,9 @@
  * Every response says how it was produced: header `x-spirit-mode: live | cache | offline` and `meta.mode`.
  * See worker/README.md (run, secrets, deploy) and docs/_handoff/SPIRIT.md.
  */
-import { CONTRACT_VERSION, HealthResponse, SPIRIT_TASKS, WhisperLogRequest } from '../../shared/schemas'
-import type { SpiritMeta, SpiritTask, Whisper } from '../../shared/schemas'
+import { CONTRACT_VERSION, SPIRIT_TASKS, Whisper, WhisperLogRequest } from '../../shared/schemas'
+import type { HealthResponse, SpiritMeta, SpiritTask } from '../../shared/schemas'
+import { isPublicDemoProductId } from '../../shared/whispers/publicDemo'
 import { scrubForStorage } from '../../shared/whispers/scrub'
 import { handleArena } from './arena'
 import { handleAuth } from './auth'
@@ -83,6 +84,8 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
   // own small store so the day counter is never evicted by per-IP buckets
   const memCounters = new MemoryBuckets(64)
   const memReelCounters = memoryKv()
+  // newest public whispers per Demo Crypt product (at most 12 entries), so a crowd watching the wall costs one KV list per product per TTL
+  const publicReads: PublicReads = { memo: new Map(), now }
 
   return async function handle(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const started = now()
@@ -100,15 +103,18 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
     }
 
     const cache: CacheStore = deps.cache ?? (env.SPIRIT_KV ? new KvCache(env.SPIRIT_KV) : memCache)
-    const buckets: BucketStore = deps.buckets ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV) : memBuckets)
-    const whispers: WhisperStore = deps.whispers ?? (env.SPIRIT_KV ? new KvWhispers(env.SPIRIT_KV) : memWhispers)
+    const buckets: BucketStore = deps.buckets ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV, memBuckets) : memBuckets)
+    const whispers: WhisperStore = deps.whispers ?? (env.SPIRIT_KV ? new KvWhispers(env.SPIRIT_KV, memWhispers) : memWhispers)
     const limiter = new RateLimiter(buckets, now, cfg.rateSalt)
-    const dailyCalls = new DailyCallBudget(deps.callCounters ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV) : memCounters), now)
+    // Whisper reads (the Live wall polls) are limited per isolate only: a KV write per read would spend the KV write
+    // quota (about 1,000 a day on the free plan) on reads, and the reads themselves are cheap KV gets.
+    const readLimiter = new RateLimiter(deps.buckets ?? memBuckets, now, cfg.rateSalt)
+    const dailyCalls = new DailyCallBudget(deps.callCounters ?? (env.SPIRIT_KV ? new KvBuckets(env.SPIRIT_KV, memCounters) : memCounters), now)
     const defer = (p: Promise<unknown>) => (ctx ? ctx.waitUntil(p) : void p.catch(() => undefined))
 
     const limit = async (klass: RateClass) => {
       if (!cfg.rateLimitEnabled) return
-      const d = await limiter.check(clientIp(req), klass, RATE_LIMITS[klass])
+      const d = await (klass === 'whisper_get' ? readLimiter : limiter).check(clientIp(req), klass, RATE_LIMITS[klass])
       if (!d.allowed) throw new SpiritError('RATE_LIMITED', 'Too many requests. Please slow down.', { headers: { 'retry-after': String(d.retryAfterSec) } })
     }
 
@@ -156,9 +162,9 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
             const d = await limiter.checkKey(productId, 'whisper_product', RATE_LIMITS.whisper_product)
             if (!d.allowed) throw new SpiritError('RATE_LIMITED', 'Too many questions for this product right now. Please try later.', { headers: { 'retry-after': String(d.retryAfterSec) } })
           }
-          return finish(await postWhisper(req, cfg, whispers, limit, limitProduct, requestId, cors, now))
+          return finish(await postWhisper(req, cfg, whispers, limit, limitProduct, requestId, cors, now, publicReads))
         }
-        if (req.method === 'GET') return finish(await getWhispers(req, url, cfg, whispers, limit, requestId, cors))
+        if (req.method === 'GET') return finish(await getWhispers(req, url, cfg, whispers, limit, requestId, cors, publicReads))
         throw new SpiritError('METHOD_NOT_ALLOWED', 'Use GET or POST', { headers: { allow: 'GET, POST, OPTIONS' } })
       }
 
@@ -245,6 +251,7 @@ async function postWhisper(
   requestId: string,
   cors: Record<string, string>,
   now: () => number,
+  reads: PublicReads,
 ): Promise<Response> {
   await limit('whisper_post')
   const body = await readJsonBody(req, BODY_LIMITS.whisper)
@@ -265,8 +272,31 @@ async function postWhisper(
     createdAt: new Date(now()).toISOString(),
   }
   await store.add(whisper, cfg.whisperRetentionDays * 86_400)
+  reads.memo.delete(whisper.productId) // a question just asked on a demo creature shows on the next poll, not after the TTL
   const meta: SpiritMeta = { requestId, mode: 'live', latencyMs: 0, cached: false }
   return jsonResponse({ ok: true, data: { stored: true, id: whisper.id }, meta }, 200, { ...cors, 'x-request-id': requestId })
+}
+
+/** how long a public read of one Demo Crypt product is reused, and the most rows one such read fetches */
+const PUBLIC_READ_TTL_MS = 15_000
+const PUBLIC_READ_ROWS = 50
+
+interface PublicReads {
+  memo: Map<string, { until: number; whispers: Whisper[]; truncated: boolean }>
+  now: () => number
+}
+
+/**
+ * The shape a PUBLIC read returns: the contract fields of a whisper and nothing else (no `answer`; any other key a
+ * stored row might carry is dropped by the schema), with the question scrubbed once more. Stored rows never hold an
+ * IP, user agent or token (see whispers.ts); this makes sure a public read could not leak one either.
+ */
+function toPublicWhisper(raw: unknown): Whisper | null {
+  const p = Whisper.safeParse(raw)
+  if (!p.success) return null
+  const { answer: _answer, ...w } = p.data
+  const question = scrubForStorage(w.question, 500).text
+  return question ? { ...w, question } : null
 }
 
 async function getWhispers(
@@ -277,22 +307,44 @@ async function getWhispers(
   limit: (k: RateClass) => Promise<void>,
   requestId: string,
   cors: Record<string, string>,
+  reads: PublicReads,
 ): Promise<Response> {
-  await limit('whisper_get')
-  if (cfg.whispersReadToken) {
-    const auth = req.headers.get('authorization') ?? ''
-    const given = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : ''
-    if (!given || !safeEqual(given, cfg.whispersReadToken)) {
-      throw new SpiritError('UNAUTHENTICATED', 'A valid bearer token is required to read whispers', { headers: { 'www-authenticate': 'Bearer' } })
-    }
-  } else if (cfg.production) {
-    throw new SpiritError('FORBIDDEN', 'Reading whispers is disabled until WHISPERS_READ_TOKEN is configured')
-  }
   const productId = url.searchParams.get('productId') ?? ''
+  // The Demo Crypt products are public by design (anyone can watch questions arrive on the wall). Every other product
+  // keeps the bearer-token rule, so a real brand's whispers stay private.
+  const open = isPublicDemoProductId(productId)
+  const memo = open ? reads.memo.get(productId) : undefined
+  const fresh = memo !== undefined && memo.until > reads.now()
+  // the per-address limit guards KV work, and a read answered from the memo does none
+  if (!fresh) await limit('whisper_get')
+  if (!open) {
+    if (cfg.whispersReadToken) {
+      const auth = req.headers.get('authorization') ?? ''
+      const given = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : ''
+      if (!given || !safeEqual(given, cfg.whispersReadToken)) {
+        throw new SpiritError('UNAUTHENTICATED', 'A valid bearer token is required to read whispers', { headers: { 'www-authenticate': 'Bearer' } })
+      }
+    } else if (cfg.production) {
+      throw new SpiritError('FORBIDDEN', 'Reading whispers is disabled until WHISPERS_READ_TOKEN is configured')
+    }
+  }
   if (!productId || productId.length > 80) throw new SpiritError('INVALID_INPUT', 'productId is required (max 80 chars)')
   const n = Number(url.searchParams.get('limit') ?? 50)
   const lim = Number.isFinite(n) ? Math.min(50, Math.max(1, Math.trunc(n))) : 50
-  const { whispers, truncated } = await store.list(productId, lim)
+  let whispers: Whisper[]
+  let truncated: boolean
+  if (open) {
+    let entry = fresh ? memo : undefined
+    if (!entry) {
+      const listed = await store.list(productId, PUBLIC_READ_ROWS)
+      entry = { until: reads.now() + PUBLIC_READ_TTL_MS, whispers: listed.whispers.flatMap((w) => toPublicWhisper(w) ?? []), truncated: listed.truncated }
+      reads.memo.set(productId, entry)
+    }
+    whispers = entry.whispers.slice(0, lim)
+    truncated = entry.truncated || entry.whispers.length > lim
+  } else {
+    ;({ whispers, truncated } = await store.list(productId, lim))
+  }
   const meta: SpiritMeta = { requestId, mode: 'live', latencyMs: 0, cached: false }
   return jsonResponse(
     { ok: true, data: { productId, whispers, count: whispers.length, truncated }, meta },

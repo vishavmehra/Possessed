@@ -8,6 +8,7 @@ import { BookOpen, ChevronRight, Keyboard, Mic, Send, Square } from 'lucide-reac
 import type { Creature, Language, Product, ProductFact } from '@shared/schemas'
 import { LANGUAGES } from '@shared/schemas'
 import { receiptLines } from '@shared/receipts'
+import { isPublicDemoProductId } from '@shared/whispers/publicDemo'
 import { getPersonality } from '@shared/personalities'
 import { Chip } from '@/components/ui/Chip'
 import { IconButton } from '@/components/ui/IconButton'
@@ -234,7 +235,9 @@ export function TalkPanel({ creature, product, facts, preview, ask, language, on
           Help the brand fix its label?
         </p>
         <p id="haunt-consent-body" className="text-small leading-snug">
-          If you share, the brand sees your question text, its language and the time. Never your name, an account, a voice recording or a device id.
+          {isPublicDemoProductId(product.id)
+            ? 'This is a demo product: if you share, your question text, its language and the time appear on the public demo wall, where anyone can watch questions arrive. Never your name, an account, a voice recording or a device id.'
+            : 'If you share, the brand sees your question text, its language and the time. Never your name, an account, a voice recording or a device id.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <StickerButton ref={shareRef} size="sm" variant="secondary" className="min-h-11 focus-visible:outline-ink" onClick={() => choose('share')}>
