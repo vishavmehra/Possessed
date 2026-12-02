@@ -6,8 +6,11 @@
  * `mode="passthrough"` is the untracked camera overlay; the session reports state 'passthrough' and the UI labels it
  * NOT tracking. Status flows up through `onStatus`; the copy lives in ShopperExperience.
  */
-import { useEffect, useRef } from 'react'
-import { GLARE_LONG_EDGE, measureGlare } from '@/engine/ar/camera'
+import { useEffect, useRef, useState } from 'react'
+import { FlipHorizontal2 } from 'lucide-react'
+import { GLARE_LONG_EDGE, classifyDevice, measureGlare, readDeviceEnv } from '@/engine/ar/camera'
+import { publishPreviewMirrored } from '@/engine/ar/previewMirror'
+import { StickerButton } from '@/components/ui/StickerButton'
 import { Group } from 'three'
 import type { Creature, Emotion, ImageRef, Product } from '@shared/schemas'
 import { useArSession } from '@/engine/ar/useArSession'
@@ -113,8 +116,13 @@ export default function ArStage({ creature, product, mode, target, placement, fi
   const ar = useArSession()
   const liveRef = useRef<Live>(live)
   liveRef.current = live
-  const latest = useRef({ placement, onEvent, fit, onSampleError, onTargetSize })
-  latest.current = { placement, onEvent, fit, onSampleError, onTargetSize }
+  // Selfie view: the camera decides (a laptop webcam is mirrored, a phone's rear camera is not) until the shopper
+  // flips it. The sample feed is a drawn label with printed text, not a camera: it is never mirrored.
+  const [mirrorPref, setMirrorPref] = useState<boolean | undefined>(undefined)
+  const [desktop] = useState(() => classifyDevice(readDeviceEnv()) === 'desktop')
+  const wantMirror = sample ? false : mirrorPref
+  const latest = useRef({ placement, onEvent, fit, onSampleError, onTargetSize, wantMirror })
+  latest.current = { placement, onEvent, fit, onSampleError, onTargetSize, wantMirror }
 
   useEffect(() => {
     let cancelled = false
@@ -127,6 +135,7 @@ export default function ArStage({ creature, product, mode, target, placement, fi
         placement: latest.current.placement,
         ...(latest.current.fit ? { fit: latest.current.fit } : {}),
         facing,
+        mirror: latest.current.wantMirror,
         creature: creatureFactory(creature, product, liveRef, mode),
         onEvent: (e) => latest.current.onEvent?.(e),
         onTargetSize: (s) => latest.current.onTargetSize?.(s),
@@ -160,8 +169,12 @@ export default function ArStage({ creature, product, mode, target, placement, fi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, mode, target, creature.id, product.id, facing, sample])
 
-  const { setPlacement } = ar
+  const { setPlacement, setMirror } = ar
   useEffect(() => setPlacement(placement), [placement, setPlacement])
+  useEffect(() => setMirror(wantMirror), [wantMirror, setMirror])
+  // captions outside the stage (Hold It Up) say which way the label moves, so they follow what the picture really is
+  useEffect(() => publishPreviewMirrored(ar.mirrored), [ar.mirrored])
+  useEffect(() => () => publishPreviewMirrored(false), [])
 
   const { state, hint, error, foundCount, starting } = ar
   useEffect(() => onStatus({ state, hint, error, foundCount, starting }), [state, hint, error, foundCount, starting, onStatus])
@@ -169,7 +182,25 @@ export default function ArStage({ creature, product, mode, target, placement, fi
   // glare only matters while the label is not found (the guide ignores it while tracking)
   useGlareSampler(ar.containerRef, state === 'searching' || state === 'lost' ? onGlare : undefined)
 
-  return <div ref={ar.containerRef} className={className} aria-hidden />
+  // only a laptop/desktop webcam offers the flip; the text is DOM above the picture, so it is never mirrored
+  const cameraLive = state === 'searching' || state === 'tracking' || state === 'lost' || state === 'passthrough'
+  return (
+    <>
+      <div ref={ar.containerRef} className={className} aria-hidden />
+      {desktop && !sample && cameraLive && !error && (
+        <StickerButton
+          size="sm"
+          variant="ghost"
+          icon={<FlipHorizontal2 strokeWidth={1.75} />}
+          aria-pressed={ar.mirrored}
+          onClick={() => setMirrorPref(!ar.mirrored)}
+          className="absolute bottom-3 left-3 min-h-11 bg-void/80"
+        >
+          Mirror
+        </StickerButton>
+      )}
+    </>
+  )
 }
 
 /**

@@ -86,6 +86,8 @@ export type ArEvent =
   | { type: 'hint'; hint: ArHint | null }
   | { type: 'error'; error: ArError }
   | { type: 'stats'; trackFps: number }
+  /** whether the camera PREVIEW is shown mirrored (selfie view); emitted once the camera is live and on every change */
+  | { type: 'mirror'; mirrored: boolean }
 
 export interface ArFrameContext {
   tMs: number

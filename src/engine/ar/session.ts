@@ -26,7 +26,20 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { ImageRef } from '@shared/schemas'
-import { CameraError, classifyCameraError, openCamera, projectedTargetSize, sizeVideoForTracker, stopStream } from './camera'
+import {
+  CameraError,
+  PREVIEW_MIRROR_TRANSFORM,
+  classifyCameraError,
+  classifyDevice,
+  mirrorPoseElements,
+  openCamera,
+  projectedTargetSize,
+  readDeviceEnv,
+  readReportedFacing,
+  resolvePreviewMirror,
+  sizeVideoForTracker,
+  stopStream,
+} from './camera'
 import { ArEngineLoadError, loadMindAr, type MindArController } from './mindar'
 import { copyPose, createPose, poseFromMatrix, poseToMatrix, smoothPoseToward, DEFAULT_SMOOTHING, type SmoothOptions } from './pose'
 import { computePassthroughLayout, computePlacement, fitScale, resolvePlacement, type FitOptions } from './placement'
@@ -73,6 +86,12 @@ export interface ArSessionOptions {
    */
   fit?: boolean | FitOptions
   facing?: 'environment' | 'user'
+  /**
+   * Show the camera PREVIEW mirrored (selfie view). undefined = decide from the camera (resolvePreviewMirror: a
+   * desktop webcam or a user-facing camera is mirrored, a rear camera is not). Only the <video> and the creature's
+   * pose are mirrored; MindAR keeps reading the raw frames, and the creature itself is never drawn mirrored.
+   */
+  mirror?: boolean
   /** capture size hint (default 1280x720); tracking cost grows with pixels */
   videoSize?: { width: number; height: number }
   maxPixelRatio?: number
@@ -100,6 +119,10 @@ export interface ArSession {
   /** idempotent full cleanup */
   stop(): void
   setPlacement(p: Partial<ArPlacement>): void
+  /** override the preview mirroring while running (true/false), or hand it back to the camera's own answer (undefined) */
+  setMirror(preference: boolean | undefined): void
+  /** whether the preview is mirrored right now */
+  readonly mirrored: boolean
   on(listener: (e: ArEvent) => void): () => void
   getStats(): { trackFps: number }
   /** three.js objects, for advanced integrators and debugging */
@@ -215,6 +238,24 @@ export function createArSession(options: ArSessionOptions): ArSession {
   let lastFrameAt = 0
   let buffer: ArrayBuffer | null = null
   let mindModule: Awaited<ReturnType<typeof loadMindAr>> | null = null
+
+  // Preview mirroring (selfie view). Decided once the camera is live (only the live track reports its facing) and
+  // changeable at runtime. Mirrored: the <video> is flipped by CSS and the anchor pose is mirrored in frame().
+  // The tracker is never told: it reads the raw frames, so the tracked pose stays a true camera-space pose.
+  let mirrorPref = options.mirror
+  let mirrored = false
+  function applyMirror() {
+    const next = resolvePreviewMirror({
+      reportedFacing: readReportedFacing(stream),
+      requestedFacing: options.facing ?? 'environment',
+      device: classifyDevice(readDeviceEnv()),
+      preference: mirrorPref,
+    }).mirrored
+    if (video) video.style.transform = next ? PREVIEW_MIRROR_TRANSFORM : ''
+    if (next === mirrored) return
+    mirrored = next
+    emit({ type: 'mirror', mirrored })
+  }
 
   const fail = (arError: ArError): never => {
     throw new ArSessionError(arError)
@@ -363,6 +404,7 @@ export function createArSession(options: ArSessionOptions): ArSession {
       if (havePose) {
         smoothPoseToward(currentPose, targetPose, dtMs, smoothing)
         poseToMatrix(currentPose, anchor.matrix)
+        if (mirrored) anchor.matrix.fromArray(mirrorPoseElements(anchor.matrix.elements))
         anchor.matrixWorldNeedsUpdate = true
       }
       anchor.visible = havePose && presence > 0.001
@@ -493,6 +535,7 @@ export function createArSession(options: ArSessionOptions): ArSession {
       Object.assign(v.style, { position: 'absolute', display: 'block', maxWidth: 'none', pointerEvents: 'none' })
       container.appendChild(v)
       container.appendChild(canvas) // canvas above the video
+      applyMirror()
       v.srcObject = s
       await new Promise<void>((resolve, reject) => {
         if (v.readyState >= 1 && v.videoWidth) return resolve()
@@ -626,6 +669,13 @@ export function createArSession(options: ArSessionOptions): ArSession {
     setPlacement(p) {
       placement = resolvePlacement({ ...placement, ...p })
       applyPlacement()
+    },
+    setMirror(preference) {
+      mirrorPref = preference
+      if (video && !disposed) applyMirror()
+    },
+    get mirrored() {
+      return mirrored
     },
     on(listener) {
       listeners.add(listener)

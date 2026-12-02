@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
+import { Matrix4, Quaternion, Vector3 } from 'three'
 import {
   CameraError,
   HOLD_UP_GUIDE_CONFIG,
@@ -181,6 +182,28 @@ describe('mirrorPoseElements', () => {
     )
   })
 
+  it('property: the mirrored anchor matrix is still a proper pose, so three draws the creature unmirrored (same positive scale, x moved to its mirror)', () => {
+    fc.assert(
+      fc.property(arbPose, (pose) => {
+        const decompose = (e: number[]) => {
+          const p = new Vector3()
+          const s = new Vector3()
+          new Matrix4().fromArray(e).decompose(p, new Quaternion(), s)
+          return { p, s }
+        }
+        const a = decompose(pose)
+        const b = decompose(mirrorPoseElements(pose))
+        for (const k of ['x', 'y', 'z'] as const) {
+          expect(b.s[k]).toBeGreaterThan(0)
+          expect(b.s[k]).toBeCloseTo(a.s[k], 6)
+        }
+        expect(b.p.x).toBeCloseTo(-a.p.x, 9)
+        expect(b.p.y).toBeCloseTo(a.p.y, 9)
+        expect(b.p.z).toBeCloseTo(a.p.z, 9)
+      }),
+    )
+  })
+
   it('a creature offset to the right (as the user sees it) stays on the right in the mirrored preview', () => {
     const pose = poseElements([0, 0, 0, 1], 300, [0, 0, -1500]) // label facing the camera, centred
     const rightOfLabel: [number, number, number] = [0.4, 0, 0]
@@ -341,6 +364,13 @@ describe('stepHoldUpGuide', () => {
     expect(run([[10, lost], [10 + cfg.dwellMs, lost]], start).out).toEqual(['locked', 'show-label'])
   })
 
+  it('a tracking frame with no size reading keeps an established guide (the size goes null a frame before the phase flips to lost)', () => {
+    expect(run([[0, tracking(0.1)], [16, tracking(null)], [32, tracking(Number.NaN)]]).out).toEqual(['too-far', 'too-far', 'too-far'])
+    expect(run([[0, tracking(0.5)], [16, tracking(null)]]).out).toEqual(['locked', 'locked'])
+    // and the loss that follows is still a small label lost
+    expect(run([[0, tracking(0.1)], [16, tracking(null)], [32, { phase: 'lost', targetSize: null, glare: 0 }]]).out).toEqual(['too-far', 'too-far', 'too-far'])
+  })
+
   it('treats non-finite measurements as unknown', () => {
     expect(run([[0, tracking(Number.NaN)]]).out).toEqual(['locked'])
     expect(run([[0, searching(Number.POSITIVE_INFINITY)], [cfg.dwellMs, searching(Number.NaN)]]).out).toEqual(['show-label', 'show-label'])
@@ -353,7 +383,101 @@ describe('stepHoldUpGuide', () => {
     }
   })
 
-  it('property: tracking guides only while tracking (or within the dwell after), never glare while tracking, changes are rate-limited', () => {
+  it('thresholds sit above the tracker floor (it cannot lock below about 0.23 of the frame) with a real hysteresis band', () => {
+    expect(cfg.tooFarEnter).toBeGreaterThan(0.23)
+    expect(cfg.tooFarExit - cfg.tooFarEnter).toBeGreaterThanOrEqual(0.05)
+    expect(cfg.glareExit).toBeLessThan(cfg.glareEnter)
+  })
+
+  it('says "too far" for a label that is locked but small (0.25), holds it inside the band (0.33) and locks past the exit (0.4)', () => {
+    expect(run([[0, tracking(0.25)], [16, tracking(0.33)], [32, tracking(0.4)]]).out).toEqual(['too-far', 'too-far', 'locked'])
+    // the band only keeps an existing too-far: a label first seen at 0.33 is simply close enough
+    expect(run([[0, tracking(0.33)]]).out).toEqual(['locked'])
+  })
+
+  describe('a small label that is then lost', () => {
+    const lost: In = { phase: 'lost', targetSize: null, glare: 0 }
+    const tooFarSince = () => run([[0, tracking(0.25)]]).s
+    const hold = cfg.lostHoldMs
+
+    it('keeps saying "too far" for lostHoldMs after the last reading, then asks for the label again (after the dwell)', () => {
+      const { out } = run(
+        [
+          [100, lost],
+          [hold, lost], // 1500 ms after the last small reading: still inside the hold
+          [hold + 1, lost],
+          [hold + cfg.dwellMs, lost], // dwell not over yet (counted from hold + 1)
+          [hold + 1 + cfg.dwellMs, lost],
+        ],
+        tooFarSince(),
+      )
+      expect(out).toEqual(['too-far', 'too-far', 'too-far', 'too-far', 'show-label'])
+    })
+
+    it('holds through the searching phase that follows the lost fade, not just "lost"', () => {
+      const searchingAfter: In = { phase: 'searching', targetSize: null, glare: 0 }
+      expect(run([[100, lost], [900, searchingAfter]], tooFarSince()).out).toEqual(['too-far', 'too-far'])
+    })
+
+    it('is immediate even when the guide never showed "too far" before the label was lost (searching guide to tracking guide)', () => {
+      const s = { ...initialHoldUpGuide(), lastSize: 0.2, lastSizeAt: 1000 }
+      expect(run([[1000 + hold, lost]], s).out).toEqual(['too-far'])
+      expect(run([[1000 + hold + 1, lost]], s).out).toEqual(['show-label']) // a reading older than the hold is not resurrected
+    })
+
+    it('does not hold for a label that was big enough, and clears the moment the label is found again', () => {
+      expect(run([[100, lost]], { ...initialHoldUpGuide(), lastSize: 0.5, lastSizeAt: 0 }).out).toEqual(['show-label'])
+      expect(run([[100, lost], [116, tracking(0.5)]], tooFarSince()).out).toEqual(['too-far', 'locked'])
+    })
+
+    it('uses the same hysteresis as tracking: a reading in the band counts as small only if the guide was already too-far', () => {
+      const inBand = (guide: HoldUpGuide) => ({ ...initialHoldUpGuide(), guide, lastSize: (cfg.tooFarEnter + cfg.tooFarExit) / 2, lastSizeAt: 0 })
+      expect(run([[100, lost]], inBand('too-far')).out).toEqual(['too-far'])
+      expect(run([[100, lost]], inBand('show-label')).out).toEqual(['show-label'])
+    })
+
+    it('a lost label with no size ever read has nothing to hold', () => {
+      expect(run([[0, tracking(null)], [100, lost], [100 + cfg.dwellMs, lost]]).out).toEqual(['locked', 'locked', 'show-label'])
+    })
+  })
+
+  it('property: on a monotone size sequence the guide changes at most once (the hysteresis never flickers)', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 0, max: 1.2, noNaN: true }), { minLength: 1, maxLength: 60 }), fc.boolean(), fc.integer({ min: 1, max: 300 }), (sizes, ascending, dt) => {
+        const seq = [...sizes].sort((a, b) => (ascending ? a - b : b - a))
+        let s = initialHoldUpGuide()
+        let now = 0
+        let prev: HoldUpGuide | null = null
+        let changes = 0
+        for (const size of seq) {
+          s = stepHoldUpGuide(s, { now, ...tracking(size) })
+          now += dt
+          if (prev !== null && s.guide !== prev) changes++
+          prev = s.guide
+        }
+        expect(changes).toBeLessThanOrEqual(1)
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('property: jitter inside the hysteresis band never changes an established guide, whichever side it was on', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(0.1, 0.9), fc.array(fc.double({ min: cfg.tooFarEnter, max: cfg.tooFarExit, noNaN: true, maxExcluded: true }), { minLength: 1, maxLength: 80 }), fc.integer({ min: 1, max: 600 }), (first, jitter, dt) => {
+        let s = stepHoldUpGuide(initialHoldUpGuide(), { now: 0, ...tracking(first) })
+        const established = s.guide
+        expect(established).toBe(first < cfg.tooFarEnter ? 'too-far' : 'locked')
+        let now = 0
+        for (const size of jitter) {
+          now += dt
+          s = stepHoldUpGuide(s, { now, ...tracking(size) })
+          expect(s.guide).toBe(established)
+        }
+      }),
+    )
+  })
+
+  it('property: tracking guides only while tracking (a lost "locked" within the dwell, a lost small label within the hold), never glare while tracking, changes are rate-limited', () => {
     const arbInput = fc.record({
       dt: fc.integer({ min: 0, max: 400 }),
       phase: fc.constantFrom('idle', 'searching', 'tracking', 'lost') as fc.Arbitrary<HoldUpGuideInput['phase']>,
@@ -374,10 +498,10 @@ describe('stepHoldUpGuide', () => {
             firstNonTrackingAt = null
             expect(['locked', 'too-far']).toContain(s.guide)
           } else if (firstNonTrackingAt === null) firstNonTrackingAt = now
-          // after the label is lost, a tracking guide survives less than the dwell (counted from the first lost frame)
-          if (firstNonTrackingAt !== null && (s.guide === 'locked' || s.guide === 'too-far')) {
-            expect(now - firstNonTrackingAt).toBeLessThan(cfg.dwellMs)
-          }
+          // after the label is lost, "locked" survives less than the dwell (counted from the first lost frame); "too far"
+          // may also ride out the hold, plus the dwell, plus one coarse step of this test's clock (dt up to 400)
+          if (firstNonTrackingAt !== null && s.guide === 'locked') expect(now - firstNonTrackingAt).toBeLessThan(cfg.dwellMs)
+          if (firstNonTrackingAt !== null && s.guide === 'too-far') expect(now - firstNonTrackingAt).toBeLessThan(cfg.lostHoldMs + cfg.dwellMs + 400)
           if (s.guide !== prev) {
             const immediate = s.guide === 'locked' || ((s.guide === 'too-far') && (prev === 'show-label' || prev === 'glare'))
             if (!immediate) expect(now - lastChangeAt).toBeGreaterThanOrEqual(cfg.dwellMs)

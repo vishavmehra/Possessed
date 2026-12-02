@@ -30,9 +30,13 @@ export interface UseArSession {
   trackFps: number
   /** how many times the packaging was locked during this session */
   foundCount: number
+  /** the camera preview is shown mirrored (selfie view); see ArSessionOptions.mirror */
+  mirrored: boolean
   start: (opts: StartArOptions) => Promise<void>
   stop: () => void
   setPlacement: (p: Partial<ArPlacement>) => void
+  /** true/false forces the preview mirroring, undefined hands it back to the camera's own answer */
+  setMirror: (preference: boolean | undefined) => void
 }
 
 export function useArSession(): UseArSession {
@@ -45,6 +49,7 @@ export function useArSession(): UseArSession {
   const [trackFps, setTrackFps] = useState(0)
   const [foundCount, setFoundCount] = useState(0)
   const [starting, setStarting] = useState(false)
+  const [mirrored, setMirrored] = useState(false)
 
   const stop = useCallback(() => {
     sessionRef.current?.stop()
@@ -52,6 +57,7 @@ export function useArSession(): UseArSession {
     setState('idle')
     setHint(null)
     setTrackFps(0)
+    setMirrored(false)
     setStarting(false)
   }, [])
 
@@ -64,6 +70,7 @@ export function useArSession(): UseArSession {
       setHint(null)
       setFoundCount(0)
       setTrackFps(0)
+      setMirrored(false)
       setStarting(true)
       const { onEvent, ...sessionOpts } = opts
       const session = createArSession({ reducedMotion, ...sessionOpts, container })
@@ -76,6 +83,7 @@ export function useArSession(): UseArSession {
         else if (e.type === 'error') setError(e.error)
         else if (e.type === 'stats') setTrackFps(e.trackFps)
         else if (e.type === 'found') setFoundCount((n) => n + 1)
+        else if (e.type === 'mirror') setMirrored(e.mirrored)
       })
       try {
         await session.start()
@@ -89,6 +97,7 @@ export function useArSession(): UseArSession {
   )
 
   const setPlacement = useCallback((p: Partial<ArPlacement>) => sessionRef.current?.setPlacement(p), [])
+  const setMirror = useCallback((preference: boolean | undefined) => sessionRef.current?.setMirror(preference), [])
 
   useEffect(
     () => () => {
@@ -98,5 +107,5 @@ export function useArSession(): UseArSession {
     [],
   )
 
-  return { containerRef, state, starting, hint, hintText: hintMessage(hint), error, trackFps, foundCount, start, stop, setPlacement }
+  return { containerRef, state, starting, hint, hintText: hintMessage(hint), error, trackFps, foundCount, mirrored, start, stop, setPlacement, setMirror }
 }

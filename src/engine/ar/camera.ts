@@ -354,13 +354,20 @@ export interface HoldUpGuideConfig {
   glareExit: number
   /** a change (other than to 'locked', or from searching to a tracking guide) must hold this long */
   dwellMs: number
+  /**
+   * A label lost within this long of a reading under the too-far threshold keeps saying 'too-far': it most likely
+   * slipped out of tracking because it was too small, not because it left the picture.
+   */
+  lostHoldMs: number
 }
 
 /**
- * Tuned tunables: engineering judgement, NOT yet calibrated on a real webcam with a phone label (verify on device).
- * MindAR tracks smaller targets than 0.22 of the frame, but a held-up phone that small jitters badly.
+ * Tuned tunables. tooFar* come from a measurement: with the shipped label kit the tracker cannot lock below about
+ * 0.23 of the frame, so the old 0.22/0.28 band almost never fired. 0.30/0.36 says 'bring it closer' while the label
+ * is still locked but small (0.23 to 0.30), with a 0.06 hysteresis band. The rest is engineering judgement, NOT yet
+ * calibrated on a real webcam with a phone label (verify on device).
  */
-export const HOLD_UP_GUIDE_CONFIG: HoldUpGuideConfig = { tooFarEnter: 0.22, tooFarExit: 0.28, glareEnter: 0.06, glareExit: 0.03, dwellMs: 450 }
+export const HOLD_UP_GUIDE_CONFIG: HoldUpGuideConfig = { tooFarEnter: 0.3, tooFarExit: 0.36, glareEnter: 0.06, glareExit: 0.03, dwellMs: 450, lostHoldMs: 1500 }
 
 /** Default copy (UI may override). No em dashes. */
 export const HOLD_UP_GUIDE_MESSAGES: Record<HoldUpGuide, string> = {
@@ -375,6 +382,9 @@ export interface HoldUpGuideState {
   /** a different guide waiting out the dwell */
   pending: HoldUpGuide | null
   pendingSince: number
+  /** the last finite size seen while tracking, and when (the guide's only memory of a label that has since been lost) */
+  lastSize: number | null
+  lastSizeAt: number
 }
 
 export interface HoldUpGuideInput {
@@ -386,18 +396,24 @@ export interface HoldUpGuideInput {
   glare: number | null
 }
 
-export const initialHoldUpGuide = (): HoldUpGuideState => ({ guide: 'show-label', pending: null, pendingSince: 0 })
+export const initialHoldUpGuide = (): HoldUpGuideState => ({ guide: 'show-label', pending: null, pendingSince: 0, lastSize: null, lastSizeAt: 0 })
 
 const finiteOrNull = (v: number | null): number | null => (v !== null && Number.isFinite(v) ? v : null)
 const isTrackingGuide = (g: HoldUpGuide) => g === 'locked' || g === 'too-far'
 
-function rawGuide(current: HoldUpGuide, i: HoldUpGuideInput, cfg: HoldUpGuideConfig): HoldUpGuide {
+function rawGuide(s: HoldUpGuideState, i: HoldUpGuideInput, cfg: HoldUpGuideConfig): HoldUpGuide {
+  const current = s.guide
   if (i.phase === 'tracking') {
     const size = finiteOrNull(i.targetSize)
-    if (size === null) return 'locked'
+    // no reading: no evidence, so an established tracking guide stays. (The session reports "size lost" a frame before
+    // the phase flips to 'lost'; reading that as 'locked' put "Got it" on screen for a label that had just slipped away.)
+    if (size === null) return isTrackingGuide(current) ? current : 'locked'
     const tooFar = current === 'too-far' ? size < cfg.tooFarExit : size < cfg.tooFarEnter
     return tooFar ? 'too-far' : 'locked'
   }
+  // lost right after a small reading: the tracker gave up on a label that was too small, so keep asking for it closer
+  const limit = current === 'too-far' ? cfg.tooFarExit : cfg.tooFarEnter
+  if (s.lastSize !== null && s.lastSize < limit && i.now - s.lastSizeAt <= cfg.lostHoldMs) return 'too-far'
   const glare = finiteOrNull(i.glare)
   if (glare === null) return 'show-label'
   const inGlare = current === 'glare' ? glare >= cfg.glareExit : glare >= cfg.glareEnter
@@ -406,19 +422,22 @@ function rawGuide(current: HoldUpGuide, i: HoldUpGuideInput, cfg: HoldUpGuideCon
 
 /**
  * Pure step of the guide state machine. Rules:
- * - 'locked' and 'too-far' only come from the tracker actually tracking; 'glare' only while not tracking.
+ * - 'locked' and 'too-far' come from the tracker actually tracking (a too-far label that is then lost keeps
+ *   'too-far' for `lostHoldMs`); 'glare' only while not tracking.
  * - Switching to 'locked', or from a searching guide to a tracking guide, is immediate (real evidence).
  * - Every other change must persist `dwellMs` (no flicker; the tracker's own lost grace keeps 'locked' briefly).
  * Time is injected (`now`), so it is deterministic.
  */
-export function stepHoldUpGuide(s: HoldUpGuideState, i: HoldUpGuideInput, cfg: HoldUpGuideConfig = HOLD_UP_GUIDE_CONFIG): HoldUpGuideState {
-  const next = rawGuide(s.guide, i, cfg)
-  if (next === s.guide) return s.pending === null ? s : { guide: s.guide, pending: null, pendingSince: 0 }
-  if (next === 'locked' || (isTrackingGuide(next) && !isTrackingGuide(s.guide))) return { guide: next, pending: null, pendingSince: 0 }
+export function stepHoldUpGuide(prev: HoldUpGuideState, i: HoldUpGuideInput, cfg: HoldUpGuideConfig = HOLD_UP_GUIDE_CONFIG): HoldUpGuideState {
+  const size = i.phase === 'tracking' ? finiteOrNull(i.targetSize) : null
+  const s = size === null ? prev : { ...prev, lastSize: size, lastSizeAt: i.now }
+  const next = rawGuide(s, i, cfg)
+  if (next === s.guide) return s.pending === null ? s : { ...s, pending: null, pendingSince: 0 }
+  if (next === 'locked' || (isTrackingGuide(next) && !isTrackingGuide(s.guide))) return { ...s, guide: next, pending: null, pendingSince: 0 }
   // Leaving tracking: the dwell counts from the first non-tracking frame even if the searching guide flips between
   // 'show-label' and 'glare' meanwhile, so a lost label can never hold 'locked' on screen for longer than the dwell.
   const leavingTracking = s.pending !== null && isTrackingGuide(s.guide) && !isTrackingGuide(s.pending) && !isTrackingGuide(next)
   const since = s.pending === next || leavingTracking ? s.pendingSince : i.now
-  if (i.now - since >= cfg.dwellMs) return { guide: next, pending: null, pendingSince: 0 }
-  return { guide: s.guide, pending: next, pendingSince: since }
+  if (i.now - since >= cfg.dwellMs) return { ...s, guide: next, pending: null, pendingSince: 0 }
+  return { ...s, pending: next, pendingSince: since }
 }

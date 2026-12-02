@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Smartphone } from 'lucide-react'
 import type { Product } from '@shared/schemas'
 import { HOLD_UP_GUIDE_MESSAGES, initialHoldUpGuide, stepHoldUpGuide, type HoldUpGuide } from '@/engine/ar/camera'
+import { usePreviewMirrored } from '@/engine/ar/previewMirror'
 import { QR_PALETTES, generateQr } from '@/engine/ar/qr'
 import type { ArSessionState, TrackPhase } from '@/engine/ar/types'
 import { useImageUrl } from '@/services/images'
@@ -48,6 +49,14 @@ export function useHoldUpGuide(active: boolean, state: ArSessionState) {
 
   return { guide, onGlare: (g: number) => (glare.current = g), onTargetSize: (s: number | null) => (size.current = s) }
 }
+
+/**
+ * Which way the label moves on screen, truthfully for the picture the shopper is looking at. Mirrored (the laptop
+ * default, like a selfie): it follows the hand. Not mirrored (the camera's own view, or the shopper flipped it):
+ * left and right are swapped relative to a mirror.
+ */
+export const mirrorNote = (mirrored: boolean): string =>
+  mirrored ? 'Mirrored like a selfie: the label moves the way your hand does.' : 'Not mirrored: the label moves opposite to your hand, so follow the screen.'
 
 export function holdUpMessage(guide: HoldUpGuide, subject: 'label' | 'package', product: Product): string {
   if (guide === 'show-label' && subject === 'package') return `Hold the ${product.name} package up to the camera, label facing it.`
@@ -100,6 +109,7 @@ export function HoldUpCard({ kit, product, className }: { kit: LabelKit | null; 
   const absolute = servedPath ? new URL(servedPath, location.origin).href : null
   const [qr, setQr] = useState<{ src: string; side: number } | null>(null)
   const scope = originScope(location.origin)
+  const mirrored = usePreviewMirrored()
 
   useEffect(() => {
     if (!absolute) return setQr(null)
@@ -150,7 +160,9 @@ export function HoldUpCard({ kit, product, className }: { kit: LabelKit | null; 
           Download it to print
         </a>
       )}
-      <p className="text-small leading-snug text-ash">The picture is not mirrored: move the label the way the screen shows.</p>
+      <p className="text-small leading-snug text-ash" data-hold-up-mirror={mirrored ? 'on' : 'off'}>
+        {mirrorNote(mirrored)}
+      </p>
     </div>
   )
 }
