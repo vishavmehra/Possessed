@@ -15,8 +15,8 @@ import type { Call, RouteName } from './testkit'
 const NEBIUS_KEY = 'nebius-test-key-0123456789abcdef'
 const SCHEMA = { identify: ProductIdentity, speak: SpeakResponse, ask: AskResponse, fuse: FuseResponse, script: ReelScript } as const
 const ROUTES = [...SPIRIT_TASKS] as RouteName[]
-const FLASH_MODEL = 'Qwen/Qwen2.5-VL-72B-Instruct'
-const LITE_MODEL = 'meta-llama/Llama-3.3-70B-Instruct'
+const FLASH_MODEL = 'google/gemma-3-27b-it'
+const LITE_MODEL = 'Qwen/Qwen3-30B-A3B-Instruct-2507'
 const NEBIUS_MODEL: Record<RouteName, string> = { identify: FLASH_MODEL, fuse: FLASH_MODEL, script: FLASH_MODEL, speak: LITE_MODEL, ask: LITE_MODEL }
 
 const both: Env = { ANTHROPIC_API_KEY: ANTHROPIC_KEY, NEBIUS_API_KEY: NEBIUS_KEY }

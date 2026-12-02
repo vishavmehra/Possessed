@@ -121,8 +121,8 @@ const DEFAULT_MODELS = {
   anthropicHaiku: 'claude-haiku-5-5',
   // Nebius ids are the ones named in .kiro/specs/nebius-provider/design.md. UNVERIFIED against GET /v1/models
   // (no key has been used yet): override with NEBIUS_MODEL_FLASH / NEBIUS_MODEL_LITE once the live list is known.
-  nebiusFlash: 'Qwen/Qwen2.5-VL-72B-Instruct', // vision-capable: identify sends an image
-  nebiusLite: 'meta-llama/Llama-3.3-70B-Instruct', // text only
+  nebiusFlash: 'google/gemma-3-27b-it', // vision-capable: identify sends an image (checked against GET /v1/models, 2026-12-02)
+  nebiusLite: 'Qwen/Qwen3-30B-A3B-Instruct-2507', // text only
 } as const
 
 const PLACEHOLDER = /^(your|change|xxx|todo|placeholder|test_?key$|sk-\.\.\.|<)/i
