@@ -21,6 +21,7 @@ export type SigilName =
   | 'specimen'
   | 'lab'
   | 'mark'
+  | 'arena'
 
 const PATHS: Record<SigilName, React.ReactNode> = {
   // floating specimen lifting out of a ritual circle
@@ -130,6 +131,15 @@ const PATHS: Record<SigilName, React.ReactNode> = {
       <circle cx="12" cy="12" r="9.4" />
       <path d="M5.8 12s2.5-3.9 6.2-3.9 6.2 3.9 6.2 3.9-2.5 3.9-6.2 3.9S5.8 12 5.8 12Z" />
       <path d="M12 10.2v3.6" />
+    </>
+  ),
+  // the Arena: two rivals face off, a bolt between them
+  arena: (
+    <>
+      <circle cx="5.4" cy="13" r="3.1" />
+      <circle cx="18.6" cy="13" r="3.1" />
+      <path d="M13.2 4.8 10.4 11h3.2l-2.6 6.4" />
+      <path d="M3.2 20.2h5M15.8 20.2h5" />
     </>
   ),
 }

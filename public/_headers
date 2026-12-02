@@ -31,3 +31,9 @@
 # Service worker: always revalidate so updates reach users
 /sw.js
   Cache-Control: no-cache
+
+# Android app (Trusted Web Activity APK): always a download, always the latest build
+/downloads/*
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="possessed.apk"
+  Cache-Control: no-cache

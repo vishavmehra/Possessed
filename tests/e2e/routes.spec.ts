@@ -35,7 +35,7 @@ for (const vp of VIEWPORTS) {
         expect(res?.ok(), `HTTP status for ${route}`).toBeTruthy()
         await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
         await settle(page, 2500)
-        await expect(page.locator('h1'), 'exactly one h1 per screen').toHaveCount(1)
+        await expect(page.getByRole('heading', { level: 1 }), 'exactly one h1 per screen').toHaveCount(1)
         await expect(page).not.toHaveURL(/\/lost|404/)
         if (vp.mobile) {
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

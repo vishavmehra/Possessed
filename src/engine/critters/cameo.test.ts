@@ -223,8 +223,8 @@ describe('cameo scheduler', () => {
     }
     const normal = visits(false)
     const midnight = visits(true)
-    expect(normal.length).toBeGreaterThan(3)
-    expect(midnight.length).toBeGreaterThan(normal.length * 2)
+    expect(normal.length).toBeGreaterThan(20) // a visitor at least every ~30 s
+    expect(midnight.length).toBeGreaterThan(normal.length * 1.25)
     for (const ks of [normal, midnight]) for (let i = 1; i < ks.length; i++) expect(ks[i]).not.toBe(ks[i - 1])
   })
 })

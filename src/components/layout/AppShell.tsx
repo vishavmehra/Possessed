@@ -149,8 +149,8 @@ export function AppShell() {
 }
 
 /**
- * Secondary rooms (desktop HUD). Seven rooms: icons + labels from 1700px, icons with tooltips below, so on common
- * laptop widths (1280 to 1536) the nav never covers the specimen chip or the Judge's Path tag. Mobile: the dock's More sheet.
+ * Secondary rooms (desktop HUD). Eight rooms: icons + labels from 1920px, icons with tooltips below (tighter below xl), so on
+ * laptop widths (1024 to 1536) the nav never covers the specimen chip or the Judge's Path tag. Mobile: the dock's More sheet.
  */
 function RoomsNav({ pathname }: { pathname: string }) {
   const active = currentRoom(pathname)
@@ -165,12 +165,12 @@ function RoomsNav({ pathname }: { pathname: string }) {
               aria-current={current ? 'page' : undefined}
               aria-label={room.label}
               className={cn(
-                'flex h-9 items-center gap-2 rounded-pill px-3 text-small font-medium transition-colors duration-150',
+                'flex h-9 items-center gap-2 rounded-pill px-2 text-small font-medium transition-colors duration-150 xl:px-3',
                 current ? 'bg-bone text-void' : 'text-ash hover:bg-tomb hover:text-bone',
               )}
             >
               <Sigil name={room.sigil} size={18} />
-              <span className="hidden min-[1700px]:inline">{room.label}</span>
+              <span className="hidden min-[1920px]:inline">{room.label}</span>
             </Link>
           </WithTooltip>
         )

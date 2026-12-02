@@ -583,7 +583,7 @@ export interface Scheduler {
 }
 
 /** Waits (seconds): first visit, then between visits. Midnight Mode is the reward for finding it: much more often. */
-const WAIT = { first: 24, between: [45, 80] as const, midFirst: 6, midBetween: [11, 20] as const }
+const WAIT = { first: 3, between: [6, 12] as const, midFirst: 1.5, midBetween: [2, 4] as const }
 
 export function createScheduler(seed: number): Scheduler {
   return { rng: mulberry32(seed), t: 0, next: WAIT.first, active: false, last: null, lastEnd: 0, spawned: 0 }
@@ -597,7 +597,7 @@ export function tickScheduler(s: Scheduler, dt: number, o: { midnight: boolean; 
   s.t += Math.max(0, dt)
   if (o.reduced || s.active) return null
   if (o.midnight) s.next = Math.min(s.next, s.lastEnd + (s.spawned === 0 ? WAIT.midFirst : WAIT.midBetween[1]))
-  if (o.entered && s.t - s.lastEnd > (o.midnight ? 6 : 18) && s.t > (o.midnight ? 3 : 12) && s.rng() < (o.midnight ? 0.9 : 0.5)) {
+  if (o.entered && s.t - s.lastEnd > (o.midnight ? 2 : 4) && s.t > (o.midnight ? 1 : 2) && s.rng() < (o.midnight ? 0.9 : 0.7)) {
     s.next = Math.min(s.next, s.t + range(s.rng, 0.6, 1.8))
   }
   if (s.t < s.next) return null

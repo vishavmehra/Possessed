@@ -12,7 +12,7 @@
  *
  * Bump CACHE_VERSION when this file's caching rules change. The browser re-checks sw.js on every load.
  */
-const CACHE_VERSION = 'v1'
+const CACHE_VERSION = 'v2'
 const SHELL_CACHE = `possessed-shell-${CACHE_VERSION}`
 const APP_CACHE = `possessed-app-${CACHE_VERSION}`
 const ASSET_CACHE = `possessed-assets-${CACHE_VERSION}`
@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   const path = url.pathname
-  if (path.startsWith('/api/') || path.startsWith('/.well-known/') || path === '/sw.js') return
+  if (path.startsWith('/api/') || path.startsWith('/.well-known/') || path.startsWith('/downloads/') || path === '/sw.js') return
 
   if (request.mode === 'navigate') {
     event.respondWith(navigate(request))

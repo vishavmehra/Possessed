@@ -12,6 +12,7 @@ import { JudgesPathLink } from '../JudgesPathLink'
 import { SHELF_SLUGS, demoCutout } from '../heroSpecimen'
 import type { DemoCrypt } from '../useDemoCrypt'
 import { LiveBoundary } from '../LiveBoundary'
+import { AppDownload } from './AppDownload'
 
 /** Shelf rhythm: vertical drop, well height and tag tilt per slot (md and up; mobile is a scroll row). */
 const SHELF_LAYOUT = [
@@ -97,6 +98,7 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
           </ul>
         </div>
       )}
+      <AppDownload />
       <p className="mt-16 max-w-[62ch] border-t border-slab pt-5 text-small text-dust">{COPY.final.colophon}</p>
     </section>
   )

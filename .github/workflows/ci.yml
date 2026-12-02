@@ -18,6 +18,8 @@ permissions:
 
 env:
   CI: true
+  # onnxruntime-node (a transformers.js dependency) otherwise downloads CUDA binaries on Linux, and that download 404s
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
   NODE_VERSION: 24 # react-router 8 needs >=22.22, vitest 5 needs ^22.12 || ^24; local dev runs 24
 
 jobs:

@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/node_modules/**',
       'public/**', // vendored MindAR / MediaPipe wasm glue + Blender assets
       'mcp/dist/**',
+      'widget/dist/**', // built widget bundle (copied to public/widget)
+      'widget/scripts/**', // Node build script, not app code
       'worker/.wrangler/**',
       'scratch/**', // agents' throwaway scripts; gitignored
       'coverage/**',
