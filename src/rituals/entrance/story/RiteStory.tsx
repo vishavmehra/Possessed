@@ -72,7 +72,7 @@ export default function RiteStory() {
     <div className="relative px-(--gutter) lg:grid lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-6 xl:gap-10">
       <RiteRail active={active} onJump={jump} />
       <div className="min-w-0 lg:pr-4 xl:pr-10">
-        <p className="max-w-[44ch] pt-10 text-lead text-ash md:pt-16">
+        <p data-silk-anchor className="max-w-[44ch] pt-10 text-lead text-ash md:pt-16">
           {COPY.riteIntro}
         </p>
         {!crypt ? (

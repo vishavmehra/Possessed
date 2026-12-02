@@ -28,15 +28,16 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
   const firstId = crypt?.pair(SHELF_SLUGS[0])?.creature.id ?? null
   return (
     <section aria-labelledby="entrance-final" className="pt-16 pb-28 md:pt-24 lg:pb-36">
-      <h2 id="entrance-final" className="max-w-[16ch] font-display text-display text-bone">
+      <h2 id="entrance-final" data-silk-anchor className="max-w-[16ch] font-display text-display text-bone">
         {COPY.final.title}
       </h2>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-        <StickerLink to="/summon" size="lg" icon={<Sigil name="summon" size={22} />} className="w-full sm:w-auto">
+        <StickerLink to="/summon" data-silk-anchor data-silk-avoid size="lg" icon={<Sigil name="summon" size={22} />} className="w-full sm:w-auto">
           {COPY.primaryCta}
         </StickerLink>
         <StickerLink
           to="/crypt"
+          data-silk-anchor
           variant="secondary"
           size="lg"
           className="w-full sm:w-auto"
@@ -46,7 +47,7 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
           {COPY.secondaryCta}
         </StickerLink>
       </div>
-      <p id="entrance-final-hint" className="mt-3 font-mono text-label text-ash uppercase tracking-label">
+      <p id="entrance-final-hint" data-silk-avoid className="mt-3 font-mono text-label text-ash uppercase tracking-label">
         {COPY.secondaryHint}
       </p>
       <JudgesPathLink className="mt-6" />
@@ -55,7 +56,7 @@ export function FinalBand({ crypt }: { crypt: DemoCrypt | null }) {
         <div className="mt-14">
           <p className="font-mono text-label text-ash uppercase tracking-label">{COPY.final.shelf}</p>
           {/* an offset shelf, not a row: alternating drops and well heights, tags taped on at a tilt */}
-          <ul className="mt-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:pb-0">
+          <ul data-silk-anchor className="mt-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:pb-0">
             {SHELF_SLUGS.map((slug, i) => {
               const p = crypt.pair(slug)
               if (!p) return null

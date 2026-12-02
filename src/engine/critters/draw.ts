@@ -4,6 +4,8 @@
  * are batched into a handful of paths so a frame costs a few dozen draw calls regardless of silk count.
  * Lighting: a fixed key light from the top-left casts every shadow; the pointer is a lantern that slides
  * the gloss across her abdomen and makes nearby silk and dew catch the light.
+ * Coordinates: the world may live in page space (viewport mode); the renderer draws with the viewport origin
+ * subtracted and skips silk that is off screen. The caller clears the canvas once per frame (clearCanvas).
  */
 import { mulberry32 } from '@/engine/particles/rng'
 import type { PaletteName } from '@/styles/tokens'
@@ -13,8 +15,8 @@ import { catenary, silkAlpha, webGrowthPoint, WEB_RADIAL_PHASE, type Web } from 
 export type CritterPalette = Record<PaletteName, string>
 
 /** shadow offset per px of height (key light top-left) */
-const SHX = 0.42
-const SHY = 0.7
+export const SHX = 0.42
+export const SHY = 0.7
 const N = 12 // samples per hanging thread
 
 const rgbaCache = new Map<string, string>()
@@ -30,7 +32,7 @@ export function rgba(hex: string, a: number): string {
   }
   return v
 }
-function mix(a: string, b: string, t: number) {
+export function mix(a: string, b: string, t: number) {
   const x = Number.parseInt(a.slice(1), 16)
   const y = Number.parseInt(b.slice(1), 16)
   const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t)
@@ -48,6 +50,21 @@ interface Sprites {
   sHalfX: number
   sHalfY: number
 }
+
+export interface Light {
+  x: number
+  y: number
+  k: number
+}
+
+/** Wipe the whole canvas (device pixels). Call once per frame before drawing any critter. */
+export function clearCanvas(ctx: CanvasRenderingContext2D) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+}
+
+/** Silk thickness follows her size (thinner on a phone-sized spider, never hairline-invisible). */
+export const silkWidth = (u: number) => Math.min(1.2, Math.max(0.7, Math.sqrt(u / 84)))
 
 export interface Renderer {
   draw(ctx: CanvasRenderingContext2D, w: World, dpr: number, pal: CritterPalette): void
@@ -68,17 +85,16 @@ export function createRenderer(): Renderer {
 
   return {
     draw(ctx, w, dpr, pal) {
-      const cw = ctx.canvas.width
-      const ch = ctx.canvas.height
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, cw, ch)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.setTransform(dpr, 0, 0, dpr, -w.ox * dpr, -w.oy * dpr)
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       const need = (w.silk.threads.length + 2) * N * 2
       if (pts.length < need) pts = new Float32Array(need * 2)
       const light = lightGradient(ctx, w, pal)
-      for (const web of w.silk.webs) drawWeb(ctx, web, w, pal, light)
+      for (const web of w.silk.webs) {
+        if (web.cx + web.r < w.ox || web.cx - web.r > w.ox + w.width || web.cy + web.r < w.oy || web.cy - web.r > w.oy + w.height) continue
+        drawWeb(ctx, web, w, pal, light)
+      }
       drawThreads(ctx, w, pal, light, pts)
       drawCritter(ctx, w, pal, getSprites(w, dpr, pal))
     },
@@ -90,7 +106,7 @@ export function createRenderer(): Renderer {
   }
 }
 
-function lightGradient(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalette) {
+export function lightGradient(ctx: CanvasRenderingContext2D, w: { light: Light; walker: { u: number } }, pal: CritterPalette) {
   const { x, y, k } = w.light
   const r = Math.max(140, 3.4 * w.walker.u)
   const g = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -108,9 +124,17 @@ function drawThreads(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalett
   const time = w.time
   const T = s.threads
   const alphas: number[] = []
-  // sample every thread once
+  const vx0 = w.ox - 40
+  const vx1 = w.ox + w.width + 40
+  const vy0 = w.oy - 40
+  const vy1 = w.oy + w.height + 40
+  // sample every thread once (threads entirely off screen are skipped: alpha 0 keeps them out of every path)
   for (let i = 0; i < T.length; i++) {
     const t = T[i]
+    if (Math.max(t.ax, t.bx) < vx0 || Math.min(t.ax, t.bx) > vx1 || Math.max(t.ay, t.by) + 0.05 * Math.abs(t.bx - t.ax) < vy0 || Math.min(t.ay, t.by) > vy1) {
+      alphas.push(0)
+      continue
+    }
     const g = t.grow < 1 ? 1 - (1 - t.grow) ** 3 : 1
     const bx = t.ax + (t.bx - t.ax) * g
     const by = t.ay + (t.by - t.ay) * g
@@ -138,7 +162,7 @@ function drawThreads(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalett
   let live = 0
   const sp = w.spin
   if (w.rappel) {
-    catenary(w.rappel.x0, -2, sp.x, sp.y, 0, N, pts, T.length * N * 2)
+    catenary(w.rappel.x0, w.rappel.topY, sp.x, sp.y, 0, N, pts, T.length * N * 2)
     live = 1
   } else if (s.anchor && Math.hypot(sp.x - s.anchor.x, sp.y - s.anchor.y) > 2) {
     catenary(s.anchor.x, s.anchor.y, sp.x, sp.y, 0.008, N, pts, T.length * N * 2)
@@ -155,16 +179,17 @@ function drawThreads(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalett
     }
   }
   const base = 0.62
+  const sw = silkWidth(w.walker.u)
   for (let level = 1; level <= 5; level++) {
     path((i) => (i < T.length ? Math.ceil(alphas[i] * 5) === level : level === 5))
-    ctx.lineWidth = level >= 4 ? 0.95 : 0.75
+    ctx.lineWidth = (level >= 4 ? 0.95 : 0.75) * sw
     ctx.strokeStyle = rgba(pal.bone, (base * level) / 5)
     ctx.stroke()
   }
   // light catch: where the lantern is closest, the thread is perpendicular to it: that is where it shines
   path((i) => (i < T.length ? alphas[i] > 0.2 : true))
   ctx.strokeStyle = light
-  ctx.lineWidth = 1.1
+  ctx.lineWidth = 1.1 * sw
   ctx.stroke()
   // attachment discs
   ctx.beginPath()
@@ -200,7 +225,7 @@ let seg = new Float32Array(64) // per leg: hip, knee, ankle, foot (x,y)
 let hts = new Float32Array(32) // per leg: heights of those points above the page
 
 /** Tapered outline of leg i (joints at seg, half-widths hw), optionally projected by height (shadow). */
-function limb(ctx: CanvasRenderingContext2D, P: Float32Array, Hh: Float32Array | null, i: number, hw: number[], k: number, sx: number, sy: number) {
+export function limb(ctx: CanvasRenderingContext2D, P: Float32Array, Hh: Float32Array | null, i: number, hw: number[], k: number, sx: number, sy: number) {
   const o = i * 8
   const px = (j: number) => P[o + j * 2] + (Hh ? sx * Hh[i * 4 + j] : 0)
   const py = (j: number) => P[o + j * 2 + 1] + (Hh ? sy * Hh[i * 4 + j] : 0)
@@ -241,7 +266,7 @@ function limb(ctx: CanvasRenderingContext2D, P: Float32Array, Hh: Float32Array |
 }
 
 /** Centre lines of every leg, offset towards (dx,dy) by `k` × half-width: used for highlight and rim. */
-function spine(ctx: CanvasRenderingContext2D, P: Float32Array, n: number, hw: number[], dx: number, dy: number, k: number) {
+export function spine(ctx: CanvasRenderingContext2D, P: Float32Array, n: number, hw: number[], dx: number, dy: number, k: number) {
   ctx.beginPath()
   for (let i = 0; i < n; i++) {
     const o = i * 8
@@ -281,12 +306,13 @@ function drawWeb(ctx: CanvasRenderingContext2D, web: Web, w: World, pal: Critter
     ctx.moveTo(X(R[a * 2]), Y(R[a * 2], R[a * 2 + 1]))
     ctx.lineTo(X(R[b * 2]), Y(R[b * 2], R[b * 2 + 1]))
   }
-  ctx.lineWidth = 0.8
+  const sw = silkWidth(w.walker.u)
+  ctx.lineWidth = 0.8 * sw
   ctx.strokeStyle = rgba(pal.bone, 0.5 * fade)
   ctx.stroke()
   ctx.strokeStyle = light
   ctx.globalAlpha = fade
-  ctx.lineWidth = 1
+  ctx.lineWidth = sw
   ctx.stroke()
   ctx.globalAlpha = 1
 
@@ -307,12 +333,12 @@ function drawWeb(ctx: CanvasRenderingContext2D, web: Web, w: World, pal: Critter
       else ctx.moveTo(X(x), Y(x, y))
       pen = true
     }
-    ctx.lineWidth = 0.65
+    ctx.lineWidth = 0.65 * sw
     ctx.strokeStyle = rgba(pal.bone, 0.4 * fade)
     ctx.stroke()
     ctx.strokeStyle = light
     ctx.globalAlpha = fade
-    ctx.lineWidth = 0.9
+    ctx.lineWidth = 0.9 * sw
     ctx.stroke()
     // dew: beads on the sticky spiral, visible only where the lantern reaches
     ctx.beginPath()
@@ -510,16 +536,16 @@ function drawCritter(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalett
   const acx = ox + Math.cos(aRot) * A.x * u
   const acy = oy + Math.sin(aRot) * A.x * u
   stamp(ctx, sp.abdomen, sp.aHalf, acx, acy, aRot, zs * breathe)
-  gloss(ctx, w, pal, acx, acy, A.rx * u * zs * breathe, A.ry * u * zs * breathe, aRot, 1)
+  gloss(ctx, w.light, u, pal, acx, acy, A.rx * u * zs * breathe, A.ry * u * zs * breathe, aRot, 1)
 
   // ── cephalothorax ──
   const hcx = ox + c * H.x * u
   const hcy = oy + s * H.x * u
   stamp(ctx, sp.head, sp.hHalf, hcx, hcy, b.heading, zs)
-  gloss(ctx, w, pal, hcx, hcy, H.rx * u * zs, H.ry * u * zs, b.heading, 0.6)
+  gloss(ctx, w.light, u, pal, hcx, hcy, H.rx * u * zs, H.ry * u * zs, b.heading, 0.6)
 }
 
-function stamp(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, half: number, x: number, y: number, rot: number, k: number) {
+export function stamp(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, half: number, x: number, y: number, rot: number, k: number) {
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
@@ -529,12 +555,11 @@ function stamp(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, half: numb
 }
 
 /** Gloss that follows the lantern + a violet rim on the far side from the key light. */
-function gloss(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalette, cx: number, cy: number, rx: number, ry: number, rot: number, strength: number) {
-  const L = w.light
+export function gloss(ctx: CanvasRenderingContext2D, L: Light, u: number, pal: CritterPalette, cx: number, cy: number, rx: number, ry: number, rot: number, strength: number) {
   let dx = L.x - cx
   let dy = L.y - cy
   const d = Math.hypot(dx, dy) || 1
-  const near = L.k * Math.max(0, 1 - d / (7 * w.walker.u))
+  const near = L.k * Math.max(0, 1 - d / (7 * u))
   dx = (dx / d) * near + -0.55 * (1 - near)
   dy = (dy / d) * near + -0.75 * (1 - near)
   const hx = cx + dx * rx * 0.42
@@ -574,7 +599,7 @@ function gloss(ctx: CanvasRenderingContext2D, w: World, pal: CritterPalette, cx:
 
 // ───────────── sprites (painted once per scale / dpr / theme) ─────────────
 
-function canvasOf(sizeCss: number, dpr: number) {
+export function canvasOf(sizeCss: number, dpr: number) {
   const c = document.createElement('canvas')
   c.width = c.height = Math.max(2, Math.ceil(sizeCss * dpr))
   const x = c.getContext('2d')!

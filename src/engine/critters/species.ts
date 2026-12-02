@@ -30,6 +30,8 @@ export interface GaitSpec {
   stepHeight: number
   kneeHeight: number
   bodyHeight: number
+  /** how far a raised knee bulges sideways in the top view, per px of knee height (default 0.32; lizards splay) */
+  kneeBulge?: number
 }
 
 export interface MotionSpec {
@@ -139,4 +141,82 @@ export const SPIDER: SpeciesConfig = {
     flinchRadius: 2.3,
   },
   silk: { spinneret: -0.74, pinEvery: [1.1, 2.6], webRadius: [1.5, 2.1], spinTime: 2.6, restBeforeSpin: 1.5 },
+}
+
+/**
+ * A cockroach: flat, glossy, fast. Six legs in the alternating tripod gait (R1 L2 R3 | L1 R2 L3), long hind legs,
+ * the front pair reaching forward. Scurries in bursts, flees a fast cursor and slips under page elements.
+ */
+export const ROACH: SpeciesConfig = {
+  id: 'roach',
+  unit: 40,
+  head: { x: 0.5, rx: 0.08, ry: 0.09 },
+  abdomen: { x: -0.12, rx: 0.43, ry: 0.2 },
+  legs: [
+    ...legPair([0.3, 0.1], 34, 0.56, { bentness: 1.28, upperFrac: 0.46, group: 0, front: true, origin: [0.22, 0] }),
+    ...legPair([0.16, 0.13], 82, 0.6, { bentness: 1.3, upperFrac: 0.46, group: 1, front: false, origin: [0.08, 0] }),
+    ...legPair([0.03, 0.12], 132, 0.86, { bentness: 1.22, upperFrac: 0.5, group: 0, front: false, origin: [-0.02, 0] }),
+  ],
+  gait: { stepThreshold: 0.2, swingTime: [0.045, 0.11], stepHeight: 0.1, kneeHeight: 0.22, bodyHeight: 0.09, kneeBulge: 0.5 },
+  motion: { chaseSpeed: 10, wanderSpeed: 7.5, fleeSpeed: 17, accel: 120, turnRate: 13, standoff: 3, flinchSpeed: 13, flinchRadius: 4.2 },
+}
+
+/**
+ * A gecko-like night lizard: four splayed legs in the diagonal-pair trot (RF LH | LF RH), knees and elbows held out
+ * to the side. The body frame is the trunk; the drawing bends the spine into an S with the gait and trails the tail.
+ */
+export const GECKO: SpeciesConfig = {
+  id: 'gecko',
+  unit: 58,
+  head: { x: 0.66, rx: 0.19, ry: 0.15 },
+  abdomen: { x: -0.02, rx: 0.42, ry: 0.15 },
+  legs: [
+    ...legPair([0.33, 0.08], 54, 0.42, { bentness: 1.14, upperFrac: 0.47, group: 0, front: true, origin: [0.33, 0] }),
+    ...legPair([-0.33, 0.08], 126, 0.44, { bentness: 1.14, upperFrac: 0.47, group: 1, front: false, origin: [-0.33, 0] }),
+  ],
+  gait: { stepThreshold: 0.2, swingTime: [0.1, 0.22], stepHeight: 0.08, kneeHeight: 0.15, bodyHeight: 0.07, kneeBulge: 0.85 },
+  motion: { chaseSpeed: 5.5, wanderSpeed: 2.8, fleeSpeed: 13, accel: 45, turnRate: 6.5, standoff: 3, flinchSpeed: 15, flinchRadius: 3.6 },
+}
+
+/** A segmented crawler: plates that follow the head, a leg pair per plate, the legs rippling in a travelling wave. */
+export interface ChainSpec {
+  id: string
+  /** px per unit at scale 1 */
+  unit: number
+  segments: number
+  /** distance between plate centres (units) */
+  spacing: number
+  /** plate half-width (units) */
+  width: number
+  leg: {
+    /** hip: lateral offset from the axis (units) */
+    hip: number
+    /** resting foot: lateral offset, and how far ahead of the plate centre (units) */
+    out: number
+    ahead: number
+    upper: number
+    lower: number
+  }
+  gait: {
+    /** travel per leg cycle (units) */
+    stride: number
+    /** fraction of the cycle a foot spends in the air */
+    duty: number
+    /** phase lag per segment (cycles): the wave runs from tail to head when positive */
+    wave: number
+    stepHeight: number
+    bodyHeight: number
+  }
+  motion: { speed: number; fastSpeed: number; accel: number; turnRate: number }
+}
+
+export const CENTIPEDE: ChainSpec = {
+  id: 'centipede',
+  unit: 50,
+  segments: 17,
+  spacing: 0.17,
+  width: 0.11,
+  leg: { hip: 0.09, out: 0.34, ahead: 0.02, upper: 0.17, lower: 0.25 },
+  gait: { stride: 0.42, duty: 0.4, wave: 0.115, stepHeight: 0.06, bodyHeight: 0.05 },
+  motion: { speed: 2.6, fastSpeed: 6.5, accel: 18, turnRate: 3.4 },
 }

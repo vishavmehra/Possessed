@@ -10,6 +10,8 @@ export interface Rect {
   y: number
   w: number
   h: number
+  /** stable identity of the page element it measures (threads pinned to it follow it, and go with it) */
+  id?: number
 }
 
 export interface Thread {
@@ -29,11 +31,18 @@ export interface Thread {
   /** pinned with an attachment disc at a / b */
   discA: boolean
   discB: boolean
+  /** id of the anchor element each end is pinned to (-1 = the bare wall / page) */
+  ra: number
+  rb: number
 }
+
+export type ThreadInit = Omit<Thread, 'sway' | 'swayV' | 'ra' | 'rb'> & { ra?: number; rb?: number }
 
 export interface Web {
   cx: number
   cy: number
+  /** nominal radius (culling) */
+  r: number
   /** radial end points relative to the centre (x,y pairs) */
   radials: Float32Array
   /** capture spiral points relative to the centre, laid outside → in */
@@ -55,6 +64,8 @@ export interface Silk {
   maxWebs: number
   /** where the trailing dragline is currently attached (null = not yet) */
   anchor: { x: number; y: number } | null
+  /** anchor element id the live dragline starts on (-1 = wall) */
+  anchorRef: number
   travel: number
   nextPin: number
   /** per anchor rect: was the spinneret inside it last step */
@@ -66,7 +77,7 @@ export const WEB_LIFE = 48
 const FADE_OUT = 3.5
 
 export function createSilk(maxThreads: number, maxWebs: number): Silk {
-  return { threads: [], webs: [], maxThreads: Math.max(1, Math.floor(maxThreads)), maxWebs: Math.max(0, Math.floor(maxWebs)), anchor: null, travel: 0, nextPin: 0, inside: [] }
+  return { threads: [], webs: [], maxThreads: Math.max(1, Math.floor(maxThreads)), maxWebs: Math.max(0, Math.floor(maxWebs)), anchor: null, anchorRef: -1, travel: 0, nextPin: 0, inside: [] }
 }
 
 /** Visible strength 0..1 of a thread/web at `time` (fade in, fade out at end of life). */
@@ -76,8 +87,8 @@ export function silkAlpha(born: number, life: number, time: number) {
   return Math.max(0, Math.min(1, age / 0.25, (life - age) / FADE_OUT))
 }
 
-export function addThread(silk: Silk, t: Omit<Thread, 'sway' | 'swayV'>): Thread {
-  const th: Thread = { ...t, sway: 0, swayV: 0 }
+export function addThread(silk: Silk, t: ThreadInit): Thread {
+  const th: Thread = { ra: -1, rb: -1, ...t, sway: 0, swayV: 0 }
   while (silk.threads.length >= silk.maxThreads) silk.threads.shift()
   silk.threads.push(th)
   // start retiring the oldest well before the hard cap so eviction never pops visibly
@@ -190,7 +201,7 @@ export function trailDragline(silk: Silk, px: number, py: number, qx: number, qy
     if (now !== silk.inside[i]) {
       silk.inside[i] = now
       const hit = crossRect(px, py, qx, qy, rects[i])
-      if (hit && Math.hypot(hit.x - silk.anchor.x, hit.y - silk.anchor.y) > minGap) pin(silk, hit.x, hit.y, rng, time, pinEvery, true)
+      if (hit && Math.hypot(hit.x - silk.anchor.x, hit.y - silk.anchor.y) > minGap) pin(silk, hit.x, hit.y, rng, time, pinEvery, true, rects[i].id ?? -1)
     }
   }
   silk.travel += Math.hypot(qx - px, qy - py)
@@ -198,19 +209,20 @@ export function trailDragline(silk: Silk, px: number, py: number, qx: number, qy
 }
 
 /** Attach the dragline here: the hanging segment becomes a thread and a new one starts. */
-export function pin(silk: Silk, x: number, y: number, rng: Rng, time: number, pinEvery: readonly [number, number], disc: boolean) {
+export function pin(silk: Silk, x: number, y: number, rng: Rng, time: number, pinEvery: readonly [number, number], disc: boolean, ref = -1) {
   const a = silk.anchor
   if (a) {
-    addThread(silk, { ax: a.x, ay: a.y, bx: x, by: y, slack: range(rng, 0.012, 0.05), born: time, life: range(rng, THREAD_LIFE[0], THREAD_LIFE[1]), grow: 1, discA: true, discB: disc })
+    addThread(silk, { ax: a.x, ay: a.y, bx: x, by: y, slack: range(rng, 0.012, 0.05), born: time, life: range(rng, THREAD_LIFE[0], THREAD_LIFE[1]), grow: 1, discA: true, discB: disc, ra: silk.anchorRef, rb: ref })
   }
   silk.anchor = { x, y }
+  silk.anchorRef = ref
   silk.travel = 0
   silk.nextPin = range(rng, pinEvery[0], pinEvery[1])
 }
 
 /** Closest point on the border of any rect within `maxDist` of (x,y), excluding rects containing it. */
-export function nearestEdge(rects: readonly Rect[], x: number, y: number, maxDist: number, rng: Rng): { x: number; y: number } | null {
-  let best: { x: number; y: number } | null = null
+export function nearestEdge(rects: readonly Rect[], x: number, y: number, maxDist: number, rng: Rng): { x: number; y: number; id: number } | null {
+  let best: { x: number; y: number; id: number } | null = null
   let bestD = maxDist
   for (const r of rects) {
     if (inRect(r, x, y)) continue
@@ -223,7 +235,7 @@ export function nearestEdge(rects: readonly Rect[], x: number, y: number, maxDis
       if (cy === r.y || cy === r.y + r.h) cx = Math.max(r.x, Math.min(r.x + r.w, cx + j * r.w))
       else cy = Math.max(r.y, Math.min(r.y + r.h, cy + j * r.h))
       bestD = d
-      best = { x: cx, y: cy }
+      best = { x: cx, y: cy, id: r.id ?? -1 }
     }
   }
   return best
@@ -288,7 +300,7 @@ export function makeWeb(cx: number, cy: number, radius: number, rng: Rng, rects:
     spiral[p] = pts[pts.length - 2 - p]
     spiral[p + 1] = pts[pts.length - 1 - p]
   }
-  return { cx, cy, radials, spiral, born: time, life: WEB_LIFE, progress: 0, building: true, sway: 0, swayV: 0 }
+  return { cx, cy, r: radius * 1.1, radials, spiral, born: time, life: WEB_LIFE, progress: 0, building: true, sway: 0, swayV: 0 }
 }
 
 export function addWeb(silk: Silk, web: Web) {
@@ -362,5 +374,75 @@ export function stepSilk(silk: Silk, dt: number, time: number, kx: number, kvx: 
     if (pluck && Math.hypot(kx - w.cx, ky - w.cy) < reach * 2.2) w.swayV += Math.min(0.08, ks / 30000)
     w.swayV += (-w.sway * 45 - w.swayV * 3.2) * dt
     w.sway = Math.max(-0.12, Math.min(0.12, w.sway + w.swayV * dt))
+  }
+}
+
+// ───────────── page anchors that move, vanish or scroll away ─────────────
+
+/**
+ * The anchor elements were re-measured (`prev` → `next`, matched by id). Every thread end pinned to an element
+ * follows it (same relative spot on its box, so a resized element keeps its silk on its border); a thread pinned
+ * to an element that is gone goes with it. The live dragline start is released to the wall instead.
+ */
+export function reanchorSilk(silk: Silk, prev: readonly Rect[], next: readonly Rect[]) {
+  const before = new Map<number, Rect>()
+  for (const r of prev) if (r.id !== undefined) before.set(r.id, r)
+  const after = new Map<number, Rect>()
+  for (const r of next) if (r.id !== undefined) after.set(r.id, r)
+  const move = (ref: number, x: number, y: number, out: { x: number; y: number }) => {
+    const a = before.get(ref)
+    const b = after.get(ref)!
+    out.x = a && a.w > 0 ? b.x + ((x - a.x) / a.w) * b.w : x
+    out.y = a && a.h > 0 ? b.y + ((y - a.y) / a.h) * b.h : y
+  }
+  const p = { x: 0, y: 0 }
+  for (let i = silk.threads.length - 1; i >= 0; i--) {
+    const t = silk.threads[i]
+    if ((t.ra >= 0 && !after.has(t.ra)) || (t.rb >= 0 && !after.has(t.rb))) {
+      silk.threads.splice(i, 1)
+      continue
+    }
+    if (t.ra >= 0) {
+      move(t.ra, t.ax, t.ay, p)
+      t.ax = p.x
+      t.ay = p.y
+    }
+    if (t.rb >= 0) {
+      move(t.rb, t.bx, t.by, p)
+      t.bx = p.x
+      t.by = p.y
+    }
+  }
+  if (silk.anchor && silk.anchorRef >= 0) {
+    if (after.has(silk.anchorRef)) move(silk.anchorRef, silk.anchor.x, silk.anchor.y, silk.anchor)
+    else silk.anchorRef = -1
+  }
+}
+
+/** How far (px) a box lies outside `view` (0 when they overlap). */
+export function outside(view: Rect, x0: number, y0: number, x1: number, y1: number) {
+  const dx = Math.max(view.x - x1, x0 - (view.x + view.w), 0)
+  const dy = Math.max(view.y - y1, y0 - (view.y + view.h), 0)
+  return Math.max(dx, dy)
+}
+
+/**
+ * Silk that has scrolled far out of the viewport is recycled: beyond half a screen it starts fading (so it is
+ * gone by the time anyone scrolls back), beyond a screen and a half it is removed outright.
+ */
+export function cullSilk(silk: Silk, view: Rect, time: number) {
+  const fadeAt = view.h * 0.5
+  const dropAt = view.h * 1.5
+  for (let i = silk.threads.length - 1; i >= 0; i--) {
+    const t = silk.threads[i]
+    const d = outside(view, Math.min(t.ax, t.bx), Math.min(t.ay, t.by), Math.max(t.ax, t.bx), Math.max(t.ay, t.by) + 0.05 * Math.abs(t.bx - t.ax))
+    if (d > dropAt) silk.threads.splice(i, 1)
+    else if (d > fadeAt) t.life = Math.min(t.life, time - t.born + FADE_OUT)
+  }
+  for (let i = silk.webs.length - 1; i >= 0; i--) {
+    const w = silk.webs[i]
+    const d = outside(view, w.cx - w.r, w.cy - w.r, w.cx + w.r, w.cy + w.r)
+    if (d > dropAt) silk.webs.splice(i, 1)
+    else if (d > fadeAt && Number.isFinite(w.life)) w.life = Math.min(w.life, time - w.born + FADE_OUT)
   }
 }

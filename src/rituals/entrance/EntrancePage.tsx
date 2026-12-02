@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { useMediaQuery } from '@/components/ui/hooks'
 import { useAmbience } from '@/engine/audio'
 import { useReducedMotion } from '@/state/session'
 import { HeroStatic, type HeroSlots, type IntroPhase } from './hero/HeroStatic'
@@ -32,7 +31,6 @@ const LIVE_GRACE_MS = 1500
  */
 export default function EntrancePage() {
   const reduced = useReducedMotion()
-  const desktop = useMediaQuery('(min-width: 1024px)')
   const online = useOnline()
   const [phase, setPhase] = useState<IntroPhase>(() => (reduced || readIntroSeen() ? 'done' : 'waiting'))
   const [doorMode, setDoorMode] = useState<'css' | 'glb'>('css')
@@ -102,20 +100,14 @@ export default function EntrancePage() {
         onSkip={skip}
         spider={
           showSpider && (
-            // last child of the hero section; pointer-events none, reads the pointer from the section
             <LiveBoundary fallback={null}>
               <Suspense fallback={null}>
-                {/* Her canvas fills its host and she wanders inside it, so the host is the keep-out rule: the arch
-                    beside the doorway, clear of the h1, the copy, the CTAs, the product, the caption and the specimen
-                    label (DESIGN §11, jury blocker 3). She reads the pointer from the host, so it takes pointer
-                    events; nothing interactive sits under it. Reduced motion draws one still frame in the same box. */}
-                <div
-                  aria-hidden
-                  data-spider-host
-                  className="absolute top-[19dvh] right-2 z-(--z-fx) h-[28dvh] w-[30%] lg:top-[37%] lg:right-4 lg:h-[34%] lg:w-[20%]"
-                >
-                  <SpiderHero scale={desktop ? 1.5 : 0.9} />
-                </div>
+                {/* One fixed full-window layer for the whole page (portalled to <body>, pointer-events none, z fx): she
+                    drops in on the door cue, roams the visible part of the page, follows the visitor down the rite and
+                    slings silk to [data-silk-anchor] in every section. [data-silk-avoid] (copy, the summon CTA, the
+                    product) is crossed in passing, never sat on (jury blocker 3). Cameo critters visit now and then.
+                    Reduced motion: one still in the clearest spot of the first screen, no cameos. CRITTERS.md */}
+                <SpiderHero viewport cameos />
               </Suspense>
             </LiveBoundary>
           )

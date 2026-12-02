@@ -50,7 +50,7 @@ export function HeroStatic({
   slots: RefObject<HeroSlots>
   online: boolean
   onSkip: () => void
-  /** the lazy spider overlay, rendered as the section's last child so her canvas fills the hero (CRITTERS.md) */
+  /** the lazy spider (a full-window layer portalled to <body>; mounted here so it follows the hero's lifecycle) */
   spider?: ReactNode
 }) {
   const s = slots.current
@@ -78,14 +78,14 @@ export function HeroStatic({
 
       {/* COPY: the huge line overlaps the stage edge; the creature stays pokeable through it */}
       <div className="pointer-events-none relative z-(--z-hud) -mt-16 flex flex-col px-(--gutter) pb-10 lg:mt-0 lg:min-h-dvh lg:max-w-[62rem] lg:justify-center lg:pt-24 lg:pb-24 [&>:not(h1)]:pointer-events-auto">
-        <h1 id="entrance-title" data-silk-anchor className="pointer-events-none font-display text-[clamp(2.6rem,11.2vw,3.25rem)] leading-[0.94] font-[760] tracking-[-0.035em] text-bone lg:text-[clamp(3rem,min(1.15rem+6.4vw,12.5vh),5.25rem)]">
+        <h1 id="entrance-title" data-silk-anchor data-silk-avoid className="pointer-events-none font-display text-[clamp(2.6rem,11.2vw,3.25rem)] leading-[0.94] font-[760] tracking-[-0.035em] text-bone lg:text-[clamp(3rem,min(1.15rem+6.4vw,12.5vh),5.25rem)]">
           {COPY.h1Lines.map((line, i) => (
             <span key={line} className={cn('block', i === 2 && 'text-violet')}>
               {line}
             </span>
           ))}
         </h1>
-        <p className="mt-5 max-w-[46ch] text-body text-ash lg:mt-8 lg:text-lead">{COPY.sub}</p>
+        <p data-silk-avoid className="mt-5 max-w-[46ch] text-body text-ash lg:mt-8 lg:text-lead">{COPY.sub}</p>
         {/* offline: said before the CTAs, so it is in the first viewport on phones too */}
         {!online && (
           <p role="status" className="mt-4 flex max-w-[46ch] items-start gap-2.5 rounded-panel border-2 border-candy/60 bg-crypt px-4 py-3 text-small text-bone">
@@ -97,6 +97,7 @@ export function HeroStatic({
           <StickerLink
             to="/summon"
             data-silk-anchor
+            data-silk-avoid
             size="lg"
             className="entrance-cta-ring w-full sm:w-auto"
             icon={<Sigil name="summon" size={22} />}
@@ -115,7 +116,7 @@ export function HeroStatic({
             {COPY.secondaryCta}
           </StickerLink>
         </div>
-        <p id="entrance-crypt-hint" className="mt-3 font-mono text-label text-ash uppercase tracking-label">
+        <p id="entrance-crypt-hint" data-silk-avoid className="mt-3 font-mono text-label text-ash uppercase tracking-label">
           {COPY.secondaryHint}
         </p>
         {/* opt-in guided run: desktop only here (the phone fold is spoken for); the closing band offers it everywhere */}
@@ -147,7 +148,7 @@ export function HeroStatic({
             />
           }
         >
-          <div className="hero-creature">
+          <div className="hero-creature" data-silk-avoid>
             <img
               src={HERO.cutout}
               width={HERO.size.w}

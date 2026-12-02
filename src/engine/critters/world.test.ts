@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { SPIDER } from './species'
-import { clearPointer, createWorld, pokePointer, poseStill, setAnchors, setPointer, stepWorld, type World } from './world'
+import { clearPointer, createWorld, pokePointer, poseStill, setAnchors, setAvoid, setPointer, setView, stepWorld, type World } from './world'
 
 const W = 900
 const H = 600
@@ -160,5 +160,90 @@ describe('critter world', () => {
     expect(w.silk.webs.length).toBe(2)
     expect(w.silk.webs.every((x) => x.progress === 1 && !x.building)).toBe(true)
     expect(w.walker.legs.every((l) => l.planted && Number.isFinite(l.kx))).toBe(true)
+  })
+})
+
+describe('critter world, viewport mode (the spider that roams the whole window)', () => {
+  const VW = 1440
+  const VH = 900
+  // a long page: anchors and keep-out boxes in every section
+  const PAGE_ANCHORS = Array.from({ length: 12 }, (_, i) => ({ x: 120 + (i % 3) * 420, y: 140 + i * 520, w: 340, h: 90, id: i + 1 }))
+  const PAGE_AVOID = Array.from({ length: 6 }, (_, i) => ({ x: 160, y: 300 + i * 1000, w: 520, h: 110, id: 100 + i }))
+  type Scroll = { at: number; to: number; drop: number }
+  const scrolls = fc.array(fc.record({ at: fc.integer({ min: 0, max: 3600 }), to: fc.integer({ min: 0, max: 5400 }), drop: fc.integer({ min: 0, max: 4095 }) }), { maxLength: 30 })
+
+  it('follows the view down and up the page, keeps silk bounded and only on live elements, never parks on copy', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 2 ** 31 - 1 }), scrolls, fc.integer({ min: 5, max: 140 }), (seed, evs: Scroll[], cap) => {
+        const w = createWorld({ species: SPIDER, width: VW, height: VH, seed, scale: 1.6, maxThreads: cap, viewport: true })
+        let anchors = PAGE_ANCHORS
+        setAnchors(w, anchors)
+        setAvoid(w, PAGE_AVOID)
+        const sorted = [...evs].sort((a, b) => a.at - b.at)
+        let k = 0
+        let parked = 0
+        const total = 240 * 24
+        for (let i = 0; i < total; i++) {
+          while (k < sorted.length && sorted[k].at === i) {
+            const e = sorted[k++]
+            setView(w, 0, e.to, VW, VH)
+            // lazy sections come and go: some anchor elements vanish
+            anchors = PAGE_ANCHORS.filter((a) => !((e.drop >> (a.id - 1)) & 1) || a.id < 3)
+            setAnchors(w, anchors)
+          }
+          stepWorld(w)
+          const b = w.walker.body
+          const at = `t=${w.time.toFixed(2)} mode=${w.mode}`
+          check(Number.isFinite(b.x) && Number.isFinite(b.y), `body not finite ${at}`)
+          check(b.x >= w.ox && b.x <= w.ox + w.width, `left the window sideways ${at}`)
+          check(w.silk.threads.length <= cap, `threads over cap ${at}`)
+          const live = new Set(anchors.map((a) => a.id))
+          for (const t of w.silk.threads) check((t.ra === -1 || live.has(t.ra)) && (t.rb === -1 || live.has(t.rb)), `thread on a removed element ${at}`)
+          // never sits on a keep-out box for long
+          const onCopy = PAGE_AVOID.some((r) => b.x > r.x && b.x < r.x + r.w && b.y > r.y && b.y < r.y + r.h)
+          parked = onCopy && (w.mode === 'rest' || w.mode === 'spin') ? parked + 1 : 0
+          check(parked < 240 * 1.2, `parked on copy ${at}`)
+        }
+        // the scrolling stopped at least 9 s ago: she is back in the view
+        const b = w.walker.body
+        const u = w.walker.u
+        expect(b.y).toBeGreaterThanOrEqual(w.oy - 0.25 * u)
+        expect(b.y).toBeLessThanOrEqual(w.oy + w.height + 0.25 * u)
+      }),
+      { numRuns: 12 },
+    )
+  })
+
+  it('rappels down on a thread from where she was when the visitor jumps far down the page', () => {
+    const w = createWorld({ species: SPIDER, width: VW, height: VH, seed: 4, scale: 1.6, viewport: true, intro: false })
+    setAnchors(w, PAGE_ANCHORS)
+    setAvoid(w, PAGE_AVOID)
+    for (let i = 0; i < 240; i++) stepWorld(w)
+    const was = w.walker.body.y
+    setView(w, 0, 3000, VW, VH)
+    stepWorld(w)
+    expect(w.mode).toBe('rappel')
+    const top = w.rappel!.topY
+    expect(top).toBeCloseTo(Math.max(was, 3000 - 1.5 * VH), 0)
+    for (let i = 0; i < 240 * 3; i++) stepWorld(w)
+    expect(w.mode).not.toBe('rappel')
+    expect(w.walker.body.y).toBeGreaterThan(3000)
+    expect(w.walker.body.y).toBeLessThan(3000 + VH)
+    // the drop line hangs from where she was
+    expect(w.silk.threads.some((t) => Math.abs(t.ay - top) < 1 && t.by > 3000)).toBe(true)
+  })
+
+  it('poses the reduced-motion still off every keep-out box', () => {
+    const w = createWorld({ species: SPIDER, width: VW, height: VH, seed: 5, scale: 1.6, viewport: true, intro: false })
+    const hero = [
+      { x: 60, y: 160, w: 760, h: 300, id: 1 },
+      { x: 60, y: 520, w: 320, h: 64, id: 2 },
+    ]
+    setAnchors(w, hero)
+    setAvoid(w, [{ x: 900, y: 200, w: 380, h: 560, id: 9 }])
+    poseStill(w)
+    const b = w.walker.body
+    for (const r of [...hero, { x: 900, y: 200, w: 380, h: 560 }]) expect(b.x > r.x && b.x < r.x + r.w && b.y > r.y && b.y < r.y + r.h).toBe(false)
+    expect(w.silk.webs.length).toBe(2)
   })
 })

@@ -55,12 +55,12 @@ export function BeatFrame({
   const copy = (
     <>
       <Sigil name={id as SigilName} size={40} strokeWidth={1.5} className="text-violet" />
-      <h2 id={`rite-${id}-title`} tabIndex={-1} className="mt-4 font-display text-title text-bone outline-none focus-visible:underline focus-visible:decoration-ecto focus-visible:underline-offset-8">
+      <h2 id={`rite-${id}-title`} data-silk-anchor tabIndex={-1} className="mt-4 font-display text-title text-bone outline-none focus-visible:underline focus-visible:decoration-ecto focus-visible:underline-offset-8">
         {title}
       </h2>
-      <p className="mt-3 max-w-[40ch] text-lead text-ash">{lead}</p>
-      <p className="mt-4 max-w-[48ch] font-mono text-label text-ash uppercase tracking-label">{fact}</p>
-      <StickerLink to={to} variant="ghost" size="sm" className="mt-6 coarse:min-h-11" trailingIcon={<ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />}>
+      <p data-silk-avoid className="mt-3 max-w-[40ch] text-lead text-ash">{lead}</p>
+      <p data-silk-avoid className="mt-4 max-w-[48ch] font-mono text-label text-ash uppercase tracking-label">{fact}</p>
+      <StickerLink to={to} data-silk-anchor variant="ghost" size="sm" className="mt-6 coarse:min-h-11" trailingIcon={<ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />}>
         {link}
       </StickerLink>
     </>

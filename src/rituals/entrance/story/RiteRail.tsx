@@ -18,7 +18,7 @@ export function RiteRail({ active, onJump }: { active: RitualId | null; onJump: 
   const index = active ? STEPS.findIndex((s) => s.id === active) : -1
   return (
     <nav aria-label={COPY.rail} className="hidden lg:block">
-      <div className="sticky top-28">
+      <div data-silk-avoid className="sticky top-28">
         <span aria-hidden className="absolute top-[1.375rem] bottom-[1.375rem] left-[1.375rem] w-px bg-rune" />
         <span
           aria-hidden

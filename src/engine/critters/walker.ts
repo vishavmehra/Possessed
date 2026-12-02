@@ -224,7 +224,7 @@ function solveLegs(w: Walker) {
       dy = Math.sin(w.body.heading)
     }
     const ik = solveTwoBone(0, hipZ, d, leg.lift, leg.upper, leg.lower, 1, leg.ik)
-    const lat = Math.max(0, ik.ky) * KNEE_BULGE * leg.bend
+    const lat = Math.max(0, ik.ky) * (w.species.gait.kneeBulge ?? KNEE_BULGE) * leg.bend
     leg.kx = leg.hx + dx * ik.kx - dy * lat
     leg.ky = leg.hy + dy * ik.kx + dx * lat
     leg.kz = ik.ky
