@@ -96,6 +96,11 @@ export interface CryptState {
    */
   removeProduct: (id: string, opts?: { cascade?: boolean }) => Promise<RemoveProductResult>
   getCreature: (id: string) => { creature: Creature; product: Product } | null
+  /**
+   * Stores ready-made records (the Judge's Lab pack) that are not stored yet, keeping their own ids and timestamps.
+   * Records already present are left as they are, so importing twice never duplicates or overwrites an edit.
+   */
+  importRecords: (products: Product[], creatures: Creature[]) => Promise<{ products: number; creatures: number }>
 }
 
 export const selectCreatedCreatureCount = (s: CryptState) => s.createdCreatureCount
@@ -184,6 +189,23 @@ export function createCryptStore(storage: CryptStorage, onRemoved?: (creatureIds
         return { products, creatures: s.creatures.filter((c) => !gone.has(c.id)) }
       })
       return result
+    },
+
+    importRecords: async (products, creatures) => {
+      const added = await storage.transaction(async () => {
+        const haveP = new Set((await storage.allProducts()).map((p) => p.id))
+        const haveC = new Set((await storage.allCreatures()).map((c) => c.id))
+        const ps = products.filter((p) => !haveP.has(p.id))
+        const cs = creatures.filter((c) => !haveC.has(c.id))
+        await storage.putProducts(ps)
+        await storage.putCreatures(cs)
+        return { ps, cs }
+      })
+      set((s) => ({
+        products: { ...s.products, ...Object.fromEntries(added.ps.map((p) => [p.id, p])) },
+        creatures: [...s.creatures, ...added.cs.filter((c) => !s.creatures.some((x) => x.id === c.id))],
+      }))
+      return { products: added.ps.length, creatures: added.cs.length }
     },
 
     getCreature: (id) => {

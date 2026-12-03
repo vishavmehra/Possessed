@@ -6,6 +6,8 @@
  *   GET  /auth/google/callback               302 back to returnTo with ?auth=signed-in | ?auth=error&reason=..., sets the session
  *   GET  /auth/me                            { configured, signedIn, user?, reason? }
  *   POST /auth/logout                        deletes the session row, clears the cookie
+ *   POST /auth/judge {username, password}    signs in the fixed Kiroween judge (password = JUDGE_PASSWORD secret), same session
+ *   GET  /judge/pack                         the Judge's Lab pack (R2 judge/v1/pack.json), judge sessions only
  *
  * The session cookie carries 32 random bytes; D1 keeps only their SHA-256. No code, token, secret or email is ever
  * logged or put in a response body. Cookies only work when the site and /api share one origin. See docs/_handoff/AUTH.md.
@@ -15,14 +17,18 @@ import { looksLikeKey } from '../config'
 import type { RateSpec } from '../config'
 import type { D1Database, Env } from '../env'
 import { SpiritError } from '../errors'
-import { jsonResponse } from '../http'
+import { errorResponse, jsonResponse, readJsonBody } from '../http'
 import type { FetchLike } from '../providers/types'
+import { safeEqual } from '../whispers'
 
 export const AUTH_RATE = {
   auth_start: { capacity: 10, refillPerSec: 10 / 60 },
   auth_callback: { capacity: 10, refillPerSec: 10 / 60 },
   auth_me: { capacity: 60, refillPerSec: 1 },
   auth_logout: { capacity: 10, refillPerSec: 0.2 },
+  /** the judge password is public (README): this only keeps scripts off D1. 5 tries, then 1 per 12 s */
+  auth_judge: { capacity: 5, refillPerSec: 5 / 60 },
+  judge_pack: { capacity: 10, refillPerSec: 10 / 60 },
 } satisfies Record<string, RateSpec>
 type AuthRateClass = keyof typeof AUTH_RATE
 
@@ -31,7 +37,15 @@ const ROUTES: Record<string, { method: 'GET' | 'POST'; klass: AuthRateClass }> =
   '/auth/google/callback': { method: 'GET', klass: 'auth_callback' },
   '/auth/me': { method: 'GET', klass: 'auth_me' },
   '/auth/logout': { method: 'POST', klass: 'auth_logout' },
+  '/auth/judge': { method: 'POST', klass: 'auth_judge' },
 }
+
+/** The one judge account: a fixed identity in the users table (a Google `sub` is all digits, so this never collides). */
+export const JUDGE_USERNAME = 'judge'
+export const JUDGE_SUB = 'judge:kiroween'
+const JUDGE_NAME = 'Kiroween Judge'
+/** R2 key (REELS bucket) of the Judge's Lab pack; the owner uploads it with wrangler (docs/_handoff/AUTH.md) */
+export const JUDGE_PACK_KEY = 'judge/v1/pack.json'
 
 export const SESSION_TTL_MS = 30 * 86_400_000
 /** a rolling session is pushed forward at most once a day (one D1 write per user per day, not per request) */
@@ -52,6 +66,8 @@ export interface AuthUser {
   name: string | null
   email: string | null
   avatarUrl: string | null
+  /** only the judge account carries a role; optional so older clients still parse */
+  role?: 'judge'
 }
 export type AuthUnavailableReason = 'missing_google_credentials' | 'missing_database'
 export interface AuthMe {
@@ -265,6 +281,8 @@ export async function handleAuth(req: Request, env: Env, path: string, url: URL,
     jsonResponse(body, 200, { ...deps.cors, 'x-request-id': deps.requestId, ...(cookie ? { 'set-cookie': cookie } : {}) })
 
   switch (path) {
+    case '/auth/judge':
+      return judge(req, env, cfg, deps, json)
     case '/auth/google/start':
       return { res: await start(url, cfg, deps.now()) }
     case '/auth/google/callback':
@@ -376,36 +394,130 @@ async function callback(url: URL, req: Request, cfg: AuthConfig, deps: AuthDeps)
   return { res: redirect(withQuery(back, { auth: 'signed-in' }), [clearState, serializeCookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000, cfg.secure)]) }
 }
 
-async function me(req: Request, cfg: AuthConfig, now: number, json: (b: AuthMe, cookie?: string) => Response): Promise<AuthResult> {
-  if (cfg.reason) return { res: json({ configured: false, signedIn: false, reason: cfg.reason }) }
+const DB_NOT_READY = 'The account database is not ready (apply the D1 migrations, see docs/_handoff/AUTH.md).'
+
+interface Session {
+  hash: string
+  token: string
+  expiresAt: number
+  userId: number
+  user: AuthUser
+}
+
+/** The live session behind the cookie, or null (an expired row is deleted on the way). Throws when D1 is not migrated. */
+async function sessionOf(req: Request, cfg: AuthConfig, now: number): Promise<Session | null> {
   const token = readCookie(req, SESSION_COOKIE, cfg.secure)
-  if (!token) return { res: json({ configured: true, signedIn: false }) }
-  const clear = serializeCookie(SESSION_COOKIE, '', 0, cfg.secure)
-  if (!TOKEN_RE.test(token)) return { res: json({ configured: true, signedIn: false }, clear) }
-  const db = cfg.db!
+  const db = cfg.db
+  if (!token || !TOKEN_RE.test(token) || !db) return null
   try {
     const hash = await sha256Hex(token)
     const row = await db
       .prepare(
-        `SELECT s.expires_at AS expiresAt, u.id AS userId, u.name AS name, u.email AS email, u.avatar_url AS avatarUrl
+        `SELECT s.expires_at AS expiresAt, u.id AS userId, u.google_sub AS sub, u.name AS name, u.email AS email, u.avatar_url AS avatarUrl
          FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
       )
       .bind(hash)
-      .first<{ expiresAt: number; userId: number; name: string | null; email: string | null; avatarUrl: string | null }>()
+      .first<{ expiresAt: number; userId: number; sub: string; name: string | null; email: string | null; avatarUrl: string | null }>()
     if (!row || row.expiresAt <= now) {
       if (row) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run()
-      return { res: json({ configured: true, signedIn: false }, clear) }
+      return null
     }
-    let cookie: string | undefined
-    if (SESSION_TTL_MS - (row.expiresAt - now) >= ROLL_AFTER_MS) {
-      await db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(now + SESSION_TTL_MS, hash).run()
-      await db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(now, row.userId).run()
-      cookie = serializeCookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000, cfg.secure)
-    }
-    return { res: json({ configured: true, signedIn: true, user: { name: row.name, email: row.email, avatarUrl: row.avatarUrl } }, cookie) }
+    const user: AuthUser = { name: row.name, email: row.email, avatarUrl: row.avatarUrl, ...(row.sub === JUDGE_SUB ? { role: 'judge' as const } : {}) }
+    return { hash, token, expiresAt: row.expiresAt, userId: row.userId, user }
   } catch {
-    throw new SpiritError('PROVIDER_UNAVAILABLE', 'The account database is not ready (apply the D1 migrations, see docs/_handoff/AUTH.md).')
+    throw new SpiritError('PROVIDER_UNAVAILABLE', DB_NOT_READY)
   }
+}
+
+/**
+ * `configured` speaks for Google sign-in only. A judge session needs nothing but D1, so it is reported even where Google is
+ * not set up (then `configured:false, signedIn:true` plus the reason).
+ */
+async function me(req: Request, cfg: AuthConfig, now: number, json: (b: AuthMe, cookie?: string) => Response): Promise<AuthResult> {
+  const out: AuthMe = cfg.reason ? { configured: false, signedIn: false, reason: cfg.reason } : { configured: true, signedIn: false }
+  if (!readCookie(req, SESSION_COOKIE, cfg.secure) || !cfg.db) return { res: json(out) }
+  const s = await sessionOf(req, cfg, now)
+  if (!s) return { res: json(out, serializeCookie(SESSION_COOKIE, '', 0, cfg.secure)) }
+  let cookie: string | undefined
+  if (SESSION_TTL_MS - (s.expiresAt - now) >= ROLL_AFTER_MS) {
+    try {
+      await cfg.db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(now + SESSION_TTL_MS, s.hash).run()
+      await cfg.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(now, s.userId).run()
+    } catch {
+      throw new SpiritError('PROVIDER_UNAVAILABLE', DB_NOT_READY)
+    }
+    cookie = serializeCookie(SESSION_COOKIE, s.token, SESSION_TTL_MS / 1000, cfg.secure)
+  }
+  return { res: json({ configured: !cfg.reason, signedIn: true, user: s.user, ...(cfg.reason ? { reason: cfg.reason } : {}) }, cookie) }
+}
+
+/**
+ * Judge sign-in. The README prints these credentials, so the account gets a visitor's rights plus read access to the
+ * Judge's Lab pack, nothing more. The password is the JUDGE_PASSWORD secret, compared in constant time.
+ */
+async function judge(req: Request, env: Env, cfg: AuthConfig, deps: AuthDeps, json: (b: { signedIn: true; user: AuthUser }, cookie?: string) => Response): Promise<AuthResult> {
+  const secret = env.JUDGE_PASSWORD?.trim()
+  if (!secret) {
+    throw new SpiritError('PROVIDER_UNAVAILABLE', 'Judge sign-in is not configured on this server: set the JUDGE_PASSWORD secret (see docs/_handoff/AUTH.md).', {
+      details: [{ path: 'reason', message: 'missing_judge_password' }],
+    })
+  }
+  if (!cfg.db) throw new SpiritError('PROVIDER_UNAVAILABLE', UNAVAILABLE_MESSAGE.missing_database, { details: [{ path: 'reason', message: 'missing_database' }] })
+  const body = (await readJsonBody(req, 2048)) as { username?: unknown; password?: unknown } | null
+  // trimmed (copied from the README), username case-insensitive (phone keyboards capitalise the first letter)
+  const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : ''
+  const password = typeof body?.password === 'string' ? body.password.trim() : ''
+  if (!username || !password || username.length > 64 || password.length > 256) throw new SpiritError('INVALID_INPUT', 'Enter the judge username and password.')
+  // both compares always run (no short circuit), so the timing does not tell which one failed
+  if (!(Number(safeEqual(username, JUDGE_USERNAME)) & Number(safeEqual(password, secret)))) {
+    return { res: errorResponse(new SpiritError('UNAUTHENTICATED', 'That username and password do not match.'), deps.requestId, deps.cors), errorCode: 'judge_wrong_credentials' }
+  }
+
+  const now = deps.now()
+  const token = randomToken()
+  try {
+    const row = await cfg.db
+      .prepare(
+        `INSERT INTO users (google_sub, name, email, avatar_url, created_at, last_seen_at) VALUES (?, ?, NULL, NULL, ?, ?)
+         ON CONFLICT (google_sub) DO UPDATE SET name = excluded.name, last_seen_at = excluded.last_seen_at
+         RETURNING id`,
+      )
+      .bind(JUDGE_SUB, JUDGE_NAME, now, now)
+      .first<{ id: number }>()
+    if (!row) throw new Error('empty upsert')
+    await cfg.db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256Hex(token), row.id, now, now + SESSION_TTL_MS).run()
+    await cfg.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run()
+  } catch {
+    throw new SpiritError('PROVIDER_UNAVAILABLE', DB_NOT_READY)
+  }
+  const user: AuthUser = { name: JUDGE_NAME, email: null, avatarUrl: null, role: 'judge' }
+  return { res: json({ signedIn: true, user }, serializeCookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000, cfg.secure)) }
+}
+
+/** GET /judge/pack: the Judge's Lab (R2 REELS, JUDGE_PACK_KEY) for a judge session. Anyone else gets 401. */
+export async function handleJudgePack(req: Request, env: Env, url: URL, deps: Omit<AuthDeps, 'fetchImpl'>): Promise<Response> {
+  if (req.method !== 'GET') throw new SpiritError('METHOD_NOT_ALLOWED', 'Use GET', { headers: { allow: 'GET, OPTIONS' } })
+  if (deps.rateLimit) {
+    const d = await deps.rateLimit('judge_pack', AUTH_RATE.judge_pack)
+    if (!d.allowed) throw new SpiritError('RATE_LIMITED', "Too many requests for the Judge's Lab. Please slow down.", { headers: { 'retry-after': String(d.retryAfterSec) } })
+  }
+  const cfg = loadAuthConfig(env, req, url)
+  if (!cfg.db) throw new SpiritError('PROVIDER_UNAVAILABLE', UNAVAILABLE_MESSAGE.missing_database)
+  const s = await sessionOf(req, cfg, deps.now())
+  if (s?.user.role !== 'judge') throw new SpiritError('UNAUTHENTICATED', "Sign in as the judge to open the Judge's Lab.")
+  if (!env.REELS) throw new SpiritError('PROVIDER_UNAVAILABLE', "The Judge's Lab needs the REELS R2 binding on this server.")
+  const obj = await env.REELS.get(JUDGE_PACK_KEY)
+  if (!obj) throw new SpiritError('NOT_FOUND', "The Judge's Lab has not been uploaded to this server yet.")
+  return new Response(obj.body, {
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      ...deps.cors,
+      'x-request-id': deps.requestId,
+    },
+  })
 }
 
 async function logout(req: Request, cfg: AuthConfig, json: (b: { signedIn: false }, cookie?: string) => Response): Promise<AuthResult> {

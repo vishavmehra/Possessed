@@ -102,8 +102,10 @@ jobs:
           name: dist
           path: dist
 
-      - name: Smoke journey (Entrance, Crypt)
-        run: npm run e2e -- --project=chromium
+      # Smoke and route checks only: the five journeys and the 36-test accessibility suite take longer than this job's
+      # budget on a shared runner with SwiftShader WebGL, so they run locally and against the live site instead.
+      - name: Smoke and routes (Chromium)
+        run: npm run e2e -- --project=chromium tests/e2e/smoke.spec.ts tests/e2e/routes.spec.ts
 
       - name: Upload failure artifacts
         if: failure()

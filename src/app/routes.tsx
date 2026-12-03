@@ -33,6 +33,8 @@ export const router = createBrowserRouter([
       { path: 'arena', lazy: page(() => import('@/rituals/arena/ArenaPage')) },
       { path: 'arena/:room', lazy: page(() => import('@/rituals/arena/ArenaVotePage')) },
       { path: 'graveyard', lazy: page(() => import('@/rituals/graveyard/GraveyardPage')) },
+      // Kiroween judges: sign-in with the README credentials, then the Judge's Lab welcome + tour
+      { path: 'judge', lazy: page(() => import('@/rituals/judge/JudgePage')) },
       // Engine test benches: development builds only. `import.meta.env.DEV` is a build-time constant, so in
       // production this branch is dead code and none of the lab chunks are emitted (/lab falls through to '*').
       ...(import.meta.env.DEV

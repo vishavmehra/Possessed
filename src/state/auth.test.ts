@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { create } from 'zustand'
-import { authApi, readAuthReturn, startUrl, stripAuthParams } from '@/services/auth'
+import { AuthCallError, authApi, readAuthReturn, startUrl, stripAuthParams } from '@/services/auth'
 import type { AuthApi, AuthMe } from '@/services/auth'
-import { authStore } from './auth'
+import { authStore, selectIsJudge } from './auth'
 import type { AuthState } from './auth'
 
 const MARA = { name: 'Mara Lux', email: 'mara@example.com', avatarUrl: null }
+const JUDGE = { name: 'Kiroween Judge', email: null, avatarUrl: null, role: 'judge' }
 
-function fake(me: () => Promise<AuthMe>, signOut: () => Promise<void> = async () => undefined) {
-  const api = { me: vi.fn(me), signInWithGoogle: vi.fn(), signOut: vi.fn(signOut) } satisfies AuthApi
+function fake(me: () => Promise<AuthMe>, signOut: () => Promise<void> = async () => undefined, signInJudge: AuthApi['signInJudge'] = async () => JUDGE) {
+  const api = { me: vi.fn(me), signInWithGoogle: vi.fn(), signOut: vi.fn(signOut), signInJudge: vi.fn(signInJudge), judgePack: vi.fn(async () => ({})) } satisfies AuthApi
   return { api, store: create<AuthState>()(authStore(api)) }
 }
 
@@ -71,6 +72,35 @@ describe('auth store', () => {
   })
 })
 
+describe('judge account', () => {
+  it('signInJudge signs the store in as the judge; a refused sign-in changes nothing', async () => {
+    const { store } = fake(async () => ({ configured: true, signedIn: false }))
+    await store.getState().refresh()
+    await expect(store.getState().signInJudge('judge', 'Kiroween-2026')).resolves.toEqual(JUDGE)
+    expect(store.getState()).toMatchObject({ status: 'signed-in', user: JUDGE })
+    expect(selectIsJudge(store.getState())).toBe(true)
+
+    const refused = fake(
+      async () => ({ configured: true, signedIn: false }),
+      undefined,
+      async () => Promise.reject(new AuthCallError('unauthenticated', 'That username and password do not match.')),
+    )
+    await refused.store.getState().refresh()
+    await expect(refused.store.getState().signInJudge('judge', 'nope')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    expect(refused.store.getState()).toMatchObject({ status: 'signed-out', user: null })
+    expect(selectIsJudge(refused.store.getState())).toBe(false)
+  })
+
+  it('a judge session counts as signed in even where Google sign-in is not configured; a Google user is not the judge', async () => {
+    const j = fake(async () => ({ configured: false, signedIn: true, user: JUDGE, reason: 'missing_google_credentials' }))
+    await j.store.getState().refresh()
+    expect(j.store.getState()).toMatchObject({ status: 'signed-in', user: JUDGE, unavailable: null })
+    const g = fake(async () => ({ configured: true, signedIn: true, user: MARA }))
+    await g.store.getState().refresh()
+    expect(selectIsJudge(g.store.getState())).toBe(false)
+  })
+})
+
 describe('auth service', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -85,6 +115,41 @@ describe('auth service', () => {
     await expect(authApi.me()).rejects.toThrow()
     reply.mockReturnValueOnce(Response.json({ signedIn: 'yes' }))
     await expect(authApi.me()).rejects.toThrow()
+  })
+
+  it('signInJudge posts JSON and maps every failure to an AuthCallError kind with the Worker message', async () => {
+    const reply = vi.fn<() => Response>()
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply())
+    vi.stubGlobal('fetch', fetchMock)
+    reply.mockReturnValueOnce(Response.json({ signedIn: true, user: JUDGE }))
+    await expect(authApi.signInJudge('judge', 'Kiroween-2026')).resolves.toEqual(JUDGE)
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('/api/auth/judge')
+    expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin', body: JSON.stringify({ username: 'judge', password: 'Kiroween-2026' }) })
+
+    const err = (status: number, message: string, headers: Record<string, string> = {}) => Response.json({ error: { code: 'X', message, requestId: 'r', retryable: false } }, { status, headers })
+    const cases: Array<[Response, string, number | undefined]> = [
+      [err(401, 'That username and password do not match.'), 'unauthenticated', undefined],
+      [err(400, 'Enter the judge username and password.'), 'invalid', undefined],
+      [err(429, 'Too many sign-in requests.', { 'retry-after': '12' }), 'rate-limited', 12],
+      [err(503, 'Judge sign-in is not configured on this server.'), 'unconfigured', undefined],
+      [err(502, 'upstream html'), 'offline', undefined],
+      [new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }), 'offline', undefined],
+    ]
+    for (const [res, kind, retry] of cases) {
+      reply.mockReturnValueOnce(res)
+      const e = (await authApi.signInJudge('judge', 'x').catch((x: unknown) => x)) as AuthCallError
+      expect(e, kind).toBeInstanceOf(AuthCallError)
+      expect(e.kind).toBe(kind)
+      expect(e.retryAfterSec).toBe(retry)
+      if (kind !== 'offline') expect(e.message).not.toMatch(/HTTP/)
+    }
+    fetchMock.mockImplementationOnce(async () => Promise.reject(new TypeError('Failed to fetch')))
+    await expect(authApi.signInJudge('judge', 'x')).rejects.toMatchObject({ kind: 'offline' })
+
+    reply.mockReturnValueOnce(err(404, "The Judge's Lab has not been uploaded to this server yet."))
+    await expect(authApi.judgePack()).rejects.toMatchObject({ kind: 'missing' })
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/judge/pack')
   })
 
   it('reads and strips the ?auth flag the callback appends', () => {

@@ -28,6 +28,7 @@ const ROUTES = [
   '/codex',
   '/brand',
   '/arena',
+  '/judge', // judge sign-in form (the dev Worker is down, so it renders signed out)
   '/this-chamber-does-not-exist', // the 404 page (LostPage)
 ]
 

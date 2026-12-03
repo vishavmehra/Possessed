@@ -76,6 +76,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/brand/, 'Brand Possession'],
   [/^\/arena/, 'Haunted Arena'],
   [/^\/graveyard/, 'The Graveyard'],
+  [/^\/judge/, 'Judge sign-in'],
   ...(LAB_NAV ? [[/^\/lab/, LAB_NAV.label] as [RegExp, string]] : []),
 ]
 

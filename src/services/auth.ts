@@ -7,9 +7,16 @@
 import { z } from 'zod'
 
 export const AUTH_BASE = '/api/auth'
+export const JUDGE_PACK_URL = '/api/judge/pack'
 const TIMEOUT_MS = 8000
 
-const AuthUser = z.object({ name: z.string().nullable(), email: z.string().nullable(), avatarUrl: z.string().nullable() })
+const AuthUser = z.object({
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+  /** 'judge' for the Kiroween judge account; a string so a future role never breaks this client */
+  role: z.string().optional(),
+})
 export const AuthMeResponse = z.object({
   configured: z.boolean(),
   signedIn: z.boolean(),
@@ -25,7 +32,47 @@ export interface AuthApi {
   /** full-page redirect into Google's consent screen; comes back to `returnTo` (same-origin path) */
   signInWithGoogle(returnTo?: string): void
   signOut(): Promise<void>
+  /** the README's judge credentials; resolves with the judge user or rejects with an AuthCallError */
+  signInJudge(username: string, password: string): Promise<AuthUser>
+  /** the Judge's Lab pack (unvalidated JSON); judge sessions only */
+  judgePack(signal?: AbortSignal): Promise<unknown>
 }
+
+/**
+ * Why a judge call failed, in the words the form shows. `unauthenticated` = wrong credentials (sign-in) or not a judge
+ * session (pack); `unconfigured` = the server has no JUDGE_PASSWORD / D1 / R2; `missing` = the pack was never uploaded.
+ */
+export type AuthCallKind = 'unauthenticated' | 'invalid' | 'rate-limited' | 'unconfigured' | 'missing' | 'offline'
+export class AuthCallError extends Error {
+  readonly kind: AuthCallKind
+  readonly retryAfterSec?: number
+  constructor(kind: AuthCallKind, message: string, retryAfterSec?: number) {
+    super(message)
+    this.name = 'AuthCallError'
+    this.kind = kind
+    this.retryAfterSec = retryAfterSec
+  }
+}
+
+const KIND_BY_STATUS: Record<number, AuthCallKind> = { 400: 'invalid', 401: 'unauthenticated', 404: 'missing', 429: 'rate-limited', 503: 'unconfigured' }
+
+/** like `call`, but every failure is an AuthCallError carrying the Worker's own message when it sent one */
+async function judgeCall(url: string, init: RequestInit): Promise<unknown> {
+  let res: Response
+  try {
+    res = await fetch(url, { credentials: 'same-origin', ...init, signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS) })
+  } catch {
+    throw new AuthCallError('offline', 'The lab did not answer. Check the connection and try again.')
+  }
+  const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null
+  if (res.ok && body) return body
+  const kind = KIND_BY_STATUS[res.status] ?? 'offline'
+  const message = typeof body?.error?.message === 'string' && kind !== 'offline' ? body.error.message : 'The lab did not answer. Check the connection and try again.'
+  const ra = Number(res.headers.get('retry-after'))
+  throw new AuthCallError(kind, message, Number.isFinite(ra) && ra > 0 ? ra : undefined)
+}
+
+const JudgeSignedIn = z.object({ signedIn: z.literal(true), user: AuthUser })
 
 async function call(path: string, init: RequestInit = {}): Promise<unknown> {
   const res = await fetch(`${AUTH_BASE}${path}`, {
@@ -50,6 +97,19 @@ export const authApi: AuthApi = {
   },
   async signOut() {
     await call('/logout', { method: 'POST' })
+  },
+  async signInJudge(username, password) {
+    const body = await judgeCall(`${AUTH_BASE}/judge`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+    const p = JudgeSignedIn.safeParse(body)
+    if (!p.success) throw new AuthCallError('offline', 'The lab answered something unexpected. Try again.')
+    return p.data.user
+  },
+  judgePack(signal) {
+    return judgeCall(JUDGE_PACK_URL, { headers: { accept: 'application/json' }, signal: signal ?? AbortSignal.timeout(30_000) })
   },
 }
 

@@ -23,7 +23,12 @@ export interface AuthState {
   signIn(returnTo?: string): void
   /** true when the Worker confirmed; false keeps the current session (show an error) */
   signOut(): Promise<boolean>
+  /** judge credentials from the README; on success the store is signed in as the judge. Rejects with AuthCallError. */
+  signInJudge(username: string, password: string): Promise<AuthUser>
 }
+
+/** the signed-in account is the Kiroween judge */
+export const selectIsJudge = (s: Pick<AuthState, 'status' | 'user'>) => s.status === 'signed-in' && s.user?.role === 'judge'
 
 export function authStore(api: AuthApi): StateCreator<AuthState> {
   let inflight: Promise<void> | null = null
@@ -37,8 +42,9 @@ export function authStore(api: AuthApi): StateCreator<AuthState> {
         if (get().status !== 'signed-in') set({ status: 'checking' })
         try {
           const r = await api.me()
-          if (!r.configured) set({ status: 'unavailable', unavailable: 'unconfigured', user: null })
-          else if (r.signedIn && r.user) set({ status: 'signed-in', user: r.user, unavailable: null })
+          // a judge session works without Google: signed-in wins over "Google is not configured"
+          if (r.signedIn && r.user) set({ status: 'signed-in', user: r.user, unavailable: null })
+          else if (!r.configured) set({ status: 'unavailable', unavailable: 'unconfigured', user: null })
           else set({ status: 'signed-out', user: null, unavailable: null })
         } catch {
           // a blip must not look like a sign-out: a known user stays signed in until the Worker says otherwise
@@ -62,6 +68,11 @@ export function authStore(api: AuthApi): StateCreator<AuthState> {
         set({ busy: false })
         return false
       }
+    },
+    async signInJudge(username, password) {
+      const user = await api.signInJudge(username, password)
+      set({ status: 'signed-in', user, unavailable: null })
+      return user
     },
   })
 }

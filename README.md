@@ -6,11 +6,11 @@
 
 ### Every product on Earth just got a soul.
 
-Possessed turns a photo of a physical product into a living character. It cuts the product out on your device, names it with a vision model, gives it a face, one of twelve personalities and a voice, and lets you talk to it. Fuse two products into a third. Write a marketing reel and export it as an MP4. Put the creature back on the real packaging, where shoppers ask it questions and the brand reads what they asked. Built for **Kiroween 2026**, Frankenstein category: computer vision, a 3D creature rig, speech, language models, video encoding, AR and realtime multiplayer, stitched into one browser app on **Cloudflare Workers**.
+Possessed turns a photo of a real product into a living character with a face, one of twelve personalities and a voice, cut out on your own device and ready to talk. The same creature then works for the brand: it stars in MP4 reels, stands on the real packaging to answer shoppers from the label's facts, and reports back what those shoppers asked.
 
-[![Live app](https://img.shields.io/badge/live-app.possessed.workers.dev-B6FF3B?logo=cloudflare&logoColor=0B0A10)](https://app.possessed.workers.dev) [![Kiroween 2026](https://img.shields.io/badge/Kiroween-2026%20%C2%B7%20Frankenstein-8B5CF6)](#how-kiro-was-used) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-was-used) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](package.json) [![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white)](package.json) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Kiroween 2026: Frankenstein](https://img.shields.io/badge/Kiroween%202026-Frankenstein-8B5CF6)](#the-problem-and-the-idea) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-built-possessed) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![React 19 and Three.js](https://img.shields.io/badge/React%2019-Three.js-61DAFB?logo=threedotjs&logoColor=white)](#3d-scene) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![Tests: 3,409 passing](https://img.shields.io/badge/tests-3%2C409%20passing-B6FF3B)](#testing-and-quality) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 
-[**Live app**](https://app.possessed.workers.dev) · [**Try it now**](#try-it-now) · [**How it works**](#how-it-works) · [**Architecture**](#architecture) · [**Kiro**](#how-kiro-was-used) · [Verification](#verification) · [Set it up](#set-it-up) · [Privacy and security](#privacy-and-security)
+[**Try it**](#try-it) · [**Judge account**](#judge-account) · [The five rituals](#the-five-rituals) · [Architecture](#architecture) · [How Kiro built it](#how-kiro-built-possessed) · [Testing](#testing-and-quality) · [Verification](#verification) · [Run it locally](#run-it-locally)
 
 <img src=".github/readme/hero.jpg" alt="The Possessed entrance: the line 'Your products are not dead. Just waiting.' beside a stone doorway with a ketchup bottle called Madame Squeez, a speech bubble and a specimen label" width="900">
 
@@ -19,426 +19,825 @@ Possessed turns a photo of a physical product into a living character. It cuts t
 <!--
 ## Watch
 
-The two YouTube links are added by the owner once the videos are uploaded. Uncomment this block then and fill in the cells.
+Uncomment this section once both YouTube links exist, and fill in the lengths.
 
 | Video | Link |
 |---|---|
-| **Demo film** (length): the story of Possessed, from a photographed product to a talking creature on real packaging | (YouTube link) |
-| **Full walkthrough** (length): every ritual end to end, plus the architecture explained | (YouTube link) |
+| **Demo film** (under 3 minutes): a real product summoned, possessed, stitched, unleashed and put back on its package | (YouTube link) |
+| **Full walkthrough**: every ritual and room end to end, then the architecture diagrams and the Kiro workflow explained | (YouTube link) |
 -->
 
-## Try it now
+## Try it
 
-**Live app:** <https://app.possessed.workers.dev>
-
-No account, no install and no camera are needed. The **Demo Crypt** holds twelve demo creatures, each marked **DEMO**, and works without a camera, without a network call to an AI provider, and without any quota.
-
-| What | Where |
-|---|---|
-| Live app | <https://app.possessed.workers.dev> |
-| Demo Crypt (no camera needed) | <https://app.possessed.workers.dev/crypt> |
-| Android app | [`/downloads/possessed.apk`](https://app.possessed.workers.dev/downloads/possessed.apk) (1.4 MB), see [Download](#download) |
-| Shopper page for the demo ketchup bottle | <https://app.possessed.workers.dev/h/demo_creature_sauce-boss>, or scan the code on the right |
-
-<img src=".github/readme/shopper-qr.png" alt="QR code for app.possessed.workers.dev/h/demo_creature_sauce-boss" width="160" align="right">
-
-**A five-minute route through the five rituals**
-
-1. **Crypt.** Open the Demo Crypt, switch **Lights on**, sweep the shelf and press **Wake** on Madame Squeez. Open her in the Possession Studio.
-2. **Possess.** Press **Who are you?**. The reply comes from the live spirit and says so (a **LIVE** chip), and the studio tells you how the mouth is being driven.
-3. **Summon.** Press **Try the example**, **Use this photo**, then tap the bottle. The cut-out is made on your device by a neural segmenter. Press **Looks right**, then **Confirm face position**: the product crop (512 px) goes to the Spirit Router and the identity comes back labelled **Spirit: live**.
-4. **Stitch.** Press **Load this pair** on a suggested pair, then **Stitch them together**. Lightning, a seam, and a fictional product concept written by the live spirit.
-5. **Unleash.** Press **Write the reel**, pick one of three hooks, and **Export MP4**. The preview and the file come from the same renderer.
-6. **Haunt.** Open the shopper page on a phone (the QR above), press **Just talk**, and ask the bottle about its label. Or press **Show me on the package** to try the AR view with a camera.
-7. **Whispers and Arena.** Open **Whispers** for what shoppers asked (the sample data is labelled as hand-written samples). Open **Arena**, scan its QR with two phones and vote.
-
-The entrance also has **Take the two-minute possession**, a guided path whose steps tick only when the real event happens (a summon, a personality, a fusion, a reel export, a haunt).
-
-> **State of the build (2026-12-02).** The site is deployed and the live AI path works: the Spirit Router reports `anthropic` and `nebius` configured, and the identify, fuse, script, speak and ask routes answered live during the screenshot run for this page. AR anchoring has been tried with a fake camera only, and the Android app has been built and signed but not installed. [Verification](#verification) lists every claim with its evidence and its gaps.
-
----
-
-## What Possessed is
-
-Possessed is for two kinds of people.
-
-- **Shoppers and fans** scan a product and get a character: a face, a voice, a personality they can change, a collectible card.
-- **Brands, D2C sellers and agencies** get a marketing channel: reels with the product as the star, packaging that answers questions, and a dashboard of the questions shoppers actually asked.
-
-Every product becomes a **creature**: its cut-out photo, a face placed on it, one of twelve **personalities**, sliders for Drama, Sass, Energy and Spookiness, a catchphrase, a language (English, Hindi or Hinglish) and a voice. Everything you make is stored on your device (IndexedDB) unless you choose to publish it: a shared reel, or a creature you **Publish to the shelf** so a shopper's phone can open it. The AI cloud piece is the **Spirit Router**, a Cloudflare Worker that holds the provider keys.
-
-The product has five rituals, and every screen belongs to one of them.
-
-| Ritual | Route | What happens |
-|---|---|---|
-| **I. Summon** | `/summon` | Camera or upload (JPEG, PNG or WebP, up to 15 MB). Tap the product and a MediaPipe interactive segmenter cuts it out in a Web Worker, with a colour flood-fill fallback. Add or remove parts with taps. The 512 px product crop is identified (name, category, brand guess, colours, material, use, buyer, facts), and a face anchor is placed on the cut-out. Every guessed field is marked **GUESS**. An **Autopsy** scrub shows six layers from the living creature back to the photo. You can also summon by clap or shout (microphone, opt in) or press the button. |
-| **II. Possess** | `/possess/:creatureId` | The cut-out becomes a deformable creature with eyes, brows, nine mouth shapes (`rest`, `closed`, `open`, `wide`, `round`, `narrow`, `teeth`, `smile`, `frown`), blinking, breathing and cursor-following eyes. Pick one of twelve holographic personality cards, tune it, choose accessories, and talk to it by text or by voice. Ten **Cursed** variants unlock after you make ten creatures. |
-| **III. Stitch** | `/stitch` | Two creatures go on the operating table. The Spirit Router writes a fusion concept (name, pitch, three features, target buyer, price band, tagline, blended personality) and a cut plan is validated before the halves are joined along a stitched seam. Parents are never modified. The result is labelled a **fictional proposal**, and the price band as generated, not a quote. A matchmaker suggests three pairs by fixed rules. |
-| **IV. Unleash** | `/unleash` | Five reel formats (Roast Battle, Fusion Birth, Product Confession, Launch Teaser, Customer Q&A), three hook styles each (Question, Shock, Joke) shown side by side before anything renders. One deterministic 9:16 renderer (1080 x 1920, 30 fps) drives the preview and the in-browser MP4 export. Captions, music and effects are burned in. A brand kit adds a logo, colour and end card. Shared reels get a public page at `/r/:id`. |
-| **V. Haunt** | `/haunt/:creatureId`, `/h/:creatureId` | A printable QR seal and a printable **haunted label** with an embedded MindAR tracking target. A shopper scans it and the creature stands on the real label (MindAR image tracking), or they just talk to it. Answers come only from the product's facts, pass the brand guardrails, and show fact receipts. Questions can be shared anonymously with the brand. |
-
----
-
-## How it works
-
-1. **Summon on the device.** The photo never leaves the browser. A segmenter (`public/models/magic_touch.tflite`, MediaPipe interactive segmenter, vendored) runs in a Web Worker and returns a mask. Coverage, colours and a polygon outline come from the mask. Only a product-only crop (512 px by default, hard cap 768 px) is sent to `POST /identify`.
-2. **Identify through the Spirit Router.** The Worker checks the request against a Zod schema, calls a vision model, parses and validates the JSON, allows one repair attempt, runs the brand guardrails, and returns the result with a `meta` block that says whether it was live, cached or the offline spirit.
-3. **Possess in 3D.** The creature is the cut-out textured onto a deformable mesh in React Three Fiber, driven by a pose state (emotion, viseme, gaze, breathing). Voice is the browser's Web Speech voice, or the optional Kokoro HD voice (about 92 MB, downloaded on request, runs in a worker). The studio labels the lip-sync quality it is using: audio-aligned, word-anchored, or paced by the text.
-4. **Stitch with geometry that is checked.** `src/engine/fusion` builds a cut plan, traces both outlines, validates the seam, and composes a new cut-out. Property tests assert closed, non-empty, in-range, clockwise polygons for any mask.
-5. **Unleash deterministically.** A reel frame is a pure function of time and inputs, so the preview and the exported MP4 match. Export uses WebCodecs and Mediabunny. A 22.6 s reel is 678 frames at 30 fps.
-6. **Haunt on real packaging.** The label kit embeds a MindAR target compiled from the label. The shopper page asks for the camera only after a button press, shows a **NOT tracking** badge on devices that cannot track, and always offers a camera-free page.
-7. **Listen.** Shopper questions that the shopper chooses to share are scrubbed of personal data, stored without identity, and grouped on the Whispers page into topics, repeated questions and information gaps.
-
-### The Spirit Router
-
-The Spirit Router is the only place AI keys live (`worker/src/`). The browser calls it at `/api/*` on the same origin; the site Worker forwards to it.
-
-| Route | Purpose | Default provider order (providers without a key are skipped) |
-|---|---|---|
-| `POST /identify` | name and describe a product from a crop | Gemini flash, Anthropic Sonnet-class, Nebius flash (vision) |
-| `POST /speak` | one in-character line | Gemini lite, Gemini flash, Anthropic Haiku-class, Nebius lite |
-| `POST /ask` | answer a shopper from verified facts | Gemini lite, Anthropic Haiku-class, Nebius lite |
-| `POST /fuse` | fusion concept and cut plan | Anthropic Sonnet-class, Gemini flash, Nebius flash |
-| `POST /script` | reel script with three hooks | Anthropic Sonnet-class, Gemini flash, Nebius flash |
-| `POST` and `GET /whispers` | store and read shopper questions | no model |
-| `GET /health` | booleans for configured providers, storage kinds, prompt versions | no model |
-| `/arena/*`, `/auth/*`, `/reels/*`, `/publish/*` | Arena rooms, optional Google sign-in, shared reels, published creatures | no model |
-
-**Provider chain on the live site.** `GET /api/health` on 2026-12-02 reported `anthropic: true`, `nebius: true`, `gemini: false`. So live requests go to **Anthropic first** (a Sonnet-class model for identify, fuse and script, a Haiku-class model for speak and ask; the ids are in `worker/src/config.ts`), then to **Nebius** (`google/gemma-3-27b-it`, which accepts images, and `Qwen/Qwen3-30B-A3B-Instruct-2507`, text only), and when both fail, quota runs out or the daily budget is spent, to the **labelled offline spirit**. Gemini (`gemini-3.5-flash`, `gemini-3.5-flash-lite`) is supported by the same code and is used first for the tasks listed above whenever a key is set. Model ids and routes can be overridden per task with environment variables (`worker/.dev.vars.example`).
-
-**What the router guarantees**
-
-- Every structured response is checked against Zod schemas in [`shared/schemas.ts`](shared/schemas.ts) before it reaches app state. Invalid output gets one repair attempt, then the offline spirit.
-- **The offline spirit** ([`shared/offline`](shared/offline)) is deterministic and needs no key. Its answers carry `x-spirit-mode: offline` and the UI labels them as offline. A reply is never shown as live AI when it is not.
-- **Guardrails** ([`shared/guardrails`](shared/guardrails)) are deterministic. They look for 12 families of unsupported claim (medical, health, nutrition, safety, price, competitor, eco, awards, guarantee, performance, origin, puffery), catch look-alike and accented spellings of banned words, apply a brand profile, and rewrite or block. Product and brand facts sent in a request body are treated as unverified (a forged `verified: true` cannot unlock a claim), and Demo Crypt facts are hedged in live mode.
-- **Prompt injection fence.** Product, creature and brand text goes into prompts inside `<untrusted_data>` fences, and prompts are versioned (`/health` lists them).
-- **Cost and abuse limits.** Per-address token buckets on every route (a burst over the limit gets a `429` with `Retry-After`), at most 100 live provider calls per address per day, and a global daily budget of 1,500 provider calls (`worker/wrangler.toml`). Past the daily limits the answer is the labelled offline spirit, not an error. Cache keys are deterministic, and answers are cached in KV.
-
-### AR, reels, Whispers and the Arena
-
-- **AR.** [`src/engine/ar`](src/engine/ar) wraps MindAR (vendored in `public/mindar`) and Three.js. A label kit is a printable A6 or US 4 x 6 page with the product's verified facts, a QR code and a stitched texture band the tracker locks onto. Ready-made kits for three demo products are in `public/assets/labels`.
-- **Reels and MP4.** [`src/engine/reel`](src/engine/reel) holds the deterministic renderer, caption timing, a generated music bed, and the export path. With the HD voice on, the creature's recorded lines are mixed into the file under the music. Without it, the file has captions and music only, and the page says so ("No voice in the file").
-- **Whispers.** [`shared/whispers`](shared/whispers) clusters questions into topics, repeated questions and gaps (a topic that no verified fact answers), and exports CSV. **Draft the fix** writes label and product-page copy with a "needs a verified fact" placeholder instead of inventing one. Demo data is kept apart from live data and is labelled: the 135 sample questions are hand-written and the page says "Nobody asked them." Questions are kept 90 days by default (`WHISPER_RETENTION_DAYS`).
-- **Haunted Arena.** [`shared/arena`](shared/arena) is a transport-agnostic room state machine. In the cloud it runs inside the `ArenaRoom` Durable Object over WebSockets; in the browser it runs as a local host over BroadcastChannel. Phones join with a room code or QR and get one vote per round per device. The host can **Strike Midnight**, which turns the host screen and every phone Cursed together for about a second.
-
----
-
-## Features
-
-- **Twelve personalities**, each a collectible holographic card with stats (Drama, Sass, Energy, Spookiness), a voice configuration, eye and mouth styles and a writing style: Dramatic Diva, Sleepy Grandpa, Hype Monster, Savage Critic, Gym Bro, Royal Snob, Bollywood Hero, Conspiracy Uncle, Cosmic Oracle, Shy Ghost, Grumpy Pirate and Nervous Intern. Ten more **Cursed** variants wake after ten creatures.
-- **Three languages** for speech and replies: English, Hindi and Hinglish. The HD voice is English only; Hindi and Hinglish use the browser voice.
-- **Twelve demo creatures** in the Demo Crypt, built from Blender-rendered product images in `public/assets/demo`. All are marked DEMO everywhere they appear.
-- **Séance Room.** Up to four creatures at one table argue, roast and flirt in character while you moderate (interject, mute, reorder, set a topic). Transcript copy and save.
-- **Codex.** A card shelf of every creature, a **pitch pack** (one A4 PNG per creature, fusion content stamped "FICTIONAL PROPOSAL"), and the **Exorcism** rite: salt circle, the creature's plea, and a five-second window to resurrect.
-- **Brand.** A brand profile (tone, rules, banned words, product facts, logo and colour) that the guardrails apply to every line. A review step can hold marketing content for approval.
-- **Possession meter** (0 to 100, never decreases, each threshold at 50, 80 and 100 fires once), **Midnight Mode** (manual toggle, not time dependent), **Ouija prompt**, **Ghost Light** flashlight on the Crypt shelf, a ghost cursor, **Summon by scream**.
-- **Shelf Séance.** One shelf photo, up to four products wake together.
-- **Product Graveyard.** Eight invented, discontinued products rest as ghosts and tell their stories. Every stone is labelled "Fictional".
-- **Whisper Back.** A returning shopper's last question is remembered on their own device only.
-- **Website widget** ([`widget/`](widget)): one script tag, Shadow DOM, a sandboxed iframe, lazy loading. 9,632 bytes minified (4,137 gzipped) when it was measured, and served at `/widget/possessed-widget.js`.
-- **Reels that learn.** A Thompson-sampling tracker over the 15 format and hook pairs, with a "clicks, not sales" note; it ranks nothing until a pair has 100 impressions.
-- **Installable.** A web app manifest and an offline-capable service worker that never touches `/api/`.
-- **Accessibility and comfort.** Keyboard navigation, text captions for spoken lines, a mute control, reduced-motion fallbacks, and camera and microphone permission states with a text alternative. Playwright specs for keyboard, focus and reduced motion exist (`tests/e2e/a11y.spec.ts`).
-
-### Model Context Protocol server
-
-[`mcp/`](mcp) is `possessed-mcp`, a stdio MCP server over the real engines, registered for Kiro in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json). It has 11 tools. Eight are offline, read-only and deterministic (`list_creatures`, `creature_config`, `run_fusion`, `write_script`, `check_claims`, `list_whispers`, `whisper_insights`, `viseme_timeline`). Three drive a headless browser against a running dev server (`render_creature`, `inspect_scene`, `get_golden_frame`). `node mcp/tests/smoke.mjs` calls every tool through the MCP SDK client (14 of 14 checks passed on 2026-12-02).
-
-## Platforms
-
-| Platform | What you get | State |
-|---|---|---|
-| **Web** | <https://app.possessed.workers.dev>, installable, with an offline service worker | **Exercised in desktop Chromium** at 1440 x 960 and at phone size (390 x 844) for this page's screenshots. Chrome and Edge 158 were used for the MP4 checks. Firefox and Safari have not been tested |
-| **Android** | [`possessed.apk`](https://app.possessed.workers.dev/downloads/possessed.apk), a signed Trusted Web Activity (package `dev.workers.possessed.app`) that opens the live site | **Built and signature-checked. Not installed on a device or emulator** in anything recorded in this repository |
-| **Website widget** | `widget/`, one script tag | 48 unit tests pass; checked in headless Chromium on a page with hostile CSS |
-| **MCP server** | `mcp/`, for Kiro | 14 of 14 smoke checks pass |
-
-## Download
+### Links
 
 | | |
 |---|---|
-| **Web app, no install** | <https://app.possessed.workers.dev> |
-| **Android** | <https://app.possessed.workers.dev/downloads/possessed.apk> (1,378,013 bytes). Open the file on the phone and allow installs from that source. The app is a thin wrapper: it needs the network to load the site, and after the first load the service worker serves the shell and the Demo Crypt offline |
+| **Live app** | <https://app.possessed.workers.dev> |
+| **Judge sign-in** | <https://app.possessed.workers.dev/judge> |
+| **Android app** | [`possessed.apk`](https://github.com/vishavmehra/Possessed/releases/download/v1.0.0/possessed.apk) from GitHub release v1.0.0 (1.4 MB), also served by the site at [`/downloads/possessed.apk`](https://app.possessed.workers.dev/downloads/possessed.apk) |
 
-## Screenshots
+The web app needs no install and runs in a current desktop or phone browser. **On Android**, Chrome may warn that the APK "can be harmful"; that is the standard warning for any app downloaded outside the Play Store. Open the file and allow installs from that source. The app is a signed Trusted Web Activity that opens the live site, so it needs the network on first launch ([Android app](#android-app)).
 
-These were captured from the live site on 2026-12-02 in desktop Chromium (1440 x 960) and at phone size (390 x 844). The creature, product and fusion text shown were produced by the live Spirit Router during the capture.
+### Judge account
+
+The fastest way in. The account is public on purpose, so please do not type anything personal into it.
+
+| Username | Password |
+|---|---|
+| `judge` | `Kiroween-2026` |
+
+Sign in with the judge link above, or open the account menu in the top bar and choose **Judge sign-in**. Signing in loads the **Judge's Lab** into this browser's Crypt. Everything in it was made on the live site with the real pipeline (live identify, fuse and script calls), not drawn by hand:
+
+| In the Judge's Lab | What it shows you |
+|---|---|
+| **Brewford**, a ceramic mug: Sleepy Grandpa, monocle | Summon from a photo, a personality and an accessory. Brewford is also **published to the shelf**: its QR seal opens [its shopper page](https://app.possessed.workers.dev/h/kw7Eu-iwt-zIffZRzgfiWw) on any phone, the way a real shopper meets it |
+| **Sole Survivor**, a high-top sneaker: Gym Bro, sunglasses | A second summoned product with a very different voice |
+| **Lady Vapour**, a perfume: Royal Snob, crown | The third summon, and one parent of the fusion |
+| **Flicker**, a table lamp: Shy Ghost, horns | The fourth summon |
+| **Eau de Sole**, stitched from Lady Vapour and Sole Survivor | A Stitch fusion with its lineage in the Codex, and a **Fusion Birth reel already written** for it, ready to export as MP4 |
+| **Hollowmere Goods**, a fictional brand | A Brand profile with tone, rules, banned words, restrictions and four verified facts. It becomes the active brand only if you have none |
+
+A **Welcome, judge** page then lists ten things to try in order, each opening the real screen, and starts the **Judge's Path** ticket in the top bar, which stamps a ritual only when you really complete it (a summon, a personality, a fusion, a reel export, a haunt). A **JUDGE** stamp sits on the account sticker. **Remove the Judge's Lab** deletes only those creatures; anything you make yourself stays, and signing in again never duplicates them. The Crypt lives in the browser (IndexedDB), so the lab appears in the browser where you signed in. The account has a visitor's rights plus read access to the lab: it cannot unpublish the shared shelf copy.
+
+<table>
+  <tr>
+    <td width="70%"><img src=".github/readme/judge-welcome.jpg" alt="The Welcome, judge page: what was loaded, buttons to continue the Judge's Path or open the Crypt, and a numbered list of ten things to try" width="100%"></td>
+    <td width="30%"><img src=".github/readme/judge-crypt.jpg" alt="The Crypt at phone width after judge sign-in: 17 specimens, 5 of them the judge's, including the fused Eau de Sole" width="100%"></td>
+  </tr>
+</table>
+
+### Five minutes, no account, no camera
+
+The **Demo Crypt** holds twelve demo creatures, each marked **DEMO**. It opens with no camera, no sign-in and no AI provider call, so it works even when the quotas are spent. Each step names the section that explains what you just saw.
+
+<img src=".github/readme/shopper-qr.png" alt="QR code that opens the demo ketchup bottle's shopper page, /h/demo_creature_sauce-boss" width="150" align="right">
+
+1. **Crypt.** Open the Crypt, press **Lights on**, sweep the torch across the shelf and press **Wake** under Madame Squeez, the ketchup bottle. Open her in the Possession Studio.
+2. **[Possess](#ii-possess).** Press **Who are you?**. A **Live** chip says a provider wrote the line, and the strip under the stage says how her mouth is timed. Pick another personality card and ask again.
+3. **[Summon](#i-summon).** Open Summon, press **Try the example**, **Use this photo**, tap the bottle, then **Looks right**, **Confirm face position** and **Bring it to life**.
+4. **[Stitch](#iii-stitch).** Press **Load this pair** on a suggested pair, then **Stitch them together**.
+5. **[Unleash](#iv-unleash).** Press **Write the reel**, pick one of the three hooks, then **Export MP4**.
+6. **[Haunt](#v-haunt).** Scan the QR code on the right with a phone. It opens the ketchup bottle's shopper page; press **Just talk** and ask about the label.
+7. **[Whispers](#whispers-what-shoppers-asked) and [Arena](#haunted-arena).** Read what shoppers asked (sample data, labelled as such), then open a roast battle that phones vote in.
+
+The entrance's **Take the two-minute possession** link turns the same route into a guided path with the Judge's Path ticket.
+
+<table>
+  <tr>
+    <td width="76%"><img src=".github/readme/crypt.jpg" alt="The Crypt: two shelves of twelve demo creatures lit by the Ghost Light torch, with Madame Squeez awake" width="100%"></td>
+    <td width="24%"><img src=".github/readme/phone-crypt.jpg" alt="The Crypt at phone width" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The Demo Crypt: twelve creatures, no camera needed. Move the torch to find them.</sub></td>
+    <td align="center"><sub>The same Crypt at 390 x 844</sub></td>
+  </tr>
+</table>
+
+> **State of the build (2026-12-02).** The site is deployed and the live AI path works: the Spirit Router reports Anthropic and Nebius configured, and identify, speak, ask, fuse and script all answered live during the screenshot run. AR anchoring has been tested with a fake camera only, and the Android app has been built and signed but not installed on a device. [Verification](#verification) lists every claim with its evidence and its gaps.
+
+## How we used Kiro, in one minute
+
+Kiro is how this project was engineered, not a logo on it. Every number below comes from [`.kiro/JOURNAL.md`](.kiro/JOURNAL.md), which records each Kiro job with its files, commands and real test results.
+
+1. **Steering first.** Ten steering files in `.kiro/steering/` (product, tech, structure, design system, guardrails, personality voice, testing and more) are read at the start of every Kiro job, so every change follows the same product rules, design tokens and safety limits.
+2. **Specs before code.** Twelve features have a Kiro spec in `.kiro/specs/`: EARS requirements (WHEN ... THE SYSTEM SHALL), a design and a task list. Kiro wrote four of them spec-first and then built them: the Nebius fallback provider, the Collab Matchmaker, the Shelf Séance engine and the embeddable website widget. A Kiro audit then checked all twelve task lists against code and passing tests (134 of 212 tasks proven).
+3. **Headless Kiro jobs did the building.** `kiro-cli` ran **104 jobs** in non-interactive mode, each with owned file paths, a trust mode and a model, and each finishing with its own test run. Their work landed in **33 `Kiro:` commits**: engines, screens, the Graveyard, the Android app, the service worker, the five Agent Skills and more.
+4. **Custom agents with owned paths.** `qa-exorcist` (testing and security, 11 jobs) and `copywriter` (2 jobs) ran real work; `animator` and `fusion-scientist` are defined with owned paths and tools.
+5. **Kiro found and fixed security bugs, tests first.** A Kiro security review found 15 issues. Five fix jobs each wrote a failing test before the fix. One was proven live through our own MCP server: a forged "verified" product fact let "This tea cures migraines." through the guardrails.
+6. **Our own MCP server for Kiro.** `possessed-mcp` gives Kiro 11 tools that run the real engines (fusion, scripts, guardrail claims, Whispers analytics, visemes), so Kiro can check its work against the product instead of guessing.
+7. **Hooks and skills.** Nine hooks (property tests on save, personality lint, secret guard, journal drafts) and five Agent Skills (feature builder, UI, 3D and AI reviewers, release checker) encode the team's checklists for Kiro.
+
+The full account, including what failed and what Kiro did not do, is in [How Kiro built Possessed](#how-kiro-built-possessed).
+
+## Contents
+
+- [How we used Kiro, in one minute](#how-we-used-kiro-in-one-minute)
+- [The problem and the idea](#the-problem-and-the-idea): who it is for, and the labels that keep it honest
+- [The five rituals](#the-five-rituals)
+  - [I. Summon](#i-summon): a photo becomes a clean cut-out and a product identity
+  - [II. Possess](#ii-possess): a face, a personality, a voice and lip-sync
+  - [III. Stitch](#iii-stitch): two products fused into a third
+  - [IV. Unleash](#iv-unleash): reels rendered and exported as MP4 in the browser
+  - [V. Haunt](#v-haunt): the creature on the real package, answering shoppers
+- [Everything around the rituals](#everything-around-the-rituals): Séance Room, Codex, Brand, Exorcism, Arena, Possession Meter, Midnight Mode, Ouija, Ghost Light, Summon by Scream, Calling Card, Graveyard, Shelf Séance, Whisper Back, widget, MCP server, Android, sound, Easter eggs
+- [Architecture](#architecture): system context, Cloudflare topology, front end, Spirit Router, guardrails, data and privacy, offline, 3D, sign-in, build and deploy
+- [How Kiro built Possessed](#how-kiro-built-possessed)
+- [Testing and quality](#testing-and-quality), with a checklist for judges
+- [Verification](#verification) and [Known limits](#known-limits)
+- [Run it locally](#run-it-locally), [Environment variables](#environment-variables), [Deploy on Cloudflare](#deploy-on-cloudflare), [Project structure](#project-structure)
+- [Privacy and security](#privacy-and-security) and [Licence](#licence)
+
+## The problem and the idea
+
+Packaging is the one marketing channel every product already owns, and the only one that never answers back. A shopper in an aisle wonders whether the sauce is vegan or what the warranty covers, the label stays silent, and the brand never learns the question was asked. Meanwhile the same brand pays again for every reel, product shot and campaign variant it posts.
+
+Possessed makes the product its own representative. A creature built from the product photo can entertain (people talk to it, change its personality, collect its card and share its reels), and the same creature can sell and listen (it answers from the product's verified facts, inside the brand's rules, and every question a shopper chooses to share becomes a line on a dashboard).
+
+**Why Frankenstein.** Kiroween's Frankenstein category asks for parts that were never meant to meet. Possessed stitches together on-device computer vision, a 3D creature rig, speech synthesis and lip-sync, language models, in-browser video encoding, image-tracked AR and realtime multiplayer, all in one browser app on Cloudflare Workers. In the middle of it sits a machine that literally sews two products into a third.
+
+### Who it is for
+
+| Who | What they get | Where |
+|---|---|---|
+| **Shoppers and fans** | A product with a face and a voice that they can talk to, re-cast in another personality, collect as a card and share | Possess, Codex, Calling Card, the shopper page |
+| **D2C brand teams** | A steady supply of on-brand reels, packaging that answers questions within brand rules, and a list of what shoppers keep asking | Unleash, Brand, Haunt, Whispers |
+| **Marketplace sellers** | Characters and promotional reels from one ordinary product photo, with no shoot and no studio | Summon, Possess, Unleash |
+| **Agencies** | Many personality directions, fusion concepts and brand-safe variants per client, plus printable pitch packs | Possess, Stitch, Brand, Codex |
+
+### Honest by design
+
+A talking product is only useful to a brand if nothing it says is passed off as something it is not. Every generated or uncertain value in Possessed carries a label in the interface.
+
+| Label | Where | What it tells you |
+|---|---|---|
+| **Guess**, **Offline guess**, **Yours**, **Measured** | Summon's specimen label | Where each identity field came from. A model's guess is never promoted to a verified fact |
+| **Live** or **Offline spirit** | Every AI reply | Whether a provider wrote it or the deterministic offline spirit did. An offline answer is never shown as live |
+| **Lip-sync: audio-aligned**, **Lip-sync: word-anchored**, **Mouth paced by the text, not by the audio** | Under the Possess stage | How the mouth is actually being timed for the voice in use |
+| **Fictional proposal** | Stitch results and pitch packs | The fusion concept and its price band are generated, not a product or a quote |
+| **DEMO** and "Nobody asked them." | Demo Crypt creatures, the Whispers sample | Bundled sample data, never mixed into live counts |
+| **No voice in the file** | Unleash export | The MP4 has captions and music but no recorded voice, and the page says why |
+| **NOT tracking** | Haunt's camera view | The device cannot track the label, and a camera-free page is offered |
+| Fact receipts | Under each Haunt answer | Which verified facts grounded the answer and whether a guardrail rewrote it |
+
+## The five rituals
+
+Every screen belongs to one of five rituals, or to a room around them.
+
+<a href=".github/readme/arch/04-five-rituals.png"><img src=".github/readme/arch/04-five-rituals.png" alt="The five rituals left to right (Summon, Possess, Stitch, Unleash, Haunt), each calling one Spirit Router route, all handing over through the Crypt in IndexedDB, with the rooms around it" width="900"></a>
+
+Each ritual calls one route of the Spirit Router: `identify`, `speak`, `fuse`, `script` and `ask`. The rituals never pass data to each other directly. They hand over through the **Crypt**, the IndexedDB store underneath, and the creature id travels in the URL: Summon writes a product and a creature, Possess updates the creature, Stitch writes a fusion plus a new creature and product, Unleash writes a reel record, and Haunt reads the creature and, only with the shopper's consent, logs a whisper. The rooms (Codex, Séance, Whispers, Arena, Shelf, Brand, Graveyard) read the same store.
+
+### I. Summon
+
+**Give the product a body.** Point the camera at a product or upload a photo, tap the product, and Possessed cuts it out on your device with a neural segmenter. A vision model then names it: category, brand guess, colours, material, use, target buyer and a few facts. The result is a product record and a creature with a face anchor, saved in your browser.
 
 <table>
   <tr>
     <td width="50%"><img src=".github/readme/summon-isolate.jpg" alt="Summon: a tapped ketchup bottle cut out by the on-device segmenter, with the mask, 12% frame coverage and extracted colours" width="100%"></td>
-    <td width="50%"><img src=".github/readme/summon-identify.jpg" alt="Summon: the identity panel filled in by the live spirit, with every field marked GUESS" width="100%"></td>
+    <td width="50%"><img src=".github/readme/summon-identify.jpg" alt="Summon: the identity panel filled in by the live spirit, with every guessed field marked" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Summon: the cut-out is made on the device</sub></td>
-    <td align="center"><sub>Summon: identity from the Spirit Router, marked GUESS</sub></td>
+    <td align="center"><sub>The cut-out is made on the device: mask, coverage, colours</sub></td>
+    <td align="center"><sub>The identity comes back from the Spirit Router, every guess marked</sub></td>
+  </tr>
+</table>
+
+**Test it**
+
+1. Upload a photo of a product of your own on a plain surface (JPEG, PNG or WebP, up to 15 MB), or press **Try the example**. With the camera, **Capture** takes a short burst and keeps the sharpest frame.
+2. Tap the product. Switch the taps to **Remove** and tap a part that should not be there; **Undo**, **Reset** and **Show original** let you compare. The **Method** field says whether the neural segmenter (GPU or CPU) or the colour fallback made the mask.
+3. Press **Looks right**. Only now does anything leave the device: a 512 px, product-only crop. The identity fills in, and each field says whether it was measured, guessed by the live spirit or guessed offline. Edit anything that is wrong.
+4. Drag the face anchor if it sits badly, press **Confirm face position**, then **Bring it to life**. The new creature opens in the Possession Studio.
+5. Scrub the **Autopsy** on the specimen label: six layers from the living creature back to the raw photo, each one saying where it came from.
+
+<a href=".github/readme/arch/07-summon-pipeline.png"><img src=".github/readme/arch/07-summon-pipeline.png" alt="Summon pipeline: capture, tap prompts, MediaPipe segmenter with a colour region-growing fallback, a Web Worker that cleans the mask, cuts the product out and places the face, then the privacy gate, the Spirit Router, the ProductIdentity schema, an editable draft and IndexedDB" width="900"></a>
+
+Read it from the top left. A camera burst keeps the sharpest of about 30 frames; an upload is checked by its magic bytes (never its extension), decoded with the right orientation and scaled to 1,536 px. Taps go to the MediaPipe interactive segmenter, self-hosted and run on the GPU with a CPU fallback; if it cannot load, run or return a usable mask, a Lab-colour region-growing fill takes over. A Web Worker cleans the mask, cuts the product out with soft edges, picks five dominant colours and places the face at the largest circle in the upper silhouette. Only the 512 px crop on flat white crosses the privacy gate, and the answer must parse as a `ProductIdentity` before it reaches the editable draft.
+
+<details>
+<summary><b>Under the hood: files, models and rules</b></summary>
+
+| Part | Where | Notes |
+|---|---|---|
+| Capture and upload | `src/engine/vision/capture.ts`, `imageMeta.ts` | Camera permission state machine, burst scoring, magic-byte check, EXIF-correct decode, 15 MB cap, 80 MP decode guard |
+| Segmentation | `src/engine/vision/segment.ts`, `public/models/magic_touch.tflite`, `public/mediapipe/` | MediaPipe Interactive Segmenter, lazy-loaded once per session. One tap per call; the mask is the union of Add masks minus Remove masks |
+| Fallback | `src/engine/vision/floodfill.ts` | Colour region growing from the taps, used when the neural path fails validation |
+| Mask work | `src/workers/vision.worker.ts`, `src/engine/vision/mask.ts`, `anchor.ts`, `colors.ts` | Clean, cut out with a feathered edge, five dominant colours, silhouette polygon, face anchor by distance transform |
+| Privacy gate | `src/engine/vision/process.ts` | The identify crop defaults to 512 px and is hard-capped at 768 px. No camera frame is ever sent |
+| Identity | `POST /identify` in `worker/src/tasks.ts`, `ProductIdentity` in `shared/schemas.ts` | Live: an Anthropic Sonnet-class model, then Nebius Gemma 3 27B (vision). Model facts stay marked as model inference |
+| Default personality | `shared/personalities.ts` | Keywords pick a starting card: a ketchup bottle wakes as a Dramatic Diva, a mug as a Sleepy Grandpa |
+| Autopsy | `src/engine/autopsy/`, `src/rituals/summon/lib/autopsy.ts` | Six layers, each either available with its provenance or missing with a reason |
+
+Limits on the route: 5 identify requests per address in a burst, refilling at 5 a minute, and answers are cached for 7 days by a hash of the request.
+
+</details>
+
+**Limits.** Segmentation needs a product that stands apart from its background; a busy shelf photo belongs in [Shelf Séance](#shelf-séance). Identity is a guess by design, and the face anchor is a heuristic you may need to drag.
+
+### II. Possess
+
+**Give it a soul.** The cut-out becomes a 3D creature with eyes, brows, nine mouth shapes, blinking, breathing, squash and stretch, and eyes that follow your cursor or finger. Choose one of twelve collectible personality cards, tune it, dress it, pick English, Hindi or Hinglish, and talk to it by text or by voice. It answers in character and speaks with lip-sync.
+
+<table>
+  <tr>
+    <td width="76%"><img src=".github/readme/possess.jpg" alt="Possess: Madame Squeez speaking, the Dramatic Diva card selected, temperament sliders, and the lip-sync quality label" width="100%"></td>
+    <td width="24%"><img src=".github/readme/phone-possess.jpg" alt="The Possession Studio at phone width" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/readme/possess.jpg" alt="Possess: Madame Squeez speaking, the Dramatic Diva card selected, temperament sliders, and the lip-sync quality label" width="100%"></td>
-    <td width="50%"><img src=".github/readme/crypt.jpg" alt="The Crypt: two shelves of twelve demo creatures lit by the Ghost Light, with Madame Squeez awake" width="100%"></td>
+    <td align="center"><sub>The Possession Studio: personality deck, temperament, a live reply and its lip-sync label</sub></td>
+    <td align="center"><sub>The studio on a phone</sub></td>
   </tr>
-  <tr>
-    <td align="center"><sub>Possess: personality, sliders, live reply</sub></td>
-    <td align="center"><sub>The Crypt: the Demo Crypt, works with no camera</sub></td>
-  </tr>
+</table>
+
+The twelve personalities are **Dramatic Diva, Sleepy Grandpa, Hype Monster, Savage Critic, Gym Bro, Royal Snob, Bollywood Hero, Conspiracy Uncle, Cosmic Oracle, Shy Ghost, Grumpy Pirate and Nervous Intern**. Each is a holographic card (five common, five rare, two mythic) with its own stats, voice, eye and mouth style, writing style and catchphrases. Each also has a **Cursed** twin that unlocks after you have made ten creatures.
+
+**Test it**
+
+1. Open any creature and press **Who are you?** or type a question. Watch the strip under the stage: the engine in use (**Browser voice**, **HD voice (in browser)** or **Silent engine, captions only**), the lip-sync quality, and a live **Mouth** readout of the current shape.
+2. Tilt a personality card with the pointer, a finger or the phone's gyro, then select it. In **Temperament**, move **Drama**, **Sass**, **Energy** and **Spookiness** and set a catchphrase; in **Voice**, switch the language and the speed and pitch. Ask again and compare.
+3. In **Face**, change the eye and mouth style; in **Accessories**, add horns, a crown, sunglasses or a monocle. The crown sits on the product's real silhouette and bobs when it talks.
+4. Use **Expressions** (Happy, Angry, Surprised, Sleepy, Suspicious, Excited), or poke the creature and watch it react.
+5. Optional: press **Enable HD voice** to download the Kokoro voice model into the browser (English only). The label changes to **Lip-sync: audio-aligned**.
+
+<a href=".github/readme/arch/08-possess-character-rig.png"><img src=".github/readme/arch/08-possess-character-rig.png" alt="Character rig: build-once band (texture, alpha mask, rig mesh, SDF face, accessories), per-frame band (drivers, deterministic animator, CreatureView) and the five-channel character state" width="900"></a>
+
+The top band runs once per creature: the cut-out becomes the body texture, its alpha becomes a mask, and the mask becomes a light grid mesh of a couple of hundred triangles with the base row pinned. Eyes, brows and the nine-shape mouth are signed distance fields, so they stay crisp at any size, and accessories sit on the real silhouette. The middle band runs every frame: pointer, pokes, emotion, sleep, Midnight and the voice clock drive a deterministic animator whose blinks and sway are seeded by the creature id, so the same time and inputs always give the same pose. One `CreatureView` turns that pose into pixels for the studio, the reel renderer and the AR plane alike.
+
+<a href=".github/readme/arch/09-voice-and-lipsync.png"><img src=".github/readme/arch/09-voice-and-lipsync.png" alt="Voice and lip-sync: createSpeech chooses Kokoro HD, Web Speech or the silent engine; Kokoro audio is measured for speech windows, Web Speech is paced and re-timed from word boundaries; every engine returns a VoiceHandle with a sync-quality label" width="900"></a>
+
+`createSpeech` picks the engine in a fixed order: silent when muted, then Kokoro HD (only if you opted in, the browser can run it and the language is English), then the browser's Web Speech voice, which also speaks Hindi and Hinglish, then silent. Kokoro returns audio per sentence, so the mouth shapes are laid into the measured speech windows and opened by the audio's loudness. Web Speech gives no audio to inspect, so its mouth timeline is paced by a calibrated speaking rate and re-timed from word-boundary events when the voice sends them. Every engine returns the same handle with a clock, the current mouth shape and an honest sync-quality label, and the studio prints that label.
+
+<a href=".github/readme/arch/10-personality-system.png"><img src=".github/readme/arch/10-personality-system.png" alt="Personality system: twelve presets with rarity, each facet feeding a consumer (prompts, voice configuration, motion, holographic card), cursed twins locked until ten creatures, a secret thirteenth card and the fusion blend" width="900"></a>
+
+Each preset is one record, and each facet has a consumer. The writing style (rules and catchphrases in English, Hindi and Hinglish) becomes the prompt for `speak` and `ask`; the four sliders plus voice and animation numbers become the voice configuration and the motion, so Energy changes speaking rate, blink rate and how much the creature moves; the card look drives the holographic card. The deck keeps the cursed twins locked until ten creatures, though a sealed preview is always allowed. A secret thirteenth card exists with no voice and no prompt and can never be assigned, and the fusion blend mixes two presets when Stitch makes a hybrid.
+
+<details>
+<summary><b>Under the hood: files, models and rules</b></summary>
+
+| Part | Where | Notes |
+|---|---|---|
+| Rig mesh and pose | `src/engine/rig/`, `src/engine/contracts.ts` | Nine visemes: `rest`, `closed`, `open`, `wide`, `round`, `narrow`, `teeth`, `smile`, `frown`. Five state channels: wakefulness, expression, mouth, reaction, cursed |
+| Rendering | `src/engine/creature/` (`CreatureView.ts`, `faceMaterial.ts`, `accessories.ts`) | One shared deforming mesh; accessories have secondary motion that is a pure function of the pose |
+| Voice engines | `src/engine/voice/` (`webspeech.ts`, `kokoro.ts`, `silent.ts`, `handle.ts`), `src/workers/kokoro.worker.ts` | Kokoro-82M through `kokoro-js` in a worker, WebGPU (fp16) when available, otherwise WebAssembly (q8) |
+| Personalities | `shared/personalities.ts`, `shared/personalityPrompts.ts`, `src/cards/` | Prompt lint and property tests check every preset yields a valid voice configuration |
+| Replies | `POST /speak` | Live: an Anthropic Haiku-class model, then Nebius Qwen3 30B. 20-request burst per address, cached 10 minutes |
+| Speech input | Web Speech recognition in the browser | Optional; typing always works |
+
+The visemes are rule-based (letters to mouth shapes), not phoneme recognition, and the studio never calls the paced mode lip-sync.
+
+</details>
+
+**Limits.** The HD voice is English only and downloads about 92 MB on first use (163 MB for the 16-bit WebGPU build); Hindi and Hinglish use the browser voice, which needs a `hi-IN` voice installed. With the browser voice, lip-sync is word-anchored at best.
+
+### III. Stitch
+
+**Create something that should not exist.** Put two creatures on the operating table and pull the lever. Lightning strikes, the two cut-outs are cut along a seam and sewn together, and a new creature wakes with a name, a one-line pitch, three features, a target buyer, an indicative price band, a packaging tagline and a blended personality. A sneaker and a perfume bottle became Spritz Hopper: "No excuses. Only elegance, from a respectful distance."
+
+<table>
   <tr>
     <td width="50%"><img src=".github/readme/stitch-lightning.jpg" alt="Stitch: lightning over the operating table as a sneaker and a perfume bottle are fused" width="100%"></td>
     <td width="50%"><img src=".github/readme/stitch-result.jpg" alt="Stitch: the fused creature Spritz Hopper with a concept card labelled fictional proposal" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Stitch: the lightning beat</sub></td>
-    <td align="center"><sub>Stitch: the result, labelled a fictional proposal</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/readme/unleash.jpg" alt="Unleash: a 9:16 reel preview, three hook choices side by side, and the Export MP4 button" width="100%"></td>
-    <td width="50%"><img src=".github/readme/haunt.jpg" alt="Haunt: the QR seal for the package and the shopper preview with Show me on the package and Just talk" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Unleash: three hooks, one renderer for preview and MP4</sub></td>
-    <td align="center"><sub>Haunt: the seal for the package and the shopper view</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/readme/whispers.jpg" alt="Whispers: the headline '6 shoppers asked if this product is vegan or vegetarian' marked as demo data, with topics and a live wall" width="100%"></td>
-    <td width="50%"><img src=".github/readme/arena.jpg" alt="Haunted Arena: two creatures facing off with a room code, QR ticket and live vote bar" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Whispers: demo data is labelled as demo</sub></td>
-    <td align="center"><sub>Haunted Arena: room code, QR and live votes</sub></td>
+    <td align="center"><sub>The lightning beat, timed to the real fusion</sub></td>
+    <td align="center"><sub>The newborn and its concept, labelled a fictional proposal</sub></td>
   </tr>
 </table>
+
+**Test it**
+
+1. Open Stitch. **Suggested pairs** shows three pairs chosen by fixed rules (use-case complement, shared buyer words, colour harmony, material contrast, personality chemistry), labelled "Suggested by Possessed rules". Press **Load this pair**, or drag two creatures onto the table.
+2. Press **Stitch them together** and watch the sequence: lightning, the seam sewing itself shut, the newborn waking. Try the same creature in both slots: the pair check refuses it.
+3. Read the concept card. It is stamped **Fictional proposal**, and the price band is labelled as generated, not a quote. Both parents are unchanged in the Crypt.
+4. Open the newborn in the Possession Studio: it has its own blended personality. In Unleash it unlocks the **Fusion Birth** reel.
+
+<a href=".github/readme/arch/11-stitch-fusion.png"><img src=".github/readme/arch/11-stitch-fusion.png" alt="Stitch fusion: a data lane (pair check, fuse route, cut plan validation, geometry merge, personality blend, Zod checks, persistFusion with rollback) and a show lane (one GSAP timeline with two gates waiting for the data)" width="900"></a>
+
+Two lanes run side by side. In the data lane, the fuse route invents the concept, but the model only hints which half comes from which parent: code builds the cut plan with a seeded wavy seam, validates it, and replaces a bad plan with a deterministic default split. The geometry merge cuts both cut-outs, joins them, traces one outline and places the face; the new Fusion, Creature and Product records are checked with Zod, and `persistFusion` saves them or rolls everything back. In the show lane, one GSAP timeline plays the pre-roll, waits at gate A for the real result, strikes and sews, waits at gate B for the save, then wakes the newborn, so the lightning never runs ahead of the data.
+
+<details>
+<summary><b>Under the hood: files, models and rules</b></summary>
+
+| Part | Where | Notes |
+|---|---|---|
+| Cut plan and seam | `src/engine/fusion/cutPlan.ts`, `seams.ts` | Seeded seam; property tests assert closed, non-empty, in-range, clockwise polygons for any mask |
+| Merge and outline | `src/engine/fusion/compose.ts`, `outline.ts`, `geometry.ts` | A 2D composite along the validated seam |
+| Save | `src/engine/fusion/persist.ts`, `runFusion.ts` | All records or none; the parents are never modified |
+| Show | `src/rituals/stitch/timeline.ts`, `TableScene.tsx` | GSAP timeline with two data gates; a flat table without WebGL |
+| Matchmaker | `shared/matchmaker/` | Deterministic scoring and template reasons, no model |
+| Personality blend | `shared/personalityBlend.ts` | Maps the hybrid onto one of the twelve rig and voice presets |
+| Concept | `POST /fuse` | Live: an Anthropic Sonnet-class model, then Nebius Gemma 3 27B. The offline spirit writes seeded concepts when no provider answers |
+
+</details>
+
+**Limits.** The fused body is a 2D cut-out composite along the seam, not a merged 3D mesh. The concept is generated text and is labelled fictional everywhere it appears.
+
+### IV. Unleash
+
+**Turn creatures into marketing content.** Choose a creature, a format and a hook, and Possessed writes a short vertical reel, previews it with the creature acting and captions on screen, and exports an MP4 in your browser. A brand kit adds the logo, colour and end card, and a finished reel can be shared at a public link.
+
+<p align="center"><img src=".github/readme/unleash.jpg" alt="Unleash: a 9:16 reel preview, three hook choices side by side, and the Export MP4 button" width="900"></p>
+
+Five formats: **Roast Battle**, **Product Confession**, **Launch Teaser**, **Fusion Birth** (needs a creature made by Stitch) and **Customer Q&A** (opens from a real shopper question in Whispers). Every script comes in three hook styles, **Question**, **Shock** and **Joke**, shown side by side before anything renders.
+
+**Test it**
+
+1. Open Unleash, pick a creature and a format. Type a brief, or watch the Ouija planchette drift over the board while you type (the text field stays a normal, accessible field).
+2. Press **Write the reel**, read the three hooks and pick one. The preview plays with captions, motion and music.
+3. Press **Export MP4** (1080 x 1920 or 720 x 1280). The progress shows each stage; the file downloads when it is done. Next to Export, the voice status says whether the creature's lines are in the file, and **No voice in the file** says why when they are not.
+4. Optional: submit the reel for brand review (approve, reject or request a revision), or **Share publicly** to get a page at `/r/<id>`.
+
+<a href=".github/readme/arch/12-unleash-reels.png"><img src=".github/readme/arch/12-unleash-reels.png" alt="Unleash: format and hook choice, three validated scripts, optional recorded voice, one ReelPlan, the pure renderFrame function shared by preview and exporter, WebCodecs and Mediabunny MP4 encoding, verification and sharing to R2" width="900"></a>
+
+The script route returns three scripts, one per hook, each validated against `ReelScript`. When the Kokoro voice is available each line is recorded; otherwise the reel keeps captions only and says so. Everything folds into one `ReelPlan`: scenes, caption word timings, mouth timelines, a hook card and a brand end card. The wide box is the key idea: `renderFrame` is a pure function of time and plan that both the live preview and the exporter call, so what you watch is what you export. The exporter mixes voice, music and effects, encodes with WebCodecs and Mediabunny, reads the MP4 back to verify it, and sharing uploads only that file to R2 behind an unguessable link.
+
+<details>
+<summary><b>Under the hood: files, models and rules</b></summary>
+
+| Part | Where | Notes |
+|---|---|---|
+| Renderer | `src/engine/reel/renderer.ts`, `plan.ts`, `timing.ts`, `captions.ts`, `transitions.ts` | Frames on a fixed grid `t = k x 1000 / fps` at 30 fps; a 22.6 s reel is 678 frames |
+| Export | `src/engine/reel/export.ts`, `useReelExport.ts` | WebCodecs H.264 with AAC audio through Mediabunny, about 8 Mb/s at 1080 x 1920, then a read-back check |
+| Sound | `src/engine/reel/musicBed.ts`, `audio.ts`, `src/engine/voice/renderToBuffer.ts` | Music and effects are synthesised, no samples; recorded lines duck the music |
+| Brand kit | `src/engine/reel/brandKit.ts` | Logo, primary and secondary colour, end card |
+| Review | `src/rituals/unleash/review.ts` | Draft, pending review, approved, rejected or revision requested; a rejected file is never shared |
+| Reels that learn | `shared/reelsLearn/`, `src/rituals/unleash/learn.ts` | Thompson sampling over the 15 format and hook pairs, measured in clicks, not sales; it ranks nothing until a pair has 100 impressions |
+| Scripts | `POST /script` | Live: an Anthropic Sonnet-class model, then Nebius Gemma 3 27B |
+| Sharing | `worker/src/reels/` | Only the MP4 goes to R2; the link id is unguessable |
+
+</details>
+
+**Limits.** The browser voice cannot be recorded, so a file only carries the creature's voice when the English-only HD voice is on. Export was checked in Chrome and Edge; Firefox, Safari and phones were not tested.
+
+### V. Haunt
+
+**Bring the creature back to reality.** Print a QR seal or a full haunted label for the real package. A shopper scans it with a phone: the creature can stand on the label in AR, or just talk. It answers only from the product's verified facts, inside the brand's rules, with receipts. The questions shoppers choose to share flow to the brand's Whispers dashboard.
 
 <table>
   <tr>
-    <td align="center" width="20%"><img src=".github/readme/phone-entrance.jpg" alt="The entrance on a phone" width="100%"></td>
-    <td align="center" width="20%"><img src=".github/readme/phone-crypt.jpg" alt="The Crypt on a phone" width="100%"></td>
-    <td align="center" width="20%"><img src=".github/readme/phone-possess.jpg" alt="The Possession Studio on a phone" width="100%"></td>
-    <td align="center" width="20%"><img src=".github/readme/phone-shopper.jpg" alt="The shopper page on a phone, after asking the creature a question" width="100%"></td>
-    <td align="center" width="20%"><img src=".github/readme/phone-arena.jpg" alt="The Arena voting page on a phone" width="100%"></td>
+    <td width="76%"><img src=".github/readme/haunt.jpg" alt="Haunt: the QR seal for the package and the shopper preview with Show me on the package and Just talk" width="100%"></td>
+    <td width="24%"><img src=".github/readme/phone-shopper.jpg" alt="The shopper page on a phone after asking the creature a question" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Entrance</sub></td>
-    <td align="center"><sub>Crypt</sub></td>
-    <td align="center"><sub>Possess</sub></td>
-    <td align="center"><sub>Shopper page</sub></td>
-    <td align="center"><sub>Arena vote</sub></td>
+    <td align="center"><sub>The owner's view: the seal for the package and a preview of the shopper page</sub></td>
+    <td align="center"><sub>A shopper asking on a phone</sub></td>
   </tr>
 </table>
 
-<p align="center"><img src=".github/readme/seance.jpg" alt="Séance Room: Madame Squeez speaking at a table with Crispin Cruel and Raj Seeti, a transcript on the right" width="720"></p>
+**Test it**
+
+1. On a phone, scan the QR code in [Five minutes](#five-minutes-no-account-no-camera) (or one from the Judge's Lab). The shopper page opens with the creature asleep.
+2. Press **Just talk** and ask about the label. Under each answer, the fact receipt lists the verified facts that grounded it. Ask something the label cannot support, such as whether it cures a headache: the reply hedges instead of making the claim.
+3. Press **Show me on the package** and point the camera at the printed label. The camera is requested only now; if the device cannot track, a **NOT tracking** badge appears and the talking page stays available. On a laptop webcam, a mirrored preview and a guide tell you to show the label, bring it closer or tilt it out of the glare.
+4. As the owner, open Haunt for one of your creatures: print the seal, or download the A6 or US 4 x 6 **Haunted Label Kit** with its tracking band. Press **Publish to the shelf** so the QR opens on other phones, and **Unpublish** to take it down.
+5. Ask a second question on the same phone later: **Whisper Back** remembers your last question on that device only.
+
+<a href=".github/readme/arch/13-haunt-ar.png"><img src=".github/readme/arch/13-haunt-ar.png" alt="Haunt AR: label kit and in-browser MindAR target compiler on the owner's device; camera session, image tracker, smoothed pose and anchored creature on the shopper's phone; the ask route, guardrails, captions, speech and consented Whispers logging" width="900"></a>
+
+On the owner's device, the label kit lays out a printable label (cut-out, name, up to three facts, the QR and a texture band that gives the tracker something to lock onto), and MindAR compiles a tracking target in the browser that is kept in IndexedDB; photos never leave the device. On the shopper's phone, the camera session opens the rear camera, handles every permission case and feeds the image tracker. The pose is smoothed and applied to an anchor on the label, and the creature is a child of that anchor, so it moves with the box; if the label is lost, the creature freezes, dissolves and the search resumes. A question goes through `/ask`, is re-checked by the guardrails, becomes a caption and lip-synced speech, and is logged to Whispers only with consent.
+
+<a href=".github/readme/arch/18-shelf-publishing.png"><img src=".github/readme/arch/18-shelf-publishing.png" alt="Shelf publishing: the owner ticks facts and publishes; the Worker validates, mints a 128-bit id and a delete token stored only as a hash, and writes a snapshot and picture to R2; a shopper's phone fetches them and builds the creature in memory; unpublishing deletes both" width="900"></a>
+
+A creature made on one phone opens on another only after its owner publishes it. Only a small PNG or WebP of the cut-out and the facts the owner ticked leave the device. The Worker checks rate, size, schema and image header, refuses demo products, mints a public id with 128 random bits and a delete token that is returned once and stored only as a SHA-256 hash. A shopper's phone that scans `/h/<id>` fetches the snapshot, builds the creature in memory and stores nothing; unpublishing compares hashes in constant time and deletes the snapshot, then the picture.
+
+#### Whispers: what shoppers asked
+
+<p align="center"><img src=".github/readme/whispers.jpg" alt="Whispers: the headline '6 shoppers asked if this product is vegan or vegetarian' marked as demo data, with topics and a live wall" width="900"></p>
+
+Whispers turns the questions shoppers chose to share into business insight: frequently asked questions, information gaps (a topic no verified fact answers), topic clusters and suggested label, product-page and marketing fixes, each with its evidence and a confidence. **Draft the fix** writes label copy with a "needs a verified fact" placeholder instead of inventing one, and can hand a gap to Unleash as a Customer Q&A reel brief. Until real shoppers share questions, the page shows 135 hand-written sample questions and says "Nobody asked them."
+
+**Test it:** open Whispers, read the demo headline and the topic bars, press **Draft the fix** on a gap, and export the topics or questions as CSV. For a Demo Crypt product, the **Live** wall shows questions arriving from real shopper pages.
+
+<a href=".github/readme/arch/16-whispers.png"><img src=".github/readme/arch/16-whispers.png" alt="Whispers: consented logging, scrubbing in the browser and the Worker, KV storage with retention and a memory fallback, token-gated reads, deterministic insights and fix drafts" width="900"></a>
+
+A question is logged only if the shopper chose to share it, and never from an owner's preview. It is scrubbed twice, in the browser and again in the Worker (emails, phones, links, handles, numbers, names and addresses become placeholders), and the Worker drops any answer because it cannot vouch that the creature said it. Records live in KV with a newest-fifty index per product and a 90-day retention, falling back to a bounded memory store if KV fails. Reads are public only for the twelve Demo Crypt products; every other product needs a bearer token.
+
+<details>
+<summary><b>Under the hood: files, models and rules</b></summary>
+
+| Part | Where | Notes |
+|---|---|---|
+| AR | `src/engine/ar/`, `public/mindar/` | MindAR image tracking (vendored) with Three.js; mirrored-preview pose helpers and a guide state machine for desktop webcams |
+| Label kits | `src/engine/ar/labelKit.ts`, `renderLabel.ts`, `public/assets/labels/` | Printable A6 and US 4 x 6 labels; ready-made kits for three demo products |
+| Shopper page | `src/rituals/haunt/ShopperExperience.tsx`, `TalkPanel.tsx`, `useAsk.ts` | Camera only after a button press; haptics on supported phones |
+| Answers | `POST /ask`, `shared/receipts/` | Live: an Anthropic Haiku-class model, then Nebius Qwen3 30B. The strictest rate limit of any route (12-request burst, then one every 5 s per address) |
+| Publishing | `worker/src/publish/`, `src/rituals/haunt/PublishPanel.tsx` | R2 under `c/v1/`; the delete token stays on the owner's device |
+| Whispers | `shared/whispers/` (`scrub.ts`, `topics.ts`, `insights.ts`, `fix.ts`, `csv.ts`, `whisperBack.ts`), `worker/src/whispers.ts` | Retention set by `WHISPER_RETENTION_DAYS` (90 by default) |
+
+</details>
+
+**Limits.** AR anchoring has only been tested with a fake camera feed in headless Chromium, not on a real phone, printed packaging, or curved and glossy bottles. Whispers holds sample data until real shoppers share questions.
+
+## Everything around the rituals
+
+Everything below exists in the app or in this repository today. The rooms sit in the top bar (in the **More** sheet on a phone), and each entry says how to reach it.
+
+### Séance Room
+
+Up to four creatures sit at one table and argue, roast and flirt in character while you hold the candle. You can speak to the table or to one creature, set a topic, switch the speaking order between personality order and seating order, mute the voices, and copy or save the transcript as a `.txt` file. Roasts only ever target the creatures, never real people.
+
+**Try it:** open **Séance**, seat at least two creatures with **Seat a creature**, then say something to the table.
+
+<p align="center"><img src=".github/readme/seance.jpg" alt="Séance Room: Madame Squeez speaking at a table with Crispin Cruel and Raj Seeti, a transcript on the right" width="800"></p>
+
+### Creature Codex
+
+The archive of every creature: a collectible card with its name, product type, personality, stats, creation date, parent products for fusions and cursed status. From a creature's page you can press a **pitch pack** (a one-page A4 PNG that prints only verified facts and stamps fusion content "FICTIONAL PROPOSAL"), make a **Calling card** and run the **Exorcism**.
+
+**Try it:** open **Codex**, choose a creature, press **Press a pitch pack** and download the PNG.
+
+### Brand Possession
+
+A brand profile holds the brand name, tone, rules, banned words, product facts, restrictions, logo, colours, end card and whether reels need approval. The guardrails apply it to every line any creature says, and Unleash draws its logo and colours into reels. The preview runs eight risky lines (price, medical, diet, safety, competitor, award, puffery and eco claims) through the real checker against your draft, and shows the ones that still get through; with no brand rules, "Way better than the big brand." is one of them, and one tap bans its phrase.
+
+**Try it:** open **Brand**, add a banned word and a product fact, and watch the preview's verdicts change.
+
+### Exorcism
+
+Deleting a creature is a ritual: a salt circle is drawn, the creature pleads for its life, it dissolves into particles, and a five-second resurrection window offers **Undo**. Closing the tab during the window keeps the creature, so a deletion is never half done.
+
+**Try it:** in the Codex, choose one of your own creatures, press **Exorcise**, then undo within five seconds.
+
+### Haunted Arena
+
+A roast battle that phones in the room vote in. The host picks two creatures and opens a room; a ticket shows a room code and a QR code. Phones join, vote each round, and the creatures' moods follow the vote share live. The host can **Strike Midnight**, which turns the host screen and every connected phone cursed at the same moment for about a second.
+
+**Try it:** open **Arena**, pick two creatures, press **Open the arena**, scan the ticket with one or two phones, then **Start round** and vote.
+
+<table>
+  <tr>
+    <td width="76%"><img src=".github/readme/arena.jpg" alt="Haunted Arena: two creatures facing off with a room code, QR ticket and live vote bar" width="100%"></td>
+    <td width="24%"><img src=".github/readme/phone-arena.jpg" alt="The Arena voting page on a phone" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The host screen: room code, QR ticket, live votes</sub></td>
+    <td align="center"><sub>A phone voting</sub></td>
+  </tr>
+</table>
+
+<a href=".github/readme/arch/17-haunted-arena.png"><img src=".github/readme/arch/17-haunted-arena.png" alt="Haunted Arena: host opens a room, the Worker mints a code and a Durable Object per room, phones join over WebSockets, one vote per device per round with salted hashes and caps, tallies broadcast at most five times a second" width="900"></a>
+
+The Worker picks a five-character room code and hands it to a Durable Object named by that code, which stores the host token only as a hash. Phones join over a WebSocket; the Durable Object holds the state and the sockets and delegates every rule to the room engine in `shared/arena`, the same engine the local mode runs over BroadcastChannel. The first vote from a device stands for the round, repeats are rejected, device ids are stored as salted hashes, and there are caps per network address (32 votes per round, 32 sockets), per round and per room. The tally goes out at most five times a second, and one vote means one phone, not one person.
+
+### Possession Meter and Midnight Mode
+
+The **Possession Meter** in the top bar fills as you use the app and never goes down within a session. At 50 the creature interrupts you, at 80 it tries to escape the stage, and at 100 the screen shakes and a ghost cursor drifts toward the meter. **Midnight Mode** turns the whole app cursed: a blood-red palette, a blood grade over the 3D scenes, the cursed look on every creature, and deeper, reverberant sound.
+
+**Try it:** keep summoning, chatting and poking until the meter crosses 50; toggle **Midnight Mode** in the session controls at any time of day.
+
+<a href=".github/readme/arch/21-possession-meter-and-midnight.png"><img src=".github/readme/arch/21-possession-meter-and-midnight.png" alt="Possession Meter: twelve weighted interactions, a value capped at 100 that only rises, thresholds at 50, 80 and 100 that fire once, reduced-motion handling; Midnight Mode: a manual toggle, a clock suggestion, and four systems that follow one page attribute" width="900"></a>
+
+Twelve kinds of interaction feed the meter with fixed weights (a summon is worth 10, a poke 1), capped at 100. Each threshold fires exactly once, even after a reload, because the state is rebuilt from the value kept in session storage, and a property test throws 300 random sequences at it to prove it. Your real pointer is never moved, and with reduced motion on, the shake and the cursor pull are replaced by a still red flash. Midnight Mode is one attribute on the page that four systems follow (the palette, a blood grade over every 3D scene, the cursed creature look and the sound); the manual toggle always wins, and the clock only suggests it between midnight and 4 a.m.
+
+### Ouija prompt, Ghost Light and the ghost cursor
+
+In Unleash, a planchette glides across a Ouija board, letter by letter, as you type a marketing brief; the real text field underneath stays fully accessible. In the Crypt, the **Ghost Light** is a torch that reveals sleeping creatures where you point (drag a finger on a phone, or use the arrow keys). Across the app, a ghost cursor trails ectoplasm behind your pointer.
+
+**Try it:** type a brief in Unleash; sweep the torch in the Crypt.
+
+### Summon by Scream
+
+On Summon, you can start the ritual by clapping or shouting instead of pressing the button. The microphone is requested only when you choose this, the audio is analysed in memory and never recorded or uploaded, listening stops after 20 seconds or when the tab is hidden, and the ordinary button is always there.
+
+**Try it:** on Summon, use the scream control, allow the microphone, and clap.
+
+### Haunted Calling Card
+
+A shareable collectible PNG of a creature, in a 4:5 feed size or a 9:16 story size, with its art, personality, stats, catchphrase and a QR code to its shopper page (the QR opens on other phones once the creature is published, and always for demo creatures). It is drawn on your device; no network request is made.
+
+**Try it:** in the Codex, open a creature, press **Calling card**, then **Download PNG** or share it from a phone.
+
+### Product Graveyard
+
+Eight discontinued products rest as ghosts in a moonlit graveyard. Choose a grave and its ghost rises and tells its history line by line in its own voice. Every product here is invented, and every stone says **Fictional**.
+
+**Try it:** open **Graveyard** and press **Raise a ghost**.
+
+### Shelf Séance
+
+One photo of a shelf, and up to four products wake together and start talking. Tap the products, or let Possessed search the whole shelf; each product's cut-out crop is named the same way as in Summon, and the photo itself stays on the device.
+
+**Try it:** open **Shelf**, press **Use the demo shelf** (four Demo Crypt cut-outs on a plain wall), then **Search the whole shelf**.
+
+### Whisper Back
+
+A returning shopper's last question is remembered on their own device only, so the creature can pick up where they left off. Nothing identifies the shopper, and nothing is sent to the brand for this.
+
+**Try it:** on a shopper page, ask a question, reload the page and ask again.
+
+### Website widget
+
+One script tag puts a small creature bubble on a brand's own product page; pressing it opens that creature's shopper page in a sandboxed iframe. The widget waits for browser idle, renders in a Shadow DOM that host CSS cannot restyle, sets no cookies, opens its iframe only when the shopper presses the bubble, and is about 9.4 KB. The site serves it at `/widget/possessed-widget.js`, and `/h/*` is the one route allowed in a frame.
+
+**Try it:** open `widget/example.html` in this repository; setup and attributes are in [`widget/README.md`](widget/README.md).
+
+### Model Context Protocol server
+
+[`mcp/`](mcp) is `possessed-mcp`, a stdio MCP server over the real engines, registered for Kiro in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json). Eight of its 11 tools are offline, read-only and deterministic (`list_creatures`, `creature_config`, `run_fusion`, `write_script`, `check_claims`, `list_whispers`, `whisper_insights`, `viseme_timeline`). Three drive a headless browser against a running dev server to screenshot and inspect the live creature stage (`render_creature`, `inspect_scene`, `get_golden_frame`).
+
+**Try it:** `cd mcp && npm install && npm run smoke` calls every tool through the MCP SDK client. Start `npm run dev` first, or the three browser tools are skipped (and reported as skipped, not passed).
+
+### Android app
+
+<table>
+<tr>
+<td>
+
+A signed Trusted Web Activity (package `dev.workers.possessed.app`, built with Bubblewrap) that opens the live site. It is a thin wrapper: it needs the network on first launch, and after that the service worker serves the shell and the Demo Crypt offline. The same site is also an installable web app on any platform, with a manifest and an offline service worker that never touches `/api/`.
+
+**Try it:** install the APK from [Links](#links) on an Android phone, or use the browser's **Install** option on the live site.
+
+</td>
+<td width="200"><img src=".github/readme/phone-entrance.jpg" alt="The Possessed entrance at phone width" width="200"></td>
+</tr>
+</table>
+
+### Sound, volume and haptics
+
+Every sound in Possessed is synthesised in the browser: effects, ambience and the reel music beds. Nothing plays before your first tap, a **Mute** control and a **Volume** slider sit in the session controls, ambience ducks while a creature speaks, and a hidden tab suspends the audio. On supported phones, the shopper page and the Arena add short haptic buzzes that respect mute and reduced motion. **Reduce motion** sits next to Mute and Midnight Mode.
+
+### Easter eggs
+
+There are two hidden key sequences on desktop, and neither works while you are typing. One of them involves saying "boo". The other is older than most of the judges' phones, and it turns over a card that is not one of the twelve.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Browser["Browser: React 19, Vite 8, Three.js"]
-    UI["Ritual screens<br/>src/rituals"]
-    Vision["Vision worker<br/>MediaPipe interactive segmenter,<br/>flood-fill fallback"]
-    Rig["Creature rig and stage<br/>React Three Fiber"]
-    Voice["Voice and visemes<br/>Web Speech, optional<br/>Kokoro HD worker"]
-    Fusion["Fusion<br/>cut plan, seams, compose"]
-    Reel["Reel renderer<br/>WebCodecs + Mediabunny MP4"]
-    AR["AR<br/>MindAR image tracking"]
-    Offline["Offline spirit<br/>shared/offline"]
-    DB[("IndexedDB via Dexie<br/>products, creatures, fusions,<br/>reels, brands")]
-  end
+Possessed is one React app in the browser plus two Cloudflare Workers. Everything you make stays in the browser unless you publish it; the only place AI keys exist is the Spirit Router Worker.
 
-  subgraph CF["Cloudflare"]
-    Site["Site Worker 'app'<br/>static assets, forwards /api/*"]
-    Router["Spirit Router Worker<br/>'possessed-spirit'<br/>identify speak ask fuse script<br/>whispers health"]
-    Arena["ArenaRoom<br/>Durable Object, WebSocket"]
-    D1[("D1<br/>optional Google sign-in")]
-    KV[("KV<br/>cache, rate limits,<br/>whispers")]
-    R2[("R2<br/>shared reels,<br/>published creatures")]
-  end
+### System context
 
-  Providers["AI providers<br/>Anthropic, then Nebius<br/>(Gemini supported, no key set live)"]
+<a href=".github/readme/arch/01-system-context.png"><img src=".github/readme/arch/01-system-context.png" alt="System context: shoppers and brand owners using one React app (browser, installed web app or Android wrapper), the site Worker, the Spirit Worker, AI providers, the offline spirit, optional Google sign-in and Hugging Face for the opt-in voice" width="900"></a>
 
-  UI --> Vision & Rig & Voice & Fusion & Reel & AR
-  UI <--> DB
-  Vision -- "product crop only<br/>(512 px, cap 768 px)" --> Site
-  UI -- "/api" --> Site
-  Site -- "service binding" --> Router
-  UI -. "Worker unreachable" .-> Offline
-  Router --> Providers
-  Router -. "no key, quota or failure" .-> Offline
-  Router --- KV & D1 & R2
-  UI <-- "/api/arena (WebSocket)" --> Arena
-```
+Two kinds of people use one React app: a shopper who scans the QR code on a package, and a brand owner who builds creatures, reels and labels. It runs in a phone or desktop browser, as an installed web app, or inside the Android app, which loads the live site. Every request lands on the site Worker `app`, which serves the build and forwards `/api/*` to the Spirit Worker, the only door to cloud AI. Google sign-in is optional, and Hugging Face is contacted only if you opt in to the HD voice.
 
-`shared/` is plain TypeScript with no DOM, imported by both the app and the Worker: Zod schemas, the twelve personalities and their prompts, guardrails, the offline spirit, Whispers analytics and the Arena room logic.
+### Deployment on Cloudflare
 
-```
-src/
-  rituals/        one folder per screen: entrance, crypt, summon, possess, stitch, unleash, haunt, whispers,
-                  seance, codex, brand, arena, shelf, graveyard, share (lab/ sandboxes exist in dev builds only)
-  engine/         vision, rig, creature, voice, fusion, reel, ar, arena, shelf, pitch, autopsy, audio,
-                  particles, possession, critters, interactions
-  components/     UI kit, app shell, creature stage, 3D effects, sign-in, entrance spider
-  workers/        vision and Kokoro voice Web Workers
-  services/       Dexie database, Spirit Router client
-  state/          zustand stores (crypt, possession meter, judge's path, session)
-shared/           Zod schemas, personalities, guardrails, offline spirit, whispers, arena, matchmaker, receipts
-worker/           Spirit Router: routing, providers, prompts, cache, rate limits, auth, reels, publish, ArenaRoom
-edge/             the site Worker: serves dist/ and forwards /api/* to the Spirit Router
-mcp/              possessed-mcp server        widget/   the website widget
-.kiro/            steering, specs, hooks, agents, skills, MCP settings, JOURNAL.md
-public/           vendored MindAR and MediaPipe runtimes, segmenter model, demo renders, labels, APK, manifest
-tests/            Playwright journeys and approved golden frames
-scripts/          screenshots, golden frames, bundle budget, secret scan, Blender build scripts
-```
+<a href=".github/readme/arch/02-cloudflare-topology.png"><img src=".github/readme/arch/02-cloudflare-topology.png" alt="Cloudflare topology: site Worker app with assets and the SPIRIT service binding, Spirit Worker possessed-spirit with its variables and secrets, and the D1, KV, R2 and Durable Object bindings" width="900"></a>
 
-## How Kiro was used
+Two Workers share one origin, which keeps the sign-in cookie first-party. The site Worker (`wrangler.jsonc`) serves `dist/` with single-page fallback, and only `/api/*` runs its script, which strips the prefix and calls the `SPIRIT` service binding. The Spirit Worker (`worker/wrangler.toml`) holds plain variables (production flag, app origin, a daily budget of 1,500 provider calls) and the secrets. Its four bindings: `SPIRIT_DB` (D1: users and sessions), `SPIRIT_KV` (answer cache, rate-limit buckets, whispers, reel counters), `REELS` (R2: shared reels and published creatures) and `ARENA_ROOM` (one Durable Object per Arena room).
 
-Kiro was used for spec-first features, review and polish passes, security fixes and checks, run as headless CLI jobs against steering and specs kept in the repository. This section is taken from [`.kiro/JOURNAL.md`](.kiro/JOURNAL.md), which records each job with its files, its commands and its real test results. Only the work listed there is claimed as Kiro's. A configuration file in `.kiro/` is not evidence that Kiro ran it.
+### Front end
 
-| Kiro feature | What exists | What the record shows |
+<a href=".github/readme/arch/03-frontend-architecture.png"><img src=".github/readme/arch/03-frontend-architecture.png" alt="Front end: main.tsx and the lazy router, AppShell, the ritual and room pages, Zustand stores, engine folders, services, Dexie and IndexedDB, two Web Workers, self-hosted runtimes and the shared folder" width="900"></a>
+
+`main.tsx` mounts the router, and every page is lazy-loaded into its own chunk. `AppShell` draws the ritual rail and the heads-up display with the Possession Meter, unlocks sound, and loads the Crypt. Screens lean on Zustand stores (`src/state`), the engine folders (`src/engine`) and services, mainly `spirit.ts`, which sends validated requests to `/api` and falls back to the in-browser offline spirit when the router cannot answer. Two Web Workers keep heavy work off the main thread, and `shared/` gives the app and the Worker one set of schemas, personalities, guardrails and room logic.
+
+### Spirit Router
+
+The Spirit Router (`worker/src/`) is the only place provider keys live. Live requests go to **Anthropic first** (a Sonnet-class model for identify, fuse and script, a Haiku-class model for speak and ask), then to **Nebius** (Gemma 3 27B, which accepts images, and Qwen3 30B, text only), and when both fail, run out of quota or the daily budget is spent, to the **labelled offline spirit**. Gemini is supported by the same code and goes first for identify, speak and ask whenever a key is set; no Gemini key is set on the live site. Model ids live in [`worker/src/config.ts`](worker/src/config.ts) and can be overridden per task.
+
+<a href=".github/readme/arch/14-spirit-router.png"><img src=".github/readme/arch/14-spirit-router.png" alt="Spirit Router pipeline: rate limit by salted address hash, validation and fact downgrade, SHA-256 cache, daily budgets, provider chain, Zod with one repair, guardrails, cache write and meta, offline spirit fallback" width="900"></a>
+
+The request is rate-limited per address using a salted hash, never the raw IP, then validated: size caps, a Zod schema, image checks for identify, and any facts the caller sent are downgraded to unverified. The cache key is a SHA-256 of the canonical request, and a cache hit is re-validated before it is returned. On a miss, each real provider call spends from a daily budget (100 per address, 1,500 in total); the output must pass Zod with exactly one repair attempt, then the guardrails run and the response carries `meta` with the mode, provider, model, latency, attempts and any fallback reason. If anything fails or the budget is spent, the offline spirit answers with `x-spirit-mode: offline`, and the UI labels it.
+
+<details>
+<summary><b>Routes and default provider order</b></summary>
+
+| Route | Purpose | Default order (providers without a key are skipped) |
 |---|---|---|
-| **Steering** ([`.kiro/steering/`](.kiro/steering)) | 10 files: product, tech, structure, design direction, design system, quality bar, guardrails, personality voice, testing, working agreement | The shared rules at the top of every job prompt from job 04 on tell Kiro to read them first |
-| **Specs** ([`.kiro/specs/`](.kiro/specs)) | 12 specs, each with `requirements.md` (EARS: WHEN / IF ... THE SYSTEM SHALL), `design.md` and `tasks.md`: summon, possess, stitch, unleash, haunt, spirit-router, seance-room, haunted-arena, nebius-provider, collab-matchmaker, shelf-seance, website-widget | Kiro wrote four of them spec-first (nebius-provider, collab-matchmaker, shelf-seance, website-widget) and then built from them. One job audited all 12 `tasks.md` files against code and tests; a box is ticked only with an evidence line, and one false tick was unticked. 134 of 212 task boxes were ticked on 2026-12-02 |
-| **Hooks** ([`.kiro/hooks/`](.kiro/hooks)) | 6 files, 9 hooks: property tests for the engine file you save (`pbt-on-save`), a personality lint (tests plus an agent review), a pre-tool secret guard for writes and shell commands, a journal draft after each task, and two disabled by default (golden-frame diff, bundle budget) | The hook format was checked against the Kiro docs, and the helper scripts pass `npm run kiro:selftest` (14 checks). **No job log shows a hook firing**, and the stdin key for a saved file path is marked UNVERIFIED in the hook |
-| **Custom agents** ([`.kiro/agents/`](.kiro/agents)) | `animator`, `copywriter`, `fusion-scientist`, `qa-exorcist`, each with owned paths, rules and steering resources | The job files name `qa-exorcist` for 11 jobs (tests, coverage gaps, the security review, the five security fixes, the end-to-end journeys) and `copywriter` for 2 (graveyard copy, personality copy). No job file names the other two |
-| **Skills** ([`.kiro/skills/`](.kiro/skills)) | 5: feature builder, UI reviewer, 3D reviewer, AI reviewer, release checker (it lists the real deploy order and smoke URLs) | Written in job 171; each points at real paths in the repo |
-| **MCP** ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) | `possessed-mcp` (11 tools, see above), plus `context7` and `playwright` entries that ship disabled | One job called its `check_claims` tool |
-| **Headless CLI jobs** | `kiro-cli chat --no-interactive`, a few jobs at a time, each log kept | 104 distinct jobs in 110 run logs over 2026-11-25, 11-26 and 12-02, on three different models chosen per job. 52 of the 104 needed a retry first (sign-in required, network errors, a permission block, killed processes). The last run of every job exited 0 |
+| `POST /identify` | Name and describe a product from a crop | Gemini flash, Anthropic Sonnet-class, Nebius Gemma 3 27B |
+| `POST /speak` | One in-character line | Gemini lite, Gemini flash, Anthropic Haiku-class, Nebius Qwen3 30B |
+| `POST /ask` | Answer a shopper from verified facts | Gemini lite, Anthropic Haiku-class, Nebius Qwen3 30B |
+| `POST /fuse` | Fusion concept and cut-plan hint | Anthropic Sonnet-class, Gemini flash, Nebius Gemma 3 27B |
+| `POST /script` | Reel script with three hooks | Anthropic Sonnet-class, Gemini flash, Nebius Gemma 3 27B |
+| `POST`, `GET /whispers` | Store and read shopper questions | No model |
+| `GET /health` | Booleans for configured providers, storage kinds, prompt versions | No model, never a key |
+| `/arena/*`, `/auth/*`, `/reels/*`, `/publish/*` | Arena rooms, optional sign-in, shared reels, published creatures | No model |
 
-**What the jobs did** (job numbers are in the journal)
+Prompts are versioned (`/health` lists them), and product, creature and brand text enters a prompt only inside `<untrusted_data>` fences. Per-route token buckets: identify 5, speak 20, ask 12, fuse 6 and script 6 requests in a burst per address. A burst over the limit gets a `429` with `Retry-After`; running out of provider quota never does, because the offline spirit answers instead.
 
-- **Features written spec-first:** the Nebius provider adapter (`worker/src/providers/nebius.ts`, now the last step of every route), the collab matchmaker (26 tests), the Shelf Séance engine (37 tests) and the website widget (48 tests).
-- **Screen passes and an award-jury loop** for all 12 screens: judge subagents scored each screen from screenshots and a scripted walk, Kiro fixed the ranked list, and fresh judges re-scored. **No screen reached the 8.5 target.** The last recorded scores run from 7.92 (Haunt) to 8.46 (Crypt), and the journal says which came from a stricter judge.
-- **A security review with 15 findings** and five fix jobs, each with tests that failed before the fix: forged `verified: true` product facts, a development default for `ENVIRONMENT`, Arena vote and socket limits, Whispers poisoning and provider cost, and untrusted text outside the prompt fence. Two findings were left open and the journal says which.
-- **End-to-end checks:** 51 Playwright tests passed (five journeys, Demo Crypt, Summon to Possess, Stitch, Unleash with MP4 export and Haunt, plus route, reduced-motion and keyboard checks), and 14 of 14 MP4 files exported through the real Export button in Chrome and Edge passed ffprobe and ffmpeg checks.
-- **Licences checked online.** Kiro found that eSpeak NG (GPL-3.0-or-later) is bundled into the Kokoro voice chunk, which is why that chunk ships with a GPL notice (see [Licence](#licence)).
+</details>
 
-**Bugs Kiro's tests caught** (examples from the journal): a provider key echoed through an error label (found by a failing test in the Nebius adapter), a banned-word check that accents on look-alike letters got past, a reels-learn merge that could lower a counter (property seed 1314451469), a production deployment that would have defaulted to development mode (seed 1080617662), and a startup bundle that pulled in three.js (caught by measurement, then fixed).
+### Guardrails and brand safety
 
-**What Kiro did not do.** The journal lists no hook firing, no use of the `animator` or `fusion-scientist` agents by a job file, and no use of the disabled `context7` and `playwright` MCP entries.
+<a href=".github/readme/arch/15-guardrails.png"><img src=".github/readme/arch/15-guardrails.png" alt="Guardrails: one shared deterministic module used by the Worker and the browser, sentence-level checks for brand rules and claim rules, fact verification, neutral hedges, property tests and written limits" width="900"></a>
+
+No model decides what a creature may say. One shared module ([`shared/guardrails`](shared/guardrails)) runs in the Worker, cleaning user text before it enters a prompt and checking every live and offline reply, and again in the browser before an answer is shown or spoken. `checkText` judges each sentence alone: brand rules first (banned words, even spaced out or spelled with look-alike or accented letters, and the brand's restrictions), then twelve families of unsupported claim: medical, health, nutrition, safety, price, competitor, eco, awards, guarantee, performance, origin and puffery. A verified fact can support a claim, but a fact sent in a request is downgraded to unverified, so a request cannot vouch for itself; a flagged sentence becomes a neutral hedge whose output is always safe to check again, which fast-check property tests prove. The limit is written on the diagram: this is pattern matching, not understanding.
+
+### Data and privacy map
+
+<a href=".github/readme/arch/19-data-and-privacy-map.png"><img src=".github/readme/arch/19-data-and-privacy-map.png" alt="Data and privacy map: what stays on the device (frames, Crypt, microphone level, settings) and each condition under which data leaves (product crop, prompt text, scrubbed shopper question, published creature, shared reel, Arena vote, optional sign-in)" width="900"></a>
+
+The top band is what never leaves the device: camera frames and photos, the Crypt, the microphone level (analysed in memory, never recorded) and a few settings. Speech input is the one asterisk: in Chrome and Edge the browser vendor's recogniser hears it, not Possessed. Every row below starts with the condition under which data leaves: the product crop and prompt text through the AI routes, a scrubbed shopper question kept 90 days, a published creature or shared reel only when you press the button and until you take it down, Arena votes with a salted device hash, and optional sign-in. Every door is rate-limited, and the logs hold metadata only.
+
+### Degradation and offline
+
+<a href=".github/readme/arch/20-degradation-and-offline.png"><img src=".github/readme/arch/20-degradation-and-offline.png" alt="Degradation: browser losses (camera, microphone, WebGL, network) and Worker losses (AI quota, KV quota), each with its fallback, and the Demo Crypt that needs none of them" width="900"></a>
+
+Every dependency has a fallback. No camera: upload a photo or open the Demo Crypt, and Haunt drops to a labelled overlay or the talking-product page. No microphone: typing always works, and Scream is also a button. No WebGL: the quality tier falls to low, creatures become static cut-outs and Stitch shows a flat table. No network: the service worker serves the shell and the Crypt, and the in-browser offline spirit answers. On the Worker, a KV quota failure drops the rate limiter and Whispers to memory and makes the cache miss, so nothing returns a 500, and every offline answer still passes the same guardrails as a live one.
+
+### 3D scene
+
+<a href=".github/readme/arch/22-3d-scene-architecture.png"><img src=".github/readme/arch/22-3d-scene-architecture.png" alt="3D scene: the Blender asset pipeline with validation and a manifest, the shared LabStage canvas with a frame-rate governor, the quality tiers, and the lifecycle rules" width="900"></a>
+
+Every Blender asset takes the same path: built headless from scripts in `scripts/blender`, validated, loaded with the app's own loader, trimmed with gltf-transform and shipped with a manifest, and a test fails if the placement code drifts from that manifest. Six screens mount one shared `LabStage`: a single Canvas with lights, a floor, atmosphere, the lazy-loaded Blender kit, post-processing and a frame-rate governor. The governor reads three quality tiers (high, mid, low, each with its own pixel ratio, particle count, post-processing and prop budget); detection starts cautious and only ever moves down. A stage stops rendering when the tab is hidden or scrolled away, everything created is disposed, and without WebGL the stage shows a flat fallback instead of blocking the screen.
+
+### Sign-in and sessions
+
+<a href=".github/readme/arch/06-auth-sessions.png"><img src=".github/readme/arch/06-auth-sessions.png" alt="Google sign-in: start route, sealed PKCE state cookie, Google consent, callback checks, D1 user upsert, hashed session token and a 30-day session cookie, with what is stored where" width="900"></a>
+
+Google sign-in is optional, and guests never need it. It runs through the app's own origin because the session cookie depends on that: the Worker seals a random state and a PKCE verifier in a ten-minute `psd_oauth` cookie signed with HMAC SHA-256, redirects to Google, and checks signature, age and state before exchanging the code. It upserts the user in D1 by Google's stable id, stores only the SHA-256 hash of a random session token, and sets a 30-day `psd_session` cookie. The Google flow stores no passwords and no Google tokens, and creatures stay in the browser. The [judge account](#judge-account) is a separate username-and-password sign-in.
+
+### Build, CI and deploy
+
+<a href=".github/readme/arch/05-build-ci-deploy.png"><img src=".github/readme/arch/05-build-ci-deploy.png" alt="Build, CI and deploy: the local verify gate, GitHub Actions verify and advisory e2e jobs, the Vite build and bundle budget, manual deploys in order, the service worker and the Android APK" width="900"></a>
+
+`npm run verify` is the local gate: three typechecks, ESLint, the secret scan, the Vitest and fast-check suites and the script tests. GitHub Actions runs the same gate on every push and pull request, builds `dist/` and checks an advisory bundle budget; a second job runs a browser smoke test that is advisory and does not block. Deploys are manual and CI never deploys: the Spirit Worker goes first because the site Worker binds to it, then the site Worker. Once live, the service worker caches the shell for offline use, and the Android APK is served from the same site.
+
+## How Kiro built Possessed
+
+Possessed was built with Kiro's CLI running headless jobs against steering and specs kept in this repository. The journal, [`.kiro/JOURNAL.md`](.kiro/JOURNAL.md), records every job with its files, its commands, its real test results and how it ended, and each entry was checked against the raw run log. This section claims only what the journal records. A configuration file in `.kiro/` is not, by itself, evidence that Kiro ran it.
+
+<a href=".github/readme/arch/24-kiro-development-workflow.png"><img src=".github/readme/arch/24-kiro-development-workflow.png" alt="Kiro development workflow: steering, specs, custom agents, skills, MCP and hooks feed a headless kiro-cli job; the outputs are owned-path changes and tests, a reviewed commit, the run log and the journal" width="900"></a>
+
+On the left is everything a job is given. In the middle, a small runner starts one `kiro-cli chat --no-interactive` process per task, a few at a time, and every prompt opens with the same rules: read the steering, edit only the listed files, run no git commands, never read secrets. On the right is what comes out: changes and tests in owned paths, a review before every commit, the raw run log and the journal. The panel in the middle is the honest part: why earlier attempts failed, and which model finished each job.
+
+| Kiro feature | What is in the repository | What the journal records |
+|---|---|---|
+| **Steering** ([`.kiro/steering/`](.kiro/steering)) | 10 files: product, tech, structure, design direction, design system, quality bar, guardrails, personality voice, testing, working agreement | Every job prompt from job 04 on tells Kiro to read them first |
+| **Specs** ([`.kiro/specs/`](.kiro/specs)) | 12 specs, each with `requirements.md` in EARS form (WHEN or IF ... THE SYSTEM SHALL), `design.md` and `tasks.md`: summon, possess, stitch, unleash, haunt, spirit-router, seance-room, haunted-arena, nebius-provider, collab-matchmaker, shelf-seance, website-widget | Kiro wrote four spec-first and then built from them: the Nebius provider, the collab matchmaker (26 tests), the Shelf Séance engine (37 tests) and the website widget (48 tests). Job 105 audited all 12 `tasks.md` files against code and tests; a box is ticked only with an evidence line naming code, test and pass count, and one false tick was unticked. 134 of 212 boxes are ticked |
+| **Custom agents** ([`.kiro/agents/`](.kiro/agents)) | `animator`, `copywriter`, `fusion-scientist`, `qa-exorcist`, each with owned paths, tools, rules and steering resources | `qa-exorcist` ran 11 jobs (a lint fix, coverage gaps, the security review, the five security fixes, the end-to-end journeys, the MP4 checks, a test fix); `copywriter` ran 2 (Graveyard data, copy review). No job file names the other two |
+| **Hooks** ([`.kiro/hooks/`](.kiro/hooks)) | 9 hooks in 6 files: property tests for the engine file you save, a personality lint (tests plus an agent review), a pre-tool guard for writes and shell commands, a secret scan on save, a journal draft after each task, and a golden-frame diff and bundle budget that ship disabled | The hook format was checked against Kiro's documentation and the helper scripts pass `npm run kiro:selftest` (14 checks). **No job log shows a hook firing** |
+| **Skills** ([`.kiro/skills/`](.kiro/skills)) | 5 Agent Skills: feature builder, UI reviewer, 3D reviewer, AI reviewer, release checker | Written by job 171; each points at real paths, and the release checker lists the real deploy order and smoke URLs |
+| **MCP** ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) | `possessed-mcp` ([MCP server](#model-context-protocol-server)), plus `context7` and `playwright` entries that ship disabled | Job 30 called `check_claims` to prove a security bug |
+| **Headless jobs** | `kiro-cli` with a model and a trust mode chosen per job | **104 distinct jobs in 110 run logs** on 2026-11-25, 11-26 and 12-02, finished by three different models. 52 needed an earlier attempt to fail first (sign-in required 20, network errors 18, permission blocks 5, and 9 others); the final run of every job exited 0. Their changes landed in 33 `Kiro:` commits |
+
+**What the jobs built.** Beyond the four spec-first features, Kiro jobs built the engines for voiced reels, the Haunted Label Kit, fact receipts, the live Whispers wall, the Judge's Path, Whisper-to-fix drafts, pitch packs, the Autopsy, the Hold-it-up webcam guide and haptics, then wired most of them into their screens. They also built the Graveyard screen, the Arena's Midnight Strike, the installable web app with its service worker, and the signed Android APK.
+
+**An award-jury loop.** For all twelve screens, judge subagents scored each one from screenshots and a scripted walk, Kiro fixed the ranked list, and fresh judges re-scored it. No screen reached the 8.5 target: the last recorded scores run from 7.92 (Haunt) to 8.46 (Crypt), and the journal notes which score came from a stricter judge.
+
+**Security, with failing tests first.** A Kiro security review found 15 issues. Five fix jobs each added tests that failed before the fix: forged `verified: true` product facts (the review proved it with the MCP `check_claims` tool: "This tea cures migraines." was blocked with no facts and passed with a forged one), a production deploy that would default to development mode, Arena vote and socket limits, Whispers poisoning and provider cost, and untrusted text outside the prompt fence. Two findings were left open, and the journal says which.
+
+**Bugs Kiro's tests caught**, from the journal: a provider key echoed through an error label (a failing test in the Nebius adapter), a banned-word check that an accent on a look-alike letter got past, a reels-learn merge that could lower a counter (property seed 1314451469), a production deploy defaulting to development (seed 1080617662), and a startup bundle that pulled in three.js (caught by measurement; the entry chunk went from 470.20 kB to 163.91 kB). An online licence check found the GPL code inside the Kokoro voice chunk (see [Licence](#licence)).
+
+**What Kiro did not do.** The journal records no hook firing, no job using the `animator` or `fusion-scientist` agents, and no use of the disabled `context7` and `playwright` MCP entries.
+
+## Testing and quality
+
+<a href=".github/readme/arch/23-testing-and-quality.png"><img src=".github/readme/arch/23-testing-and-quality.png" alt="Testing and quality: what was written (unit, property, tooling, Playwright and accessibility tests), the CI gates in order, and what is kept out of CI on purpose (golden frames, Kiro hooks, npm run verify)" width="900"></a>
+
+Across the top is what was written, in the middle the CI gates in order, and at the bottom what stays out of CI on purpose: golden-frame comparison depends on the GPU, so it is a local tool, and the Kiro hooks run checks on save. The counts printed inside the diagram come from an earlier static `vitest list` and an earlier, smaller Playwright suite; the current numbers are in the table below. The last box is the honest one: the CI end-to-end job has not yet passed on Linux, the budgets are proposals, and one golden baseline is committed.
+
+### Run every layer
+
+| Layer | Command | What it covers | Last result |
+|---|---|---|---|
+| Unit and property tests | `npm test` | Vitest with fast-check, beside the code in `src`, `shared` and `worker`. Provider traffic is mocked | **3,409 tests in 220 files, all passing** |
+| Typecheck | `npm run typecheck`, `npm run typecheck:worker`, `npm run typecheck:tests` | App and shared code, the Worker, the Playwright specs | All three exit 0 |
+| Lint | `npm run lint` | ESLint over the repository | 0 errors |
+| Secret scan | `npm run secret-scan` | Key-shaped strings for Google, Anthropic, OpenAI, AWS, GitHub and Slack | Runs in CI |
+| Tooling tests | `npm run test:scripts` | The secret scan, bundle budget and image diff helpers | 17 passed |
+| Browser tests | `npm run e2e` | Playwright, Chromium: journeys A to E (Demo Crypt, Summon to Possess, Stitch, Unleash with MP4 export, Haunt), routes, smoke, keyboard, focus, reduced motion, and axe-core on 14 routes at 1440 x 900 and 390 x 844 | **89 passed** against the dev server, **36 of them accessibility tests** |
+| Golden frames | `npm run golden:diff` | Creature stage renders against approved frames (GPU-dependent) | Local tool |
+| Bundle budget | `npm run budget` (after `npm run build`) | Proposed size limits per chunk | Advisory |
+| Kiro hooks | `npm run kiro:selftest` | Hook helper scripts and `.kiro` config files | 14 checks pass |
+| Widget | `cd widget && npm test` | The embeddable widget | 48 passed |
+| MCP server | `cd mcp && npm run smoke` | Every tool through the MCP SDK client | 14 of 14 |
+| All gates | `npm run verify` | Typecheck x3, lint, secret scan, unit tests, script tests | |
+
+Run Vitest through `npm test` (it calls `node node_modules/vitest/vitest.mjs run`), because `npx vitest` can hang on some machines. `npm run e2e` expects `npm run dev` on port 5173; set `E2E_BASE_URL` to run the same specs against a deployed copy.
+
+**Properties checked across thousands of generated inputs:** fusion polygons that stay closed, non-empty, in range and clockwise; viseme timelines that are ordered and gap-free; every personality preset yielding a valid voice configuration; deterministic cache keys; guardrails that block unsupported claims and stay safe to re-check; a Possession Meter that never decreases and fires each threshold once; Arena votes that stay consistent; and reel frame counts that equal duration times fps.
+
+### Test it yourself: a judge's checklist
+
+Each line is a claim from this page and the quickest way to check it in the live app.
+
+- [ ] **The photo stays on the device.** In Summon, open the browser's network panel, tap the product and press **Looks right**: the only request that carries image data is `/api/identify`, and its body holds one small JPEG crop.
+- [ ] **AI answers are labelled.** In the studio, replies carry **Live** or **Offline spirit**; `/api/health` on the live site lists which providers are configured (booleans only).
+- [ ] **Lip-sync is honest.** The strip under the Possess stage reads "Mouth paced by the text, not by the audio" until the browser voice sends word boundaries, then **Lip-sync: word-anchored**; voices that send none stay on the first label.
+- [ ] **Guardrails hold.** On a shopper page, ask whether the product cures a headache; in Brand, watch the temptation ledger and ban a phrase.
+- [ ] **Preview equals export.** Export a reel and compare it with the preview: same frames, same captions, same timing.
+- [ ] **Fusion never touches the parents.** After a Stitch, both parents are unchanged in the Codex.
+- [ ] **The meter only goes up.** Reload the page: the Possession Meter keeps its value, and a threshold already crossed does not fire again.
+- [ ] **Reduced motion is respected.** Turn on **Reduce motion**: the screen shake becomes a still flash and the creatures' sway is damped.
+- [ ] **It works without a camera.** Deny camera access: Summon offers upload and the Demo Crypt, and Haunt offers the talking page.
+- [ ] **Demo data never poses as real.** Whispers says "Nobody asked them." over the sample, and every Demo Crypt creature is marked DEMO.
 
 ## Verification
 
-Only real runs count as verified. Dates are 2026-12-02 unless stated, and local runs were made on the working tree of that day. Mocked tests check Possessed's own logic around the providers and are never counted as proof that a model ran.
+Only real runs count as verified. Dates are 2026-12-02. Mocked tests check Possessed's own logic around the providers and are never counted as proof that a model ran.
 
-| Claim | State | Evidence |
+| Claim | Evidence | Gaps |
 |---|---|---|
-| Unit and property tests | **Verified** | `node node_modules/vitest/vitest.mjs run`: **219 files, 3,397 tests, all passed**, in 173.6 s. Property tests use fast-check. Also: widget 48 passed, tooling tests (`npm run test:scripts`) 17 passed, Kiro hook helpers 14 checks, MCP smoke 14 of 14 |
-| Typecheck | **Verified** | `npm run typecheck` and `npm run typecheck:worker` both exit 0 |
-| Lint | **Verified** | `npm run lint`: 0 errors, 29 warnings |
-| CI | **Verified** | The latest CI run on `main` (commit `ef854f2`) finished with status success. CI runs typecheck, lint, secret scan, unit tests, tooling tests and a build, plus an advisory bundle budget and an advisory Playwright smoke test |
-| Live AI through the Spirit Router | **Verified on the live site** | `/api/health` shows `anthropic` and `nebius` configured. During the screenshot run, identify (labelled **Spirit: live**), speak, ask, fuse (**Live spirit**) and script (**Live spirit**) all answered live |
-| Nebius answering a request | **Not recorded** | The adapter is covered by mocked tests, and its default model ids were checked against Nebius's model list on 2026-12-02. No live request that fell through to Nebius is recorded |
-| On-device segmentation | **Verified in Chromium** | In the Summon run the segmenter reported "neural, GPU" and a mask covering 12% of the frame for the example photo |
-| MP4 export | **Verified in Chrome and Edge 158** (2026-11-25, journal job 65) | 14 of 14 exported files were h264 1080 x 1920 at 30 fps with an AAC track, frame count matching duration, and a clean full decode. Firefox, Safari and phones were not tested |
-| End-to-end journeys | **Passed on 2026-11-25, not re-run for this page** | 51 Playwright tests (journey job 40) against a local build with the Spirit Router down, so every reply was the offline fallback. Chromium only. An axe-core accessibility spec exists in `tests/e2e/a11y.spec.ts`; no run of it is recorded here |
-| Haunted Arena | **Verified on the live Worker with phone-sized browser contexts** | A room was opened on the live Durable Object, three phone-sized browser contexts joined by room code, a round ran, and the host screen showed all three votes. Real phones, a venue network and the Midnight Strike clock offset over a real network have not been tested |
-| AR anchoring on a package | **Fake camera only** | Verified end to end in headless Chromium with a fake camera feed. Not verified on a real phone, on printed packaging, on curved or glossy bottles, or for tracking quality |
-| Android app | **Built and signature-checked only** | `apksigner` reported valid v2 and v3 signatures. The app has not been installed or launched, so full-screen mode through `/.well-known/assetlinks.json` is unverified |
+| Unit and property tests | `npm test`: 3,409 tests in 220 files, all passing | Coverage is not measured; the count is tests, not lines |
+| Typecheck and lint | Three typecheck projects exit 0; ESLint reports 0 errors | Warnings are not counted here |
+| Browser tests | 89 Playwright tests passing against the dev server, including 36 accessibility tests (axe-core on 14 routes at desktop and phone width). On the live site, journeys D (Unleash) and E (Haunt) plus the accessibility suite were re-run: 40 of 40 passed | Chromium only. The CI end-to-end job is advisory and has not yet passed on Linux CI |
+| Live AI through the Spirit Router | `/api/health` reports Anthropic and Nebius configured. During the screenshot run, identify (**Spirit: live**), speak, ask, fuse and script all answered live | No live request that fell through to Nebius is recorded; the adapter is covered by mocked tests, and its model ids were checked against Nebius's model list |
+| On-device segmentation | In Chromium the segmenter reported "neural, GPU" and a mask covering 12% of the frame for the example photo | Other browsers not recorded |
+| MP4 export | Files exported at 720 x 1280 and 1080 x 1920 were H.264 with an AAC track, and the frame count equalled duration x 30 fps | Checked in Chrome and Edge; Firefox, Safari and phones not tested |
+| Haunted Arena | A room on the live Durable Object, three phone-sized browser contexts joined by room code, a round ran, and the host screen showed all three votes | Real phones, a venue network and Midnight Strike over a real network not tested |
+| Security headers | The live site sends an enforced Content-Security-Policy, HSTS, and `X-Frame-Options` on every route except `/h/*` (framed by the widget) | |
+| Lighthouse | Accessibility 100, best practices 100, SEO 100 | Performance is the weak spot: 35 to 57 on mobile |
+| AR anchoring | End to end in headless Chromium with a fake camera feed | Not on a real phone, printed packaging, or curved and glossy bottles |
+| Android app | `apksigner` reports valid v2 and v3 signatures | Not installed or launched on a device, so full-screen mode through `/.well-known/assetlinks.json` is unverified |
+| Kiro usage | `.kiro/JOURNAL.md`, checked against 110 run logs | No hook has been seen firing |
 
 ### Known limits
 
-- **Browsers.** Built and checked in Chromium. Camera, microphone, WebGPU, WebCodecs and the Web Speech voice differ by browser; the app shows a permission or unsupported state with a text alternative. Firefox and Safari are untested.
-- **Voice.** The browser voice cannot be recorded, so an exported MP4 has captions and music but no spoken lines unless the optional HD voice (about 92 MB, English only) is on. Lip-sync is word-anchored with the browser voice and audio-aligned only with the HD voice. The studio shows which one is in use. Hindi and Hinglish speech depends on a `hi-IN` voice existing in the browser.
-- **Fusion** is a 2D cut-out composite along a validated seam, not a merged 3D mesh. The concept text is generated and labelled fictional.
-- **Quotas.** The live site spends a daily budget of 1,500 provider calls and 100 per address. After that, answers come from the offline spirit, which is plainer. It is labelled each time. Whether the Cloudflare account is on the free plan, with its KV write limits, is not recorded; the rate limiter and the Whispers store fall back to memory if KV errors.
-- **Whispers** shows demo data (135 hand-written sample questions) until real shoppers share questions. Reading a non-demo product's Whispers needs the read token.
-- **Design score.** No screen reached the 8.5 jury target in the Kiro review loop.
-- **Licences.** The Kokoro HD voice chunk includes GPL-3.0 code, and GSAP is under its own no-charge licence. See [Licence](#licence).
-- **Local secret scan.** `npm run secret-scan` passes in CI. On a machine that holds a generated production vars file it flags that git-ignored file, which is never committed.
+- **AR** has been tested only with a fake camera; tracking quality on real packaging is unknown.
+- **Android** is built and signed but has not been installed on a device.
+- **Voice.** The Kokoro HD voice is English only and downloads about 92 MB on first use. Hindi and Hinglish use the browser voice, which depends on a `hi-IN` voice being installed, and the browser voice cannot be recorded into an MP4.
+- **Fusion** is a 2D cut-out composite along a validated seam, not a merged 3D mesh.
+- **Quotas.** The live site spends at most 1,500 provider calls a day and 100 per address; past that, answers come from the plainer offline spirit, labelled each time. Cloudflare KV's free tier caps daily writes; when KV errors, the rate limiter and Whispers fall back to memory and the cache simply misses.
+- **Browsers.** Built and checked in Chromium; Firefox and Safari are untested. Camera, microphone, WebGPU, WebCodecs and Web Speech differ by browser, and the app shows a permission or unsupported state with a text alternative.
+- **Performance.** Lighthouse performance on mobile is 35 to 57; the 3D scenes and runtimes are heavy on a first visit.
+- **Guardrails** are deterministic pattern matching, not understanding. The Brand preview shows a line they miss.
+- **Arena.** One vote means one phone. A large venue on one Wi-Fi network could hit the 32-votes-per-address cap.
+- **Whispers** shows labelled sample data until real shoppers share questions, and reading a non-demo product's Whispers needs the read token.
+- **Design.** No screen reached the 8.5 target in the Kiro jury loop.
+- **Licences.** The Kokoro voice chunk contains GPL-3.0 code, and GSAP is under its own no-charge licence ([Licence](#licence)).
 
-## Set it up
+## Run it locally
 
-### Prerequisites
-
-| Need | For |
-|---|---|
-| Node.js 22.22 or newer and npm (CI uses Node 24) | everything |
-| A Cloudflare account and `wrangler` 4 (run with `npx wrangler@4`) | deploying; not needed to run locally |
-| An Anthropic, Gemini or Nebius key | live AI. One is enough. With none, the labelled offline spirit answers |
-
-### Run locally
+You need Node.js 22.22 or newer (CI uses Node 24) and npm. A Cloudflare account and `wrangler` 4 are needed only to deploy, and one provider key (Anthropic, Nebius or Gemini) only for live AI; with none, the labelled offline spirit answers.
 
 ```bash
 git clone https://github.com/vishavmehra/Possessed.git
 cd Possessed
 npm install
-npm run dev        # http://localhost:5173
+npm run dev                         # http://localhost:5173
 ```
 
-The app runs without the Worker: it falls back to the labelled offline spirit, and the Demo Crypt works without a camera.
-
-### Live AI locally (optional)
+The app runs without the Worker: it falls back to the offline spirit, and the Demo Crypt works without a camera. For live AI, run the Spirit Router beside it:
 
 ```bash
 cd worker
-cp .dev.vars.example .dev.vars    # git-ignored; add one provider key, and set ENVIRONMENT=development
-npx wrangler dev                  # http://127.0.0.1:8787, proxied by Vite at /api
-curl http://127.0.0.1:8787/health # booleans only, never a key
+cp .dev.vars.example .dev.vars      # git-ignored; add one provider key and ENVIRONMENT=development
+npx wrangler dev                    # http://127.0.0.1:8787, proxied by Vite at /api
+curl http://127.0.0.1:8787/health   # booleans only, never a key
 ```
 
-`.dev.vars` needs `ENVIRONMENT=development`; any other value is treated as production, with strict CORS and `GET /whispers` closed. Provider keys are read from `.dev.vars` locally and are Worker secrets in production. They are never in browser code, client environment variables or the repository. Google sign-in is optional and needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; without them every other feature works.
+`.dev.vars` needs `ENVIRONMENT=development`: any other value is treated as production, with strict CORS and `GET /whispers` closed without a token.
+
+### Environment variables
+
+Names only. Secrets are Worker secrets in production and `worker/.dev.vars` locally; they are never in browser code, client environment variables or the repository. Every option is documented in [`worker/.dev.vars.example`](worker/.dev.vars.example).
+
+| Group | Names |
+|---|---|
+| Provider keys (secrets, one is enough) | `ANTHROPIC_API_KEY`, `NEBIUS_API_KEY`, `GEMINI_API_KEY` |
+| Optional Google sign-in (secrets) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_COOKIE_SECRET` |
+| Other secrets | `WHISPERS_READ_TOKEN` (required in production to read non-demo Whispers), `RATE_LIMIT_SALT` |
+| Behaviour (`worker/wrangler.toml` vars) | `ENVIRONMENT`, `APP_ORIGIN`, `ALLOWED_ORIGINS`, `AI_DAILY_CALL_BUDGET`, `AI_REQUEST_TIMEOUT_MS`, `AI_CACHE_ENABLED`, `RATE_LIMIT_ENABLED`, `WHISPER_RETENTION_DAYS` |
+| Model overrides | `ANTHROPIC_MODEL_SONNET`, `ANTHROPIC_MODEL_HAIKU`, `ANTHROPIC_EFFORT`, `NEBIUS_MODEL_FLASH`, `NEBIUS_MODEL_LITE`, `NEBIUS_FLASH_VISION`, `GEMINI_MODEL_FLASH`, `GEMINI_MODEL_LITE`, `GEMINI_THINKING_LEVEL` |
+| Route overrides | `SPIRIT_ROUTE_IDENTIFY`, `SPIRIT_ROUTE_SPEAK`, `SPIRIT_ROUTE_ASK`, `SPIRIT_ROUTE_FUSE`, `SPIRIT_ROUTE_SCRIPT` (for example `anthropic:sonnet,nebius:flash`) |
+| Front end (public, non-secret) | `VITE_SPIRIT_URL`, `VITE_PUBLIC_ORIGIN` |
 
 ### Deploy on Cloudflare
 
-Two Workers, deployed in this order:
+Two Workers, always in this order, because the site Worker binds to the Spirit Router:
 
 ```bash
 npm run build                                    # 1. build the site into dist/
 cd worker
-npx wrangler@4 deploy --config wrangler.toml     # 2. the Spirit Router "possessed-spirit"
+npx wrangler@4 deploy --config wrangler.toml     # 2. the Spirit Router, "possessed-spirit"
 cd ..
-npx wrangler@4 deploy                            # 3. the site Worker "app" (wrangler.jsonc), serving dist/
+npx wrangler@4 deploy                            # 3. the site Worker, "app" (wrangler.jsonc), serving dist/
 ```
 
-Always pass `--config wrangler.toml` from `worker/`, or wrangler picks up the site config at the root. These three commands are the ones used for the live site.
+Pass `--config wrangler.toml` inside `worker/`, or wrangler picks up the site config at the root. Afterwards, smoke-test `/` and `/api/health`.
 
-The first time, create the resources that `worker/wrangler.toml` names and put their ids in. These are standard Wrangler commands for the resources the live deployment uses; they were not re-run for this page:
+The first time, create the resources that `worker/wrangler.toml` names and put their ids in it:
 
 ```bash
 cd worker
-npx wrangler@4 d1 create possessed                                   # then: d1 migrations apply possessed --remote
+npx wrangler@4 d1 create possessed                  # then: npx wrangler@4 d1 migrations apply possessed --remote
 npx wrangler@4 kv namespace create SPIRIT_KV
 npx wrangler@4 r2 bucket create possessed-reels
-npx wrangler@4 secret put ANTHROPIC_API_KEY --config wrangler.toml  # likewise NEBIUS_API_KEY, GEMINI_API_KEY, WHISPERS_READ_TOKEN, RATE_LIMIT_SALT as needed
+npx wrangler@4 secret put ANTHROPIC_API_KEY --config wrangler.toml   # and each other secret you use
 ```
 
-Set `ALLOWED_ORIGINS` and `APP_ORIGIN` in `worker/wrangler.toml` to your site's origin. The site Worker forwards `/api/*` to the Spirit Router through the `SPIRIT` service binding, which keeps one origin for the sign-in cookie. Smoke-test with `/` and `/api/health` afterwards.
+Set `APP_ORIGIN` and `ALLOWED_ORIGINS` to your site's origin. The `ArenaRoom` Durable Object is created by the migration declared in `wrangler.toml`.
 
-## Testing
+### Project structure
 
-```bash
-npm test                 # Vitest + fast-check, run through node (npx vitest can hang on some machines)
-npm run typecheck        # app and shared
-npm run typecheck:worker
-npm run typecheck:tests  # Playwright specs
-npm run lint
-npm run secret-scan      # repo-wide scan for key-shaped strings
-npm run test:scripts     # node:test for the tooling scripts
-npm run e2e              # Playwright journeys (Chromium)
-npm run golden:diff      # compare against the approved golden frames
-npm run budget           # bundle budget, after npm run build
-npm run kiro:selftest    # hook helper scripts and .kiro config files
-npm run verify           # typecheck x3, lint, secret scan, tests, script tests
 ```
-
-Tests sit next to the code. Properties that are checked include mesh and polygon validity, viseme timelines that are ordered and gap-free, cache keys that are deterministic, guardrails that block unsupported claims, a possession meter that never decreases and fires each threshold once, Arena votes that stay consistent, and reel frame counts that match duration and fps. Provider traffic in the Worker tests is mocked.
+src/
+  app/            router: every page lazy-loaded
+  rituals/        one folder per screen: entrance, crypt, summon, possess, stitch, unleash, haunt, whispers,
+                  seance, codex, brand, arena, shelf, graveyard, share, lost (lab/ benches exist in dev builds only)
+  engine/         vision, rig, creature, voice, fusion, reel, ar, arena, shelf, pitch, autopsy, audio,
+                  particles, possession, critters, interactions, seance, shaders
+  components/     UI kit, app shell, creature stage, 3D effects (LabStage), account button, Easter eggs
+  cards/          holographic personality and calling cards
+  workers/        vision and Kokoro voice Web Workers
+  services/       Dexie database, Spirit Router client
+  state/          Zustand stores: crypt, session, possession meter, Judge's Path, secrets
+shared/           Zod schemas, personalities and prompts, guardrails, offline spirit, Whispers, Arena engine,
+                  matchmaker, receipts, reels-learn, graveyard
+worker/           the Spirit Router: routes, providers, prompts, cache, rate limits, auth, reels, publish, ArenaRoom
+edge/             the site Worker: serves dist/ and forwards /api/* to the Spirit Router
+mcp/              possessed-mcp, the MCP server
+widget/           the embeddable website widget
+android/          Trusted Web Activity manifest (the APK is built with Bubblewrap)
+.kiro/            steering, specs, hooks, agents, skills, MCP settings, JOURNAL.md
+public/           vendored MindAR and MediaPipe runtimes, segmenter model, demo renders, label kits,
+                  manifest, service worker, security headers, downloads/possessed.apk
+tests/            Playwright journeys, accessibility suite, approved golden frames
+scripts/          screenshots, golden frames, bundle budget, secret scan, Blender build scripts
+.github/          CI workflow, README screenshots and architecture diagrams
+```
 
 ## Privacy and security
 
-- **Camera frames stay on the device.** Only the product crop (512 px, hard cap 768 px) is sent to be identified. The shopper camera is requested only after a button press, with a camera-free page always available.
-- **Local-first storage.** Products, creatures, fusions, reels and brand profiles live in IndexedDB. The Demo Crypt works without any network call to an AI provider.
-- **Publishing is opt-in.** A creature you make opens on another phone only after you press **Publish to the shelf**: its public fields and cut-out go to R2 behind a 128-bit random id, and you can unpublish with a delete token that is stored only as a SHA-256 hash. A shared reel gets an unguessable public link the same way. Anyone holding a link can read it until it is removed (`worker/src/publish`, `worker/src/reels`).
-- **Anonymous shopper questions.** A question is shared only if the shopper chooses to, after a plain-words notice. It is scrubbed of personal data and stored with no identity, no IP address and no device id, and kept 90 days by default. The Whispers `answer` field is never stored. Reading a non-demo product's Whispers needs a bearer token in production.
-- **No keys in the client.** Provider keys are Worker secrets. `npm run secret-scan` checks the repository and CI runs it.
-- **Validation everywhere.** Request bodies are size-limited and checked with Zod, uploads are checked for type and size, and model output is validated before it is used. Output that fails is repaired once, then replaced by the offline spirit.
-- **Rate limits and budgets** on every route, a per-address and a global daily cap on provider calls, and Arena limits on votes and sockets per address.
-- **Honest labels.** Demo data, guessed identity fields, generated price bands, fictional fusion proposals, live versus offline spirit and the lip-sync quality are each marked in the interface.
-- **Microphone** is used only for speech input and Summon by scream, after an explicit permission request. A button is always available instead.
-- Sign-in with Google is optional and only needed for features that tie to an account.
+- **Camera frames stay on the device.** Only a product-only crop (512 px, hard cap 768 px) is sent to be identified. The shopper camera is requested only after a button press, and a camera-free page is always available.
+- **Local-first storage.** Products, creatures, fusions, reels and brand profiles live in IndexedDB. The Demo Crypt needs no AI provider call.
+- **Publishing is opt-in.** A creature reaches other phones only after **Publish to the shelf**, behind a 128-bit random id, with a delete token stored only as a SHA-256 hash. A shared reel gets an unguessable link the same way. Anyone holding a link can open it until it is removed.
+- **Anonymous shopper questions.** A question is shared only if the shopper chooses to, after a plain-words notice. It is scrubbed of personal data, stored with no identity, IP address or device id, and kept 90 days by default; the answer is never stored.
+- **No keys in the client.** Provider keys are Worker secrets; `npm run secret-scan` runs in CI, and a Kiro pre-tool hook is configured to block writes to secret files.
+- **Validation at every boundary.** Request bodies are size-limited and checked with Zod, uploads are checked by magic bytes, model output is validated before use, and untrusted text enters prompts only inside fences.
+- **Abuse limits.** Per-address token buckets on every route (keyed by a salted hash, never the raw IP), per-address and global daily caps on provider calls, and Arena caps on votes, sockets and rooms per address.
+- **Browser hardening.** An enforced Content-Security-Policy, HSTS and `X-Frame-Options` on every route except `/h/*`, which the widget frames (`public/_headers`).
+- **Microphone** is used only for speech input and Summon by Scream, after an explicit request, and is never recorded. A button or a text field always works instead.
 
 ## Licence
 
 The project's own code is released under the [MIT licence](LICENSE).
 
-Third-party packages and vendored files keep their own licences, listed in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt), which every deployment also serves at `/third-party-notices.txt`. Two points matter if you deploy or fork:
+Third-party packages and vendored files keep their own licences, listed in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt), which every deployment also serves at `/third-party-notices.txt`. Three points matter if you deploy or fork:
 
-- The optional HD voice uses `kokoro-js`, whose phonemiser bundles **eSpeak NG under GPL-3.0-or-later**. That code is built into the separate Kokoro worker chunk, which loads only when the HD voice is switched on. That chunk is distributed under GPL-3.0-or-later terms: the licence text is at <https://www.gnu.org/licenses/gpl-3.0.txt>, and the Corresponding Source is the upstream code at <https://github.com/espeak-ng/espeak-ng> and <https://github.com/xenova/phonemizer.js> (phonemizer 1.2.1, the build bundled by kokoro-js 1.2.1). The Kokoro-82M model weights are Apache-2.0. See RISK 1 in the notices.
-- GSAP is used under Webflow's no-charge GSAP Standard License, which is not an open-source licence. See RISK 2 in the notices.
-- The vendored segmenter model `magic_touch.tflite` has no licence file of its own; its provenance is recorded in the notices (RISK 3).
+- **Kokoro voice chunk (GPL-3.0-or-later).** The optional HD voice uses `kokoro-js`, whose phonemiser bundles eSpeak NG under GPL-3.0-or-later. That code is built only into the separate Kokoro worker chunk, which loads only when the HD voice is switched on, and that chunk is distributed under GPL-3.0-or-later terms. The licence text is at <https://www.gnu.org/licenses/gpl-3.0.txt>, and the Corresponding Source is the upstream code at <https://github.com/espeak-ng/espeak-ng> and <https://github.com/xenova/phonemizer.js> (phonemizer 1.2.1, the build bundled by kokoro-js 1.2.1). The Kokoro-82M model weights are Apache-2.0. See RISK 1 in the notices.
+- **GSAP** is used under Webflow's no-charge GSAP Standard License, which is not an open-source licence. See RISK 2.
+- **`magic_touch.tflite`**, the vendored MediaPipe segmenter model, has no licence file of its own; its provenance is recorded in the notices (RISK 3).

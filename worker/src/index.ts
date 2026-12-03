@@ -6,7 +6,8 @@
  *   GET  /whispers?productId=                  list (bearer token required in production, except the public Demo Crypt products)
  *   GET  /health                               which providers are configured (booleans only)
  *   /arena/*                                   Haunted Arena rooms (Durable Object + WebSocket), see src/arena
- *   /auth/*                                    optional Google sign-in (D1 sessions), see src/auth
+ *   /auth/*                                    optional Google sign-in + judge sign-in (D1 sessions), see src/auth
+ *   /judge/pack                                the Judge's Lab pack (R2), judge sessions only, see src/auth
  *   /reels/*                                   shareable reels (R2 videos + KV attention counters), see src/reels
  *   /publish/*                                 published creatures for other phones (R2 only), see src/publish
  *
@@ -18,7 +19,7 @@ import type { HealthResponse, SpiritMeta, SpiritTask } from '../../shared/schema
 import { isPublicDemoProductId } from '../../shared/whispers/publicDemo'
 import { scrubForStorage } from '../../shared/whispers/scrub'
 import { handleArena } from './arena'
-import { handleAuth } from './auth'
+import { handleAuth, handleJudgePack } from './auth'
 import { KvCache, MemoryLru } from './cache'
 import type { CacheStore } from './cache'
 import { BODY_LIMITS, loadConfig, RATE_LIMITS } from './config'
@@ -133,6 +134,10 @@ export function createSpiritHandler(deps: HandlerDeps = {}) {
         const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
         const a = await handleAuth(req, env, path, url, { cors, requestId, now, fetchImpl, rateLimit })
         return finish(a.res, a.errorCode ? { errorCode: a.errorCode } : {})
+      }
+      if (path === '/judge/pack') {
+        const rateLimit = cfg.rateLimitEnabled ? (klass: string, spec: RateSpec) => limiter.check(clientIp(req), klass, spec) : undefined
+        return finish(await handleJudgePack(req, env, url, { cors, requestId, now, rateLimit }))
       }
 
       /* shareable reels (R2 + KV counters): owned by worker/src/reels, see docs/_handoff/SHARE.md */

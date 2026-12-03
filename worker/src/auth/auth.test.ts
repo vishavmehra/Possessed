@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { sha256Hex } from '../../../shared/cacheKey'
-import type { D1Database, D1PreparedStatement, Env } from '../env'
+import type { D1Database, D1PreparedStatement, Env, R2Bucket } from '../env'
 import { createSpiritHandler } from '../index'
 import type { LogEntry } from '../log'
 import { mockFetch } from '../testkit'
 import type { Call } from '../testkit'
-import { resolveAppOrigin, safeReturnTo, SESSION_TTL_MS } from './index'
+import { JUDGE_PACK_KEY, JUDGE_SUB, resolveAppOrigin, safeReturnTo, SESSION_TTL_MS } from './index'
 
 const CLIENT_ID = '1234567890-testclient.apps.googleusercontent.com'
 const CLIENT_SECRET = 'GOCSPX-test-client-secret-0123456789'
@@ -56,8 +56,8 @@ beforeEach(() => {
   setup()
 })
 
-async function send(method: string, path: string, headers: Record<string, string> = {}, e: Env = env): Promise<Response> {
-  const res = await handle(new Request(`http://127.0.0.1:8787${path}`, { method, headers }), e)
+async function send(method: string, path: string, headers: Record<string, string> = {}, e: Env = env, body?: string): Promise<Response> {
+  const res = await handle(new Request(`http://127.0.0.1:8787${path}`, { method, headers, body }), e)
   bodies.push(await res.clone().text(), res.headers.get('location') ?? '')
   return res
 }
@@ -313,6 +313,120 @@ describe('/auth/me and /auth/logout', () => {
 
   it('unknown auth routes are 404', async () => {
     expect((await send('GET', '/auth/google/whatever')).status).toBe(404)
+  })
+})
+
+describe('judge sign-in (/auth/judge) and the Judge\'s Lab pack (/judge/pack)', () => {
+  const PASSWORD = 'Kiroween-2026'
+  const PACK = JSON.stringify({ v: 1, id: 'judge-lab-v1', tables: {} })
+  /** the REELS bucket subset the pack route reads */
+  const bucket = (stored: string | null) =>
+    ({
+      get: async (k: string) => (k === JUDGE_PACK_KEY && stored !== null ? { body: new Response(stored).body } : null),
+      put: async () => null,
+      head: async () => null,
+      delete: async () => undefined,
+    }) as unknown as R2Bucket
+  const judgeEnv = (extra: Env = {}): Env => ({ SPIRIT_DB: db.d1, JUDGE_PASSWORD: PASSWORD, REELS: bucket(PACK), ...extra })
+  const post = (body: unknown, e: Env = judgeEnv(), headers: Record<string, string> = {}) =>
+    send('POST', '/auth/judge', { 'content-type': 'application/json', ...headers }, e, JSON.stringify(body))
+
+  it('answers 503 with a clear reason when JUDGE_PASSWORD or D1 is missing', async () => {
+    for (const [e, reason, msg] of [
+      [{ SPIRIT_DB: db.d1 }, 'missing_judge_password', /JUDGE_PASSWORD/],
+      [{ SPIRIT_DB: db.d1, JUDGE_PASSWORD: '   ' }, 'missing_judge_password', /JUDGE_PASSWORD/],
+      [{ JUDGE_PASSWORD: PASSWORD }, 'missing_database', /SPIRIT_DB/],
+    ] as const) {
+      const res = await post({ username: 'judge', password: PASSWORD }, e)
+      expect(res.status, reason).toBe(503)
+      const body = (await res.json()) as { error: { code: string; message: string; details: Array<{ message: string }> } }
+      expect(body.error.code).toBe('PROVIDER_UNAVAILABLE')
+      expect(body.error.message).toMatch(msg)
+      expect(body.error.details[0]!.message).toBe(reason)
+      expect(cookiesOf(res)).toEqual([])
+    }
+  })
+
+  it('refuses a wrong password or username with 401 and opens no session', async () => {
+    for (const creds of [
+      { username: 'judge', password: 'kiroween-2026' },
+      { username: 'judge', password: PASSWORD + 'x' },
+      { username: 'admin', password: PASSWORD },
+    ]) {
+      const res = await post(creds)
+      expect(res.status).toBe(401)
+      expect(((await res.json()) as { error: { code: string; message: string } }).error).toMatchObject({ code: 'UNAUTHENTICATED', message: 'That username and password do not match.' })
+      expect(cookiesOf(res)).toEqual([])
+    }
+    expect((await post({ username: '', password: '' })).status).toBe(400)
+    expect((await post({ username: 'judge' })).status).toBe(400)
+    expect(db.sql.prepare('SELECT COUNT(*) AS n FROM sessions').get()).toEqual({ n: 0 })
+    expect(logs.filter((l) => l.errorCode === 'judge_wrong_credentials')).toHaveLength(3)
+  })
+
+  it('issues the same hashed session as Google sign-in, for one stable judge user', async () => {
+    const res = await post({ username: '  Judge ', password: ` ${PASSWORD}\n` })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ signedIn: true, user: { name: 'Kiroween Judge', email: null, avatarUrl: null, role: 'judge' } })
+    const c = cookiesOf(res)[0]!
+    expect(c).toMatch(/^psd_session=[A-Za-z0-9_-]{43}; Max-Age=2592000; Path=\/; HttpOnly; SameSite=Lax$/)
+    const token = cookieValue(res, 'psd_session')!
+    expect(db.sql.prepare('SELECT token_hash FROM sessions').get()).toEqual({ token_hash: await sha256Hex(token) })
+    clock += 1000
+    await post({ username: 'judge', password: PASSWORD })
+    expect(db.sql.prepare('SELECT google_sub, name, email, last_seen_at FROM users').all()).toEqual([{ google_sub: JUDGE_SUB, name: 'Kiroween Judge', email: null, last_seen_at: T0 + 1000 }])
+    expect(db.sql.prepare('SELECT COUNT(*) AS n FROM sessions').get()).toEqual({ n: 2 })
+  })
+
+  it('is rate limited per address', async () => {
+    let last: Response | undefined
+    for (let i = 0; i < 6; i++) last = await post({ username: 'judge', password: 'nope' }, judgeEnv(), { 'cf-connecting-ip': '203.0.113.9' })
+    expect(last!.status).toBe(429)
+    expect(Number(last!.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
+  it('/auth/me reports role judge, also on a server without Google credentials; a Google user has no role', async () => {
+    const token = cookieValue(await post({ username: 'judge', password: PASSWORD }), 'psd_session')!
+    const withGoogle = await send('GET', '/auth/me', { cookie: `psd_session=${token}` }, judgeEnv(env))
+    expect(await withGoogle.json()).toEqual({ configured: true, signedIn: true, user: { name: 'Kiroween Judge', email: null, avatarUrl: null, role: 'judge' } })
+    const noGoogle = await send('GET', '/auth/me', { cookie: `psd_session=${token}` }, judgeEnv())
+    expect(await noGoogle.json()).toEqual({ configured: false, signedIn: true, reason: 'missing_google_credentials', user: { name: 'Kiroween Judge', email: null, avatarUrl: null, role: 'judge' } })
+    expect(await (await send('GET', '/auth/me', {}, judgeEnv())).json()).toEqual({ configured: false, signedIn: false, reason: 'missing_google_credentials' })
+    const { token: google } = await signIn()
+    expect(((await (await send('GET', '/auth/me', { cookie: `psd_session=${google}` })).json()) as { user: Record<string, unknown> }).user).not.toHaveProperty('role')
+  })
+
+  it('/judge/pack: 401 without a session and for a Google user, 200 with the pack for the judge, 404 before upload', async () => {
+    expect((await send('GET', '/judge/pack', {}, judgeEnv())).status).toBe(401)
+    expect((await send('GET', '/judge/pack', { cookie: 'psd_session=not-a-token' }, judgeEnv())).status).toBe(401)
+    const { token: google } = await signIn()
+    const asGoogle = await send('GET', '/judge/pack', { cookie: `psd_session=${google}` }, judgeEnv(env))
+    expect(asGoogle.status).toBe(401)
+    expect(((await asGoogle.json()) as { error: { code: string } }).error.code).toBe('UNAUTHENTICATED')
+
+    const token = cookieValue(await post({ username: 'judge', password: PASSWORD }), 'psd_session')!
+    const ok = await send('GET', '/judge/pack', { cookie: `psd_session=${token}` }, judgeEnv())
+    expect(ok.status).toBe(200)
+    expect(ok.headers.get('cache-control')).toBe('private, no-store')
+    expect(ok.headers.get('content-type')).toMatch(/^application\/json/)
+    expect(await ok.text()).toBe(PACK)
+    expect((await send('GET', '/judge/pack', { cookie: `psd_session=${token}` }, judgeEnv({ REELS: bucket(null) }))).status).toBe(404)
+    expect((await send('GET', '/judge/pack', { cookie: `psd_session=${token}` }, { SPIRIT_DB: db.d1 })).status).toBe(503)
+    expect((await send('POST', '/judge/pack', { cookie: `psd_session=${token}` }, judgeEnv())).status).toBe(405)
+
+    clock += SESSION_TTL_MS + 1 // an expired judge session is no longer a judge
+    expect((await send('GET', '/judge/pack', { cookie: `psd_session=${token}` }, judgeEnv())).status).toBe(401)
+  })
+
+  it('never echoes or logs the password or the session token', async () => {
+    const res = await post({ username: 'judge', password: PASSWORD })
+    const token = cookieValue(res, 'psd_session')!
+    await post({ username: 'judge', password: 'Wrong-Password-2026' })
+    await send('GET', '/auth/me', { cookie: `psd_session=${token}` }, judgeEnv())
+    for (const s of [PASSWORD, 'Wrong-Password-2026', token]) {
+      expect(bodies.join('\n').includes(s), s).toBe(false)
+      expect(JSON.stringify(logs).includes(s), s).toBe(false)
+    }
   })
 })
 

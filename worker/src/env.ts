@@ -75,6 +75,8 @@ export interface Env {
   /** public origin of the site that serves /api (OAuth redirect_uri + cookie host), e.g. https://possessed.example.com.
    *  Default: the request origin in production, the app page's local origin (or http://127.0.0.1:5173) in development. */
   APP_ORIGIN?: string
+  /** password of the fixed judge account (POST /auth/judge). It is public on purpose (README); unset = judge sign-in answers 503. */
+  JUDGE_PASSWORD?: string
 
   /* model ids (defaults in config.ts; verify against the provider's live model list before production) */
   GEMINI_MODEL_FLASH?: string

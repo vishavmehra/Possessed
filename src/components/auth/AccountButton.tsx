@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { LogOut, RotateCw, UserRound, UserRoundX } from 'lucide-react'
+import { KeyRound, LogOut, RotateCw, UserRound, UserRoundX } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/IconButton'
 import { Panel } from '@/components/ui/Panel'
 import { RitualSpinner } from '@/components/ui/RitualLoader'
-import { StickerButton, type StickerSize } from '@/components/ui/StickerButton'
+import { Stamp } from '@/components/ui/Stamp'
+import { StickerButton, StickerLink, type StickerSize } from '@/components/ui/StickerButton'
 import { toast } from '@/components/ui/Toaster'
 import { AUTH_ERROR_COPY, readAuthReturn } from '@/services/auth'
 import type { AuthUser } from '@/services/auth'
-import { useAuth } from '@/state/auth'
+import { selectIsJudge, useAuth } from '@/state/auth'
 import { cn } from '@/lib/utils'
+import { RemoveJudgeLab } from './RemoveJudgeLab'
 
 /**
  * HUD account control for the optional Google sign-in. Never blocks anything: guests and the Demo Crypt work without it.
@@ -21,6 +23,7 @@ export function AccountButton({ size = 'md' }: { size?: StickerSize }) {
   const status = useAuth((s) => s.status)
   const user = useAuth((s) => s.user)
   const refresh = useAuth((s) => s.refresh)
+  const isJudge = useAuth(selectIsJudge)
   const [open, setOpen] = useState(false)
   useAuthReturnNotice()
 
@@ -29,11 +32,10 @@ export function AccountButton({ size = 'md' }: { size?: StickerSize }) {
   }, [refresh])
 
   const label =
-    status === 'signed-in' ? `Account: ${user?.name ?? user?.email ?? 'signed in'}` : status === 'unavailable' ? 'Sign in (unavailable)' : status === 'signed-out' ? 'Sign in' : 'Account (checking)'
+    status === 'signed-in' ? `Account: ${user?.name ?? user?.email ?? 'signed in'}${isJudge ? ' (judge)' : ''}` : status === 'unavailable' ? 'Sign in (unavailable)' : status === 'signed-out' ? 'Sign in' : 'Account (checking)'
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <IconButton
+  const button = (
+    <IconButton
         size={size}
         label={label}
         aria-haspopup="dialog"
@@ -43,14 +45,31 @@ export function AccountButton({ size = 'md' }: { size?: StickerSize }) {
         }}
         icon={status === 'signed-in' && user ? <Avatar user={user} className="size-[1.45em] text-[0.8em]" /> : status === 'unavailable' ? <UserRoundX strokeWidth={1.75} className="opacity-60" /> : <UserRound strokeWidth={1.75} className={cn(status !== 'signed-out' && 'opacity-60')} />}
       />
-      <DialogContent className="max-w-md">{status === 'signed-in' && user ? <SignedIn user={user} onDone={() => setOpen(false)} /> : <SignedOut />}</DialogContent>
+  )
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      {isJudge ? (
+        // the "Judge" marker hangs off the sticker; the button's own label already says "(judge)"
+        <span className="relative inline-flex">
+          {button}
+          <Stamp tone="ecto" rotate={-6} aria-hidden className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 bg-void px-1 text-[0.5625rem] leading-none">
+            Judge
+          </Stamp>
+        </span>
+      ) : (
+        button
+      )}
+      <DialogContent className="max-w-md">
+        {status === 'signed-in' && user ? isJudge ? <JudgeSignedIn user={user} onDone={() => setOpen(false)} /> : <SignedIn user={user} onDone={() => setOpen(false)} /> : <SignedOut onDone={() => setOpen(false)} />}
+      </DialogContent>
     </Dialog>
   )
 }
 
 /* ───────────────────────── dialog bodies ───────────────────────── */
 
-function SignedOut() {
+function SignedOut({ onDone }: { onDone: () => void }) {
   const status = useAuth((s) => s.status)
   const unavailable = useAuth((s) => s.unavailable)
   const signIn = useAuth((s) => s.signIn)
@@ -98,6 +117,57 @@ function SignedOut() {
           }}
         />
       )}
+      <JudgeEntry onDone={onDone} />
+    </>
+  )
+}
+
+/** the judges' way in: their own sign-in page (the README credentials), whatever the state of Google sign-in */
+function JudgeEntry({ onDone }: { onDone: () => void }) {
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slab pt-4 text-small text-ash">
+      <span>Judging Kiroween?</span>
+      <StickerLink to="/judge" variant="secondary" size="sm" icon={<KeyRound strokeWidth={1.75} />} onClick={onDone}>
+        Judge sign-in
+      </StickerLink>
+    </p>
+  )
+}
+
+function JudgeSignedIn({ user, onDone }: { user: AuthUser; onDone: () => void }) {
+  const busy = useAuth((s) => s.busy)
+  const signOut = useAuth((s) => s.signOut)
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-3">
+          {user.name ?? 'Kiroween Judge'}
+          <Stamp tone="ecto" rotate={-4}>
+            Judge
+          </Stamp>
+        </DialogTitle>
+        <DialogDescription>Signed in with the judges&apos; account: the same rights as any visitor, plus the Judge&apos;s Lab.</DialogDescription>
+      </DialogHeader>
+      <StickerLink to="/judge" size="md" icon={<KeyRound strokeWidth={1.75} />} onClick={onDone} className="self-start">
+        Welcome and tour
+      </StickerLink>
+      <RemoveJudgeLab className="self-start" />
+      <DialogFooter>
+        <StickerButton
+          variant="secondary"
+          icon={<LogOut strokeWidth={1.75} />}
+          loading={busy}
+          loadingLabel="Signing out…"
+          onClick={async () => {
+            if (await signOut()) {
+              onDone()
+              toast('Signed out. Everything in the crypt stays in this browser.')
+            } else toast.error('Sign-out failed. Try again in a moment.')
+          }}
+        >
+          Sign out
+        </StickerButton>
+      </DialogFooter>
     </>
   )
 }
