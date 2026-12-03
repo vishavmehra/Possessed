@@ -10,7 +10,7 @@
  *     <MyCreature />  <RitualCircle ref={circle} />
  *   </LabStage>
  */
-import { Suspense, useEffect, useMemo, useRef, type ReactNode, type Ref } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   AdditiveBlending,
@@ -32,6 +32,7 @@ import { PostFX, type PostFXHandle, type PostFXProps } from './PostFX'
 import { EctoParticles } from './EctoParticles'
 import { Smoke } from './Smoke'
 import { LabDressing, type LabDressingProps } from './LabDressing'
+import { OffscreenScene, compileAhead } from './compileAhead'
 
 type V3 = [number, number, number]
 
@@ -64,6 +65,11 @@ export interface LabStageProps {
   fog?: number
   /** shown instead of the canvas when WebGL is unavailable */
   fallback?: ReactNode
+  /**
+   * Decorative backdrops: start the frame loop only once the first scene's shaders are compiled in the background
+   * (KHR_parallel_shader_compile), instead of the first frame blocking the page for the whole compile.
+   */
+  compileFirst?: boolean
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -280,6 +286,31 @@ function LabFloor({ sunk }: { sunk?: boolean }) {
   )
 }
 
+/** compiles the stage's first scene in the background, then lets the frame loop start (LabStage `compileFirst`) */
+function CompileFirst({ offscreen, onDone }: { offscreen: boolean; onDone: () => void }) {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    let live = true
+    const done = () => {
+      if (live) onDone()
+    }
+    try {
+      compileAhead(gl, scene, camera, scene, offscreen).then(done, done)
+    } catch {
+      done()
+    }
+    // a compile that never reports back (lost context) must not keep the stage dark: start, compiling as before
+    const late = window.setTimeout(done, 4000)
+    return () => {
+      live = false
+      window.clearTimeout(late)
+    }
+  }, [gl, scene, camera, offscreen, onDone])
+  return null
+}
+
 function DefaultFallback() {
   return (
     <div className="grid h-full w-full place-items-center bg-crypt p-6 text-center">
@@ -304,6 +335,7 @@ export function LabStage({
   parallax = 1,
   fog = 0.05,
   fallback,
+  compileFirst = false,
 }: LabStageProps) {
   const quality = useQualityTier()
   const calm = useReducedMotion()
@@ -315,12 +347,14 @@ export function LabStage({
   const postfxOn = postfx !== false && quality.postfx
   const dress = dressing ? (typeof dressing === 'string' ? { preset: dressing } : dressing) : null
   const dressed = dress !== null && quality.dressing !== 'none'
+  const [compiling, setCompiling] = useState(compileFirst)
+  const compiled = useCallback(() => setCompiling(false), [])
 
   return (
     <div ref={wrap} className={`relative h-full w-full overflow-hidden bg-void ${className}`} role={label ? 'img' : undefined} aria-label={label}>
       <Canvas
         dpr={quality.dpr}
-        frameloop={visible && inView ? 'always' : 'never'}
+        frameloop={visible && inView && !compiling ? 'always' : 'never'}
         camera={{ position, fov: camera?.fov ?? 34, near: 0.1, far: 90 }}
         gl={{ antialias: !postfxOn, powerPreference: 'high-performance', alpha: false, stencil: false }}
         onCreated={({ gl }) => {
@@ -329,6 +363,7 @@ export function LabStage({
         }}
         fallback={fallback ?? <DefaultFallback />}
       >
+        <OffscreenScene value={postfxOn}>
         <color attach="background" args={[FX_COLORS.void]} />
         <fogExp2 attach="fog" args={[FX_COLORS.void, fog]} />
         <CameraRig position={position} target={target} parallax={calm ? 0 : parallax} fit={cameraFit} />
@@ -339,6 +374,8 @@ export function LabStage({
         <Suspense fallback={null}>{children}</Suspense>
         <QualityGovernor />
         {postfxOn && <PostFX ref={postfxRef} {...(typeof postfx === 'object' ? postfx : {})} />}
+        {compiling && <CompileFirst offscreen={postfxOn} onDone={compiled} />}
+        </OffscreenScene>
       </Canvas>
     </div>
   )

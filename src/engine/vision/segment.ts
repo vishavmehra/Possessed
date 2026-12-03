@@ -97,6 +97,24 @@ export interface MediaPipeOptions {
  * Loads MediaPipe lazily. Rejects with VisionError('segmenter-unavailable') when the model, wasm or WebGL is not
  * usable, so callers can drop to the colour fallback.
  */
+const MEDIAPIPE_TELEMETRY = 'https://odml.pa.googleapis.com/'
+const telemetryMuted = new WeakSet<object>()
+
+/**
+ * @mediapipe/tasks-vision posts usage telemetry to Google once a minute through the global fetch, with no option to turn
+ * it off. The site CSP blocks that host (nothing leaves the device until the user chooses to identify), which left a
+ * console error per session. Answer that one URL locally instead, so no request is made and nothing is logged.
+ */
+export function muteMediaPipeTelemetry(scope: { fetch: typeof fetch } = globalThis): void {
+  if (telemetryMuted.has(scope) || typeof scope.fetch !== 'function') return
+  telemetryMuted.add(scope)
+  const real = scope.fetch.bind(scope)
+  scope.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    return url.startsWith(MEDIAPIPE_TELEMETRY) ? Promise.resolve(new Response(null, { status: 204 })) : real(input, init)
+  }) as typeof fetch
+}
+
 export async function createMediaPipeSegmenter(opts: MediaPipeOptions = {}): Promise<Segmenter> {
   const modelUrl = opts.modelUrl ?? MEDIAPIPE_MODEL_URL()
   const wasmBase = opts.wasmBase ?? MEDIAPIPE_WASM_BASE()
@@ -105,6 +123,7 @@ export async function createMediaPipeSegmenter(opts: MediaPipeOptions = {}): Pro
   let mp: MpModule
   let fileset: Awaited<ReturnType<MpModule['FilesetResolver']['forVisionTasks']>>
   try {
+    muteMediaPipeTelemetry()
     mp = await import('@mediapipe/tasks-vision')
     fileset = await mp.FilesetResolver.forVisionTasks(wasmBase)
   } catch (e) {

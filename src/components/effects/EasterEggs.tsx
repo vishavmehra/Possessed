@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sfx } from '@/engine/audio'
 import { toast } from '@/components/ui/Toaster'
@@ -6,7 +6,9 @@ import { useSecrets } from '@/state/secrets'
 import { useReducedMotion } from '@/state/session'
 import { startle, type Point, type StartleHandle } from './boo'
 import { BOO, KONAMI, createKeyWatcher } from './secretKeys'
-import { SecretReveal } from './SecretReveal'
+
+// the reveal (gsap + the holo card) is its own chunk: it is off the first load of every page, fetched on the code
+const SecretReveal = lazy(() => import('./SecretReveal').then((m) => ({ default: m.SecretReveal })))
 
 /** A second "boo" inside this window is ignored: one startle at a time, no stacking particles. */
 const BOO_COOLDOWN_MS = 1100
@@ -86,7 +88,13 @@ export function EasterEggs() {
       <div role="status" aria-live="polite" data-egg-status="" className="sr-only">
         <span key={said.n}>{said.text}</span>
       </div>
-      {reveal && createPortal(<SecretReveal firstTime={reveal.firstTime} onDone={close} />, document.body)}
+      {reveal &&
+        createPortal(
+          <Suspense fallback={null}>
+            <SecretReveal firstTime={reveal.firstTime} onDone={close} />
+          </Suspense>,
+          document.body,
+        )}
     </>
   )
 }

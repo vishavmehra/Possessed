@@ -177,6 +177,8 @@ export function StitchBeat({ crypt }: { crypt: DemoCrypt }) {
                 <div key={p.creature.id} className="flex h-full flex-col items-center justify-end">
                   <img
                     src={demoCutout(STITCH_PAIR[i])}
+                    width={p.product.cutoutSize.w}
+                    height={p.product.cutoutSize.h}
                     alt={`${p.creature.name}, ${p.product.name}`}
                     loading="lazy"
                     className="h-[90%] w-auto object-contain transition-transform duration-700 ease-[var(--ease-in-out)] motion-off:transition-none"

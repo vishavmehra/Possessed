@@ -66,8 +66,8 @@
 #              @huggingface/transformers is upgraded, or HD voice falls back to the browser voice with an error.
 #              Self-hosting those two files (and setting wasmPaths in src/workers/kokoro.worker.ts) removes this entry.
 #   odml.pa.googleapis.com is NOT allowed. @mediapipe/tasks-vision posts usage telemetry there about once a minute after
-#              it loads. Blocking it keeps "nothing leaves this device until you choose to identify" true; the cost is
-#              one harmless CSP console error ~60 s after the segmenter loads. Add the host to connect-src to silence it.
+#              it loads. Blocking it keeps "nothing leaves this device until you choose to identify" true, and
+#              muteMediaPipeTelemetry() in src/engine/vision/segment.ts answers that URL locally, so no request is made.
 # Google sign-in is a full-page redirect (/api/auth/google/start), not a popup or a script, so Google needs no entry.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'

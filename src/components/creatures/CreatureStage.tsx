@@ -140,7 +140,11 @@ function CreatureScene(p: SceneProps) {
   const gl = useThree((s) => s.gl)
 
   const view = useMemo(
-    () => new CreatureView({ image, faceAnchor: product.faceAnchor, appearance: creature.appearance, quality }),
+    () => {
+      const v = new CreatureView({ image, faceAnchor: product.faceAnchor, appearance: creature.appearance, quality })
+      v.visible = false // shown once its shaders are compiled (below); three never draws or compiles a hidden object
+      return v
+    },
     // the view is rebuilt only when the pixels or quality change; anchor/appearance update in place below
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [image, quality],
@@ -176,9 +180,36 @@ function CreatureScene(p: SceneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animator, motionKey])
 
+  // Compile the creature's shaders before it shows: with KHR_parallel_shader_compile the GPU process compiles while the
+  // page stays responsive, instead of the first frame blocking the main thread for the whole compile. Without the
+  // extension it resolves at once and the first frame compiles as before. onReady fires once the creature can draw.
+  const scene = useThree((s) => s.scene)
+  const [shown, setShown] = useState<CreatureView | null>(null)
+  useEffect(() => {
+    let live = true
+    const show = () => {
+      if (!live) return
+      view.visible = true
+      setShown(view)
+    }
+    try {
+      gl.compileAsync(view, camera, scene).then(show, show)
+    } catch {
+      show()
+    }
+    // a compile that never reports back (lost context) must not hide the creature for good: draw it, compiling as before
+    const late = window.setTimeout(show, 4000)
+    return () => {
+      live = false
+      window.clearTimeout(late)
+    }
+  }, [gl, view, camera, scene])
+
   const readyRef = useRef(p.onReady)
   readyRef.current = p.onReady
-  useEffect(() => readyRef.current?.(view), [view])
+  useEffect(() => {
+    if (shown === view) readyRef.current?.(view)
+  }, [shown, view])
 
   // framing
   const fr = p.framing

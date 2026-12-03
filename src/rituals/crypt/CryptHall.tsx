@@ -24,6 +24,7 @@ export default function CryptHall({ compact }: { compact?: boolean }) {
         // a phone gets no post-processing: the second canvas on the page must stay cheap
         postfx={compact ? false : { bloom: 0.45, bloomThreshold: 0.85, vignette: 0.75, grain: 0.05 }}
         fallback={NO_3D}
+        compileFirst
       />
     </div>
   )

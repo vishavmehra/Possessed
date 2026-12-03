@@ -265,6 +265,9 @@ function Ballot({ voter }: { voter: ArenaVoter }) {
               block
               magnetic={false}
               aria-pressed={mine}
+              // the taunt is a description, not part of the name: it often names the rival ("Do step aside, Zapzilla"),
+              // which made "vote for B" announce (and match) A's name
+              aria-describedby={`arena-line-${side}`}
               disabled={!canVote && !mine}
               disabledReason={disabledReason}
               onClick={() => canVote && voter.vote(side)}
@@ -288,7 +291,7 @@ function Ballot({ voter }: { voter: ArenaVoter }) {
                   </span>
                   {found && <span className="break-words font-mono text-micro uppercase opacity-75">{getPersonality(found.creature.personalityCardId).name}</span>}
                   <span className="break-words font-display text-heading leading-tight text-balance">{name}</span>
-                  <span className="line-clamp-2 block text-small font-medium leading-snug">
+                  <span id={`arena-line-${side}`} aria-hidden className="line-clamp-2 block text-small font-medium leading-snug">
                     <span className="sr-only">{name} says: </span>“{lines[i]}”
                   </span>
                 </span>

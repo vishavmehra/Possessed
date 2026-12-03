@@ -23,7 +23,7 @@ export default function LabBackdrop({ className = '' }: { className?: string }) 
   if (level === 'none') return null
   return (
     <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
-      <LabStage dressing="possess" cameraFit={fit} parallax={0} fog={0.03} postfx={{ bloom: 0.45, bloomThreshold: 0.85, vignette: 0.7, grain: 0.05 }} fallback={NO_3D} />
+      <LabStage dressing="possess" cameraFit={fit} parallax={0} fog={0.03} postfx={{ bloom: 0.45, bloomThreshold: 0.85, vignette: 0.7, grain: 0.05 }} fallback={NO_3D} compileFirst />
     </div>
   )
 }

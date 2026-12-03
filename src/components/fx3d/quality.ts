@@ -108,14 +108,20 @@ export class FpsGovernor {
 // ---------------------------------------------------------------------------------------------------------------
 // Browser glue (guarded so the module stays importable in node tests)
 
-export function readDeviceInfo(): DeviceInfo {
-  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+let probe: { webgl2: boolean; renderer: string } | null = null
+
+/**
+ * One throwaway WebGL2 context per page, read once: does it exist, and the GPU name. hasWebGL() asks the same question,
+ * and creating a context costs tens of milliseconds of main thread on an integrated GPU.
+ */
+export function probeWebGL2(): { webgl2: boolean; renderer: string } {
+  if (probe) return probe
   let renderer = ''
-  let webgl = false
+  let webgl2 = false
   try {
     const gl = document.createElement('canvas').getContext('webgl2')
     if (gl) {
-      webgl = true
+      webgl2 = true
       renderer = String(gl.getParameter(gl.RENDERER))
       // Chrome reports a generic "WebKit WebGL"; the debug extension has the real GPU name
       if (/webkit|mozilla/i.test(renderer)) {
@@ -125,8 +131,14 @@ export function readDeviceInfo(): DeviceInfo {
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   } catch {
-    webgl = false
+    webgl2 = false
   }
+  return (probe = { webgl2, renderer })
+}
+
+export function readDeviceInfo(): DeviceInfo {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+  const { webgl2: webgl, renderer } = probeWebGL2()
   return {
     dpr: window.devicePixelRatio || 1,
     cores: nav.hardwareConcurrency,

@@ -16,13 +16,14 @@
  *  - Life: candle flicker, lamp hum and sway, and one lever pull. Reduced motion holds a resting value and snaps the
  *    lever. Everything lights up from the dark over about a second, like the lab waking.
  */
-import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
+import { Component, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { AnimationMixer, LoopOnce, MeshLambertMaterial, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PointLight } from 'three'
 import { useReducedMotion } from '@/state/session'
 import { FX_COLORS } from '@/engine/shaders/glsl'
 import { useQualityTier } from './quality'
+import { OffscreenScene, compileAhead } from './compileAhead'
 import { KIT_URL, dressingPlan, flameFlicker, lampHum, lampSway, revealStep, type DressingPreset, type Prop, type PropKind, type V3 } from './dressingModel'
 
 export interface LabDressingProps {
@@ -91,16 +92,17 @@ function useCopy(url: string, look: Look, reveal: RefObject<number>, cheap = fal
   const gl = useThree((s) => s.gl)
   const camera = useThree((s) => s.camera)
   const stage = useThree((s) => s.scene)
+  const offscreen = useContext(OffscreenScene)
   const [ready, setReady] = useState(false)
   useEffect(() => {
     let live = true
-    gl.compileAsync(copy.root, camera, stage)
+    compileAhead(gl, copy.root, camera, stage, offscreen)
       .catch(() => undefined) // not compiled ahead is fine: it compiles on the first frame instead
       .finally(() => live && setReady(true))
     return () => {
       live = false
     }
-  }, [gl, camera, stage, copy])
+  }, [gl, camera, stage, copy, offscreen])
 
   const lastReveal = useRef(-1)
   const apply = (extra?: Record<string, number>) => {

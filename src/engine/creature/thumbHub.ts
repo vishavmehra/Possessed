@@ -32,7 +32,12 @@ interface Entry {
   t0: number
   poke: boolean
   drawnOnce: boolean
+  /** shaders compiled (or gave up waiting): drawing will not stall the main thread on them */
+  compiled: boolean
 }
+
+/** a thumb whose compile has not reported back by then draws anyway (compiling on first use, as before) */
+const COMPILE_WAIT_MS = 4000
 
 const entries = new Set<Entry>()
 let raf = 0
@@ -54,6 +59,7 @@ function ensureLoop(): void {
     if (!document.hidden) {
       const fresh = pointer && now - pointerAt < 4000 ? pointer : null
       for (const e of entries) {
+        if (!e.compiled) continue
         if (!e.visible && e.drawnOnce) continue
         const interval = 1000 / (e.opts.fps ?? 24)
         if (now - e.last < interval && e.drawnOnce) continue
@@ -111,7 +117,17 @@ export function registerThumb(opts: ThumbOptions): ThumbHandle {
     mouthStyle: opts.creature.appearance.mouthStyle,
     reducedMotion: opts.reducedMotion,
   })
-  const entry: Entry = { opts: { ...opts }, renderer, animator, visible: true, last: 0, t0: performance.now(), poke: false, drawnOnce: false }
+  const entry: Entry = { opts: { ...opts }, renderer, animator, visible: true, last: 0, t0: performance.now(), poke: false, drawnOnce: false, compiled: false }
+  // the first draw waits for the shaders instead of stalling the page on their compile (a whole grid at once)
+  const compiled = () => {
+    entry.compiled = true
+  }
+  try {
+    renderer.compile().then(compiled, compiled)
+  } catch {
+    compiled()
+  }
+  window.setTimeout(compiled, COMPILE_WAIT_MS)
   entries.add(entry)
   byCanvas.set(opts.canvas, entry)
   if (entries.size === 1) window.addEventListener('pointermove', onPointer, { passive: true })

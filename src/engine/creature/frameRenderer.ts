@@ -61,6 +61,11 @@ export interface CreatureFrameRendererEx extends CreatureFrameRenderer {
   readonly view: CreatureView
   /** re-apply appearance (eye/mouth style, accent) after the creature is edited */
   setCreature(creature: Creature): void
+  /**
+   * Compile the shaders without blocking (KHR_parallel_shader_compile); resolves when a draw() will not stall on them.
+   * Optional: draw() works without it, it just compiles synchronously on first use.
+   */
+  compile(): Promise<unknown>
 }
 
 export interface FrameRendererOptions {
@@ -104,6 +109,9 @@ export function createCreatureFrameRenderer(
     view,
     setCreature(c: Creature) {
       view.setAppearance(c.appearance)
+    },
+    compile() {
+      return renderer.compileAsync(scene, camera)
     },
     draw(ctx, rect: Rect, pose: PoseLike) {
       if (disposed) return
