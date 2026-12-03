@@ -66,7 +66,12 @@ export interface ExportOptions {
   musicBed?: AudioBuffer | null
   /** force the WebM fallback container */
   preferWebm?: boolean
+  /** watchdog: a single step (one frame into the encoder, the audio track, packing, read-back) longer than this fails the export (default EXPORT_STALL_MS) */
+  stallMs?: number
 }
+
+/** No single export step should take this long; one that does has stalled (an encoder or muxer promise that never settles). */
+export const EXPORT_STALL_MS = 60_000
 
 export interface ExportValidation {
   ok: boolean
@@ -219,9 +224,27 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
   const abortIfNeeded = () => {
     if (signal?.aborted) throw new ReelExportError('cancelled', 'Export cancelled.')
   }
+  // Watchdog: every await below races the cancel signal and a per-step stall timer. A promise stuck inside the encoder or
+  // muxer never looks at the signal, so without this a stalled step left the export "running" forever and Cancel did nothing.
+  const stallMs = options.stallMs ?? EXPORT_STALL_MS
+  const cancelled = new Promise<never>((_, reject) =>
+    signal?.addEventListener('abort', () => reject(new ReelExportError('cancelled', 'Export cancelled.')), { once: true }),
+  )
+  cancelled.catch(() => undefined)
+  const step = <T>(work: Promise<T>, what: string): Promise<T> => {
+    work.catch(() => undefined) // a step abandoned by the watchdog may still reject later
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stalled = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new ReelExportError('encode_failed', `${what} stopped answering: nothing happened for ${Math.round(stallMs / 1000)} s. Try again; 720 x 1280 or WebM may help.`)),
+        stallMs,
+      )
+    })
+    return Promise.race([work, stalled, cancelled]).finally(() => clearTimeout(timer))
+  }
 
   report('checking', 0, 0)
-  const support = await checkExportSupport({ width, height, fps, preferWebm: options.preferWebm })
+  const support = await step(checkExportSupport({ width, height, fps, preferWebm: options.preferWebm }), 'The encoder check')
   if (!support.supported || !support.container || !support.videoCodec) {
     throw new ReelExportError('unsupported', support.note)
   }
@@ -233,7 +256,7 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
   if (options.audio === undefined) {
     report('audio', 0, 0.02)
     try {
-      audio = (await mixReelAudio(plan, { musicBed: options.musicBed })).buffer
+      audio = (await step(mixReelAudio(plan, { musicBed: options.musicBed }), 'The soundtrack mix')).buffer
     } catch (e) {
       warnings.push(`Audio could not be generated, so the file has no sound track (${e instanceof Error ? e.message : String(e)}).`)
     }
@@ -251,17 +274,30 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
     format: support.container === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
     target: new BufferTarget(),
   })
+  // The file holds ONE decoder config. When the browser reclaims the encoder mid-file, Mediabunny starts a fresh one whose
+  // stream may use other parameter sets: players cannot decode those frames, yet the packet count still validates.
+  let firstConfig: string | null = null
+  let encoderRestarted = false
   const videoSource = new CanvasSource(canvas, {
     codec: support.videoCodec,
     quality: new Quality({ bitrate: options.videoBitrate ?? bitrateFor(width, height, fps) }),
     keyFrameInterval: 2,
+    onEncodedPacket: (_packet, meta) => {
+      const c = meta?.decoderConfig
+      if (!c) return
+      const d = c.description
+      const bytes = !d ? [] : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d)
+      const key = `${c.codec}|${Array.from(bytes).join(',')}`
+      if (firstConfig === null) firstConfig = key
+      else if (key !== firstConfig) encoderRestarted = true
+    },
   })
   output.addVideoTrack(videoSource, { frameRate: fps })
   const audioSource = audio && audioCodec ? new AudioBufferSource({ codec: audioCodec, quality: new Quality({ bitrate: 128_000 }) }) : null
   if (audioSource) output.addAudioTrack(audioSource)
 
   try {
-    await output.start()
+    await step(output.start(), 'The encoder start')
     const audioDone = audioSource && audio ? audioSource.add(audio) : Promise.resolve()
     audioDone.catch(() => undefined) // surfaced via the awaited promise below
 
@@ -269,7 +305,7 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
     for (let k = 0; k < frames; k++) {
       abortIfNeeded()
       renderFrame(ctx, frameTimeMs(k, fps), plan)
-      await videoSource.add(k / fps, 1 / fps)
+      await step(videoSource.add(k / fps, 1 / fps), `The video encoder (frame ${k + 1} of ${frames})`)
       if (k % 6 === 5 || now() - lastYield > 40) {
         report('rendering', k + 1, 0.05 + 0.85 * ((k + 1) / frames))
         await yieldToEventLoop()
@@ -277,22 +313,25 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
       }
     }
     report('rendering', frames, 0.9)
-    await audioDone
+    await step(audioDone, 'The audio encoder')
     videoSource.close()
     audioSource?.close()
 
     abortIfNeeded()
     report('finalizing', frames, 0.92)
-    await output.finalize()
+    await step(output.finalize(), 'Packing the file')
     const buffer = (output.target as BufferTarget).buffer
     if (!buffer || buffer.byteLength === 0) throw new ReelExportError('invalid_output', 'The encoder produced an empty file.')
+    if (encoderRestarted) {
+      throw new ReelExportError('encode_failed', 'The browser restarted the video encoder part-way through, so later frames would not play. Try again.')
+    }
 
     const extension = support.container
     const mimeType = extension === 'mp4' ? 'video/mp4' : 'video/webm'
     const blob = new Blob([buffer], { type: mimeType })
 
     report('validating', frames, 0.96)
-    const validation = await validateExport(blob, frames, fps, audioSource !== null)
+    const validation = await step(validateExport(blob, frames, fps, audioSource !== null), 'Reading the file back')
     if (!validation.ok) {
       throw new ReelExportError('invalid_output', `The exported file failed validation: ${validation.issues.join(' ')}`)
     }
@@ -315,7 +354,8 @@ export const exportReel = async (plan: ReelPlan, options: ExportOptions = {}): P
       warnings,
     }
   } catch (e) {
-    if (output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => undefined)
+    // released in the background: awaiting cancel() can hang on the very stall that brought us here
+    if (output.state !== 'finalized' && output.state !== 'canceled') void output.cancel().catch(() => undefined)
     if (e instanceof ReelExportError) throw e
     if (signal?.aborted) throw new ReelExportError('cancelled', 'Export cancelled.', { cause: e })
     throw new ReelExportError('encode_failed', `Encoding failed: ${e instanceof Error ? e.message : String(e)}`, { cause: e })

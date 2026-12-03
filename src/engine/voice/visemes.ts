@@ -453,12 +453,14 @@ export const planText = (text: string, lang: Language = 'en'): SpeechPlan => {
       const prev = words[words.length - 1]
       if (prev) prev.pauseMs = gapPauseMs(gap)
     }
+    const units = wordToUnits(raw, lang)
     words.push({
       index: words.length,
       text: raw,
       start,
       end: start + raw.length,
-      units: wordToUnits(raw, lang),
+      // a word of silent letters only ("h", "hh") is still breathed: a short narrow mouth, never zero speaking time
+      units: units.length > 0 ? units : unitsOf('Y'),
       pauseMs: 0,
     })
     cursor = start + raw.length

@@ -56,6 +56,7 @@ import {
   type GuardCtx,
   type IncomingBrief,
   type LineKey,
+  exportGate,
   shouldReport,
 } from './reelOps'
 
@@ -673,27 +674,11 @@ export function useUnleash(o: {
   }, [plan, q.w, q.h])
 
   const running = exp.status === 'running'
-  const blockedReason = !script
-    ? 'Write the reel first.'
-    : stale
-      ? 'Your settings changed. Write the reel again first.'
-      : !plan
-        ? 'Waking the creature…'
-        : logoPending
-          ? 'Loading the brand logo…'
-        : voice.status === 'checking'
-          ? 'Checking the HD voice…'
-          : voice.status === 'recording'
-            ? 'Recording the creature’s lines. Stop it to export with captions only.'
-          : mix.status === 'mixing' || mix.status === 'idle'
-          ? 'Wait for the soundtrack.'
-          : !support
-            ? 'Checking the video encoder…'
-            : !support.supported
-              ? 'This browser cannot encode video. Try current Chrome, Edge or Safari.'
-              : running
-                  ? 'Export in progress.'
-                  : null
+  const gate = exportGate({ script: !!script, stale, plan: !!plan, logoPending, voice: voice.status, mix: mix.status, support, running })
+  const blockedReason = gate.reason
+  // Export pressed during a wait (above all the HD voice, minutes on a CPU) is kept and starts by itself when the wait
+  // ends; a dropped press looked like an export that never finished
+  const [exportQueued, setExportQueued] = useState(false)
 
   const startExport = useCallback(async () => {
     if (blockedReason || !plan || !script) return
@@ -769,7 +754,23 @@ export function useUnleash(o: {
     }
   }, [blockedReason, plan, script, play, main.creature, written?.rivalId, q.w, q.h, preferWebm, mix, needsApproval])
 
-  const cancelExport = useCallback(() => abortExport.current?.abort(), [])
+  const requestExport = useCallback(() => {
+    if (!blockedReason) void startExport()
+    else if (gate.waiting) setExportQueued(true)
+  }, [blockedReason, gate.waiting, startExport])
+  useEffect(() => {
+    if (!exportQueued) return
+    if (!blockedReason) {
+      setExportQueued(false)
+      // a voice that failed to record is the person's call (record again, or export with captions), not a silent voiceless file
+      if (voice.status !== 'error') void startExport()
+    } else if (!gate.waiting) setExportQueued(false) // the wait became a real block (settings changed, reel rewritten)
+  }, [exportQueued, blockedReason, gate.waiting, startExport, voice.status])
+
+  const cancelExport = useCallback(() => {
+    setExportQueued(false)
+    abortExport.current?.abort()
+  }, [])
   const dismissExport = useCallback(() => {
     revoke()
     setExp({ status: 'idle' })
@@ -928,7 +929,10 @@ export function useUnleash(o: {
     exp,
     encodeFails,
     blockedReason,
-    startExport,
+    /** the reason is a wait that ends by itself: a press now queues the export */
+    exportWaiting: gate.waiting,
+    exportQueued,
+    requestExport,
     cancelExport,
     dismissExport,
     saved,

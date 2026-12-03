@@ -74,3 +74,60 @@ test('D: Unleash a Product Confession reel and download the MP4', async ({ page 
 
   expectNoErrors(errors)
 })
+
+// Stand-in for the Kokoro worker (the message contract of src/engine/voice/kokoroProtocol.ts): ready at once, then every
+// line "renders" slowly like the CPU-only model, as a quiet tone whose length follows the text. No 92 MB download.
+const FAKE_KOKORO = `
+self.onmessage = (ev) => {
+  const m = ev.data
+  if (m.type === 'load') return self.postMessage({ type: 'ready', device: 'wasm', dtype: 'q8', fellBack: false })
+  if (m.type !== 'generate') return
+  setTimeout(() => {
+    const sr = 24000
+    const chunks = m.texts.map((t) => {
+      const n = Math.round(sr * Math.min(3, 0.4 + t.length * 0.05))
+      const a = new Float32Array(n)
+      for (let i = 0; i < n; i++) a[i] = 0.2 * Math.sin((2 * Math.PI * 190 * i) / sr) * Math.sin((Math.PI * i) / n)
+      return a
+    })
+    self.postMessage({ type: 'audio', id: m.id, sampleRate: sr, chunks }, chunks.map((c) => c.buffer))
+  }, 4000)
+}`
+
+test('D: Export pressed while the HD voice records is queued, then a voiced MP4 is made', async ({ page, context }, testInfo) => {
+  // Regression: with the HD voice on a CPU the lines record for minutes, and a press on Export in that time was dropped by
+  // the soft-disabled button. The voice finished, the preview stopped, and no file ever came ("the export hangs").
+  test.setTimeout(900_000)
+  const errors = watchErrors(page)
+  await context.route((url) => url.pathname.includes('kokoro.worker'), (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_KOKORO }))
+  await page.addInitScript(() => localStorage.setItem('possessed.hdvoice.v1', JSON.stringify({ optedIn: true, mode: 'wasm' })))
+
+  await page.goto(`/unleash?creature=${DIVA.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Unleash' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('main')).toContainText(DIVA.name, { timeout: 20_000 })
+  const format = page.getByRole('radiogroup', { name: 'Reel format' }).getByRole('radio', { name: /^Product Confession/ })
+  await format.click()
+  await expect(format).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('button', { name: 'Write the reel', exact: true }).first().click()
+  await expect(page.getByRole('radiogroup', { name: 'Hook' }).getByRole('radio')).toHaveCount(3, { timeout: 60_000 })
+  await page.getByRole('tab', { name: 'Export' }).first().click()
+  const small = page.getByRole('radio', { name: /720/ })
+  if (await small.isVisible().catch(() => false)) await small.click()
+
+  await expect(page.getByText(/Recording the creature/).first()).toBeVisible({ timeout: 30_000 })
+  // force: a person's click lands whatever state the button is in (Playwright would otherwise wait for it to enable)
+  await page.getByRole('button', { name: /^Export MP4/ }).first().click({ force: true })
+  await expect(page.getByRole('button', { name: /^Export queued/ }).first()).toBeVisible()
+
+  const download = page.getByRole('link', { name: /^Download MP4/ }).first()
+  await expect(download).toBeVisible({ timeout: 840_000 })
+  await expect(page.getByText(/^Voice in the file$/).first()).toBeVisible()
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
+  const path = testInfo.outputPath('voiced.mp4')
+  await file.saveAs(path)
+  const bytes = readFileSync(path)
+  expect(bytes.subarray(4, 8).toString('ascii')).toBe('ftyp')
+  expect(bytes.includes('mp4a') || bytes.includes('Opus'), 'the MP4 carries an audio track').toBe(true)
+
+  expectNoErrors(errors)
+})

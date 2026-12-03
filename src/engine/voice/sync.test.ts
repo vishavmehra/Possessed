@@ -278,3 +278,13 @@ describe('getLanguageSupport (Hindi / Hinglish via Web Speech, honest unavailabl
     h.stop()
   })
 })
+
+describe('words of silent letters only', () => {
+  it('"h" and "hh" still take speaking time (fast-check counterexample: "h", en, rate 0.5)', async () => {
+    for (const text of ['h', 'hh']) {
+      const h = await new SilentEngine().prepare(text, cfg({ engine: 'silent', language: 'en', rate: 0.5 }))
+      expect(h.durationMs ?? 0).toBeGreaterThan(0)
+      expect(validateTimeline(h.timeline ?? [], h.durationMs ?? 0)).toEqual([])
+    }
+  })
+})

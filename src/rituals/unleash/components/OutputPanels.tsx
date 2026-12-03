@@ -191,11 +191,12 @@ export function ActionBar({ u, compact = false, stacked = false }: { u: Unleash;
         size={size}
         block={stacked}
         icon={<Film strokeWidth={2} />}
-        loading={running}
-        loadingLabel="Exporting…"
-        disabled={!!u.blockedReason && !running}
+        loading={running || u.exportQueued}
+        loadingLabel={u.exportQueued ? 'Export queued…' : 'Exporting…'}
+        // a wait that ends by itself (voice recording, soundtrack) keeps the button pressable: the press queues the export
+        disabled={!!u.blockedReason && !running && !u.exportWaiting}
         disabledReason={u.blockedReason ?? undefined}
-        onClick={() => void u.startExport()}
+        onClick={u.requestExport}
       >
         {exp.status === 'error' && exp.code !== 'cancelled' ? 'Try again' : `Export ${container}`}
       </StickerButton>
@@ -215,7 +216,7 @@ export function ActionBar({ u, compact = false, stacked = false }: { u: Unleash;
         )}
         <div className="flex items-center gap-2 [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1">
           {primary}
-          {running ? (
+          {running || u.exportQueued ? (
             <IconButton label="Cancel export" variant="secondary" icon={<Square strokeWidth={2} />} onClick={u.cancelExport} />
           ) : exp.status === 'error' && u.encodeFails >= 2 && !u.preferWebm ? (
             <IconButton label="Try WebM instead" variant="secondary" icon={<Film strokeWidth={2} />} onClick={() => u.setPreferWebm(true)} />
@@ -234,7 +235,7 @@ export function ActionBar({ u, compact = false, stacked = false }: { u: Unleash;
     <div className="flex flex-col gap-3">
       <div className={cn('flex gap-3', stacked ? 'flex-col items-stretch' : 'flex-wrap items-center')}>
         {primary}
-        {running ? (
+        {running || u.exportQueued ? (
           <StickerButton variant="secondary" size="md" block={stacked} icon={<Square strokeWidth={2} />} onClick={u.cancelExport}>
             Cancel
           </StickerButton>
@@ -511,7 +512,9 @@ function ExportStatus({ u }: { u: Unleash }) {
   return (
     <p className="text-small text-ash">
       {u.blockedReason && u.script && !u.stale
-        ? u.blockedReason
+        ? u.exportQueued
+          ? `Export queued: it starts by itself when this is done. ${u.blockedReason}`
+          : u.blockedReason
         : u.script && !u.stale
           ? u.plan?.audio.dialogueMode === 'recorded'
             ? 'Voice, captions and music are mixed in. Every frame renders on this device.'
@@ -562,7 +565,7 @@ export function ExportTab({
           whatFailed={exp.code === 'unsupported' ? 'This browser cannot encode video.' : exp.message}
           dataSafe="Your script, edits and choices are saved."
           suggestions={exp.code === 'encode_failed' ? ['Try the 720 x 1280 size.', 'Close other heavy tabs and try again.'] : undefined}
-          onRetry={() => void u.startExport()}
+          onRetry={u.requestExport}
           retryLabel="Try again"
         />
       )}

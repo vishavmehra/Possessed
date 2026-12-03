@@ -480,6 +480,40 @@ export function shouldReport(
   return now - last.at >= PROGRESS_REPORT_MS
 }
 
+/* --------- export gate --------- */
+
+export interface ExportGateInput {
+  script: boolean
+  stale: boolean
+  plan: boolean
+  logoPending: boolean
+  voice: 'idle' | 'checking' | 'recording' | 'ready' | 'unavailable' | 'cancelled' | 'error'
+  mix: 'idle' | 'mixing' | 'ready' | 'error'
+  support: { supported: boolean } | null
+  running: boolean
+}
+
+/**
+ * Why Export cannot start now (null = it can), and whether that is a wait that ends by itself (the creature waking, the
+ * logo, the HD voice recording, the soundtrack mix). A press during such a wait queues the export instead of being
+ * dropped: on a CPU-only device the voice records for minutes, and a dropped press looked like an export that never ended.
+ */
+export function exportGate(s: ExportGateInput): { reason: string | null; waiting: boolean } {
+  const wait = (reason: string) => ({ reason, waiting: true })
+  const block = (reason: string) => ({ reason, waiting: false })
+  if (!s.script) return block('Write the reel first.')
+  if (s.stale) return block('Your settings changed. Write the reel again first.')
+  if (!s.plan) return wait('Waking the creature…')
+  if (s.logoPending) return wait('Loading the brand logo…')
+  if (s.voice === 'checking') return wait('Checking the HD voice…')
+  if (s.voice === 'recording') return wait('Recording the creature’s lines. Stop it to export with captions only.')
+  if (s.mix === 'mixing' || s.mix === 'idle') return wait('Wait for the soundtrack.')
+  if (!s.support) return block('Checking the video encoder…')
+  if (!s.support.supported) return block('This browser cannot encode video. Try current Chrome, Edge or Safari.')
+  if (s.running) return block('Export in progress.')
+  return { reason: null, waiting: false }
+}
+
 /* --------- poster frame --------- */
 
 interface PosterGroup {

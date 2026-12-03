@@ -12,6 +12,8 @@ import { ReelScript } from '@shared/schemas'
 import { isOpen } from './formats'
 import {
   PROGRESS_REPORT_MS,
+  exportGate,
+  type ExportGateInput,
   pickPosterGroup,
   posterMsFor,
   shouldReport,
@@ -391,5 +393,61 @@ describe('pickPosterGroup / posterMsFor (poster frame rests on a finished line)'
       }),
     )
     expect(posterMsFor(null, 1234)).toBe(1234)
+  })
+})
+
+describe('exportGate (a press on Export is never silently dropped)', () => {
+  const ready: ExportGateInput = { script: true, stale: false, plan: true, logoPending: false, voice: 'ready', mix: 'ready', support: { supported: true }, running: false }
+
+  it('lets a ready reel export at once', () => {
+    expect(exportGate(ready)).toEqual({ reason: null, waiting: false })
+  })
+
+  it('treats the HD voice recording as a wait (the press queues), with the reason shown', () => {
+    // the reported "hang": Export pressed while Kokoro recorded the lines on the CPU, the press was dropped, no file ever came
+    const g = exportGate({ ...ready, voice: 'recording', mix: 'idle' })
+    expect(g.waiting).toBe(true)
+    expect(g.reason).toMatch(/Recording the creature/)
+    for (const s of [{ voice: 'checking' }, { mix: 'mixing' }, { mix: 'idle' }, { logoPending: true }, { plan: false }] as Partial<ExportGateInput>[]) {
+      expect(exportGate({ ...ready, ...s }).waiting, JSON.stringify(s)).toBe(true)
+    }
+  })
+
+  it('does not queue behind a block that needs the person (no script, changed settings, no encoder) or a running export', () => {
+    const blocks: Partial<ExportGateInput>[] = [
+      { script: false, voice: 'recording' }, // the stale reel outranks the recording of its old lines
+      { stale: true, voice: 'recording' },
+      { support: null },
+      { support: { supported: false } },
+      { running: true },
+    ]
+    for (const s of blocks) {
+      const g = exportGate({ ...ready, ...s })
+      expect(g.waiting, JSON.stringify(s)).toBe(false)
+      expect(g.reason, JSON.stringify(s)).not.toBeNull()
+    }
+  })
+
+  it('a reason exists exactly when the export cannot start', () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          script: fc.boolean(),
+          stale: fc.boolean(),
+          plan: fc.boolean(),
+          logoPending: fc.boolean(),
+          voice: fc.constantFrom('idle', 'checking', 'recording', 'ready', 'unavailable', 'cancelled', 'error'),
+          mix: fc.constantFrom('idle', 'mixing', 'ready', 'error'),
+          support: fc.constantFrom(null, { supported: true }, { supported: false }),
+          running: fc.boolean(),
+        }),
+        (s) => {
+          const g = exportGate(s as ExportGateInput)
+          const can = s.script && !s.stale && s.plan && !s.logoPending && s.voice !== 'checking' && s.voice !== 'recording' && (s.mix === 'ready' || s.mix === 'error') && !!s.support?.supported && !s.running
+          expect(g.reason === null).toBe(can)
+          if (g.waiting) expect(g.reason).not.toBeNull()
+        },
+      ),
+    )
   })
 })
