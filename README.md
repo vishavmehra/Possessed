@@ -26,12 +26,16 @@ Possessed turns a photo of a real product into a living character with a face, o
     <td width="50%"><a href="https://youtu.be/z3ygZE3CuI8"><img src=".github/readme/watch-walkthrough.jpg" alt="Play the full walkthrough on YouTube: FULL TOUR. Stitch, the Haunted Arena and Whispers" width="100%"></a></td>
   </tr>
   <tr>
-    <td valign="top"><b>▶ Demo film</b> (2:59). A ketchup bottle wakes up and speaks, then the five rituals, Whispers, the Haunted Arena and how Kiro built it. Every shot is the live app.</td>
-    <td valign="top"><b>▶ Full walkthrough</b> (1:30:54). Every screen end to end, the 24 architecture diagrams explained, and the Kiro steering, specs, hooks, agents and MCP server. YouTube chapters jump to each part.</td>
+    <td valign="top"><b>Demo film</b> (2:59). A ketchup bottle wakes up and speaks, then the five rituals, Whispers, the Haunted Arena and how Kiro built it. Every shot is the live app.</td>
+    <td valign="top"><b>Full walkthrough</b> (1:30:54). Every screen end to end, the 24 architecture diagrams explained, and the Kiro steering, specs, hooks, agents and MCP server. YouTube chapters jump to each part.</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://youtu.be/rMWjKbn6NWU"><img src="https://img.shields.io/badge/%E2%96%B6%20Watch%20the%20demo%20film-on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the demo film on YouTube"></a><br><b>YouTube:</b> <a href="https://youtu.be/rMWjKbn6NWU">youtu.be/rMWjKbn6NWU</a></td>
+    <td align="center"><a href="https://youtu.be/z3ygZE3CuI8"><img src="https://img.shields.io/badge/%E2%96%B6%20Watch%20the%20full%20walkthrough-on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the full walkthrough on YouTube"></a><br><b>YouTube:</b> <a href="https://youtu.be/z3ygZE3CuI8">youtu.be/z3ygZE3CuI8</a></td>
   </tr>
 </table>
 
-Click a picture to play it on YouTube. Both videos have English subtitles, and the files are in [Downloads](#downloads).
+Both pictures and both buttons open YouTube. The videos have English subtitles, and the files are also in [Downloads](#downloads).
 
 ## Try it
 
