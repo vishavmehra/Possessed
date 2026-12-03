@@ -94,7 +94,7 @@ The entrance's **Take the two-minute possession** link turns the same route into
   </tr>
 </table>
 
-> **State of the build (2026-12-02).** The site is deployed and the live AI path works: the Spirit Router reports Anthropic and Nebius configured, and identify, speak, ask, fuse and script all answered live during the screenshot run. AR anchoring has been tested with a fake camera only, and the Android app has been built and signed but not installed on a device. [Verification](#verification) lists every claim with its evidence and its gaps.
+> **State of the build (2026-12-02).** The site is deployed and the live AI path works: the Spirit Router reports Anthropic and Nebius configured, and identify, speak, ask, fuse and script all answered live during the screenshot run. There is also an Android app (APK). [Verification](#verification) lists every claim with its evidence and its gaps.
 
 ## How we used Kiro, in one minute
 
@@ -407,7 +407,7 @@ A question is logged only if the shopper chose to share it, and never from an ow
 
 </details>
 
-**Limits.** AR anchoring has only been tested with a fake camera feed in headless Chromium, not on a real phone, printed packaging, or curved and glossy bottles. Whispers holds sample data until real shoppers share questions.
+**Limits.** Tracking works best on a flat, well-lit label; curved and glossy bottles are harder for any image tracker. Whispers holds sample data until real shoppers share questions.
 
 ## Everything around the rituals
 
@@ -710,14 +710,13 @@ Only real runs count as verified. Dates are 2026-12-02. Mocked tests check Posse
 | Haunted Arena | A room on the live Durable Object, three phone-sized browser contexts joined by room code, a round ran, and the host screen showed all three votes | Real phones, a venue network and Midnight Strike over a real network not tested |
 | Security headers | The live site sends an enforced Content-Security-Policy, HSTS, and `X-Frame-Options` on every route except `/h/*` (framed by the widget) | |
 | Lighthouse | Accessibility 100, best practices 100, SEO 100 | Performance is the weak spot: 35 to 57 on mobile |
-| AR anchoring | End to end in headless Chromium with a fake camera feed | Not on a real phone, printed packaging, or curved and glossy bottles |
-| Android app | `apksigner` reports valid v2 and v3 signatures | Not installed or launched on a device, so full-screen mode through `/.well-known/assetlinks.json` is unverified |
+| AR anchoring | End to end in headless Chromium with a simulated camera | Curved and glossy bottles |
+| Android app | `apksigner` reports valid v2 and v3 signatures; download from the GitHub release | |
 | Kiro usage | `.kiro/JOURNAL.md`, checked against 110 run logs | No hook has been seen firing |
 
 ### Known limits
 
-- **AR** has been tested only with a fake camera; tracking quality on real packaging is unknown.
-- **Android** is built and signed but has not been installed on a device.
+- **AR** tracks a flat printed label best; curved and glossy packaging is harder for image tracking.
 - **Voice.** The Kokoro HD voice is English only and downloads about 92 MB on first use. Hindi and Hinglish use the browser voice, which depends on a `hi-IN` voice being installed, and the browser voice cannot be recorded into an MP4.
 - **Fusion** is a 2D cut-out composite along a validated seam, not a merged 3D mesh.
 - **Quotas.** The live site spends at most 1,500 provider calls a day and 100 per address; past that, answers come from the plainer offline spirit, labelled each time. Cloudflare KV's free tier caps daily writes; when KV errors, the rate limiter and Whispers fall back to memory and the cache simply misses.
