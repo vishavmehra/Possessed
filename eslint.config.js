@@ -22,6 +22,10 @@ export default tseslint.config(
       'widget/scripts/**', // Node build script, not app code
       'worker/.wrangler/**',
       'scratch/**', // agents' throwaway scripts; gitignored
+      'possessed-film/**', // submission media projects (gitignored)
+      'possessed-walkthrough/**',
+      'possessed-devpost/**',
+      '_possessed_snapshots/**',
       'coverage/**',
       'test-results/**',
       'playwright-report/**',

@@ -107,6 +107,8 @@ test.describe('keyboard-only reachability', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
   for (const { route, action, find } of PRIMARY) {
     test(`${route}: Tab reaches "${action}"`, async ({ page }, testInfo) => {
+      // The operating table is the heaviest 3D scene; on CI's software renderer each Tab round trip waits on a busy main thread.
+      test.slow(route.startsWith('/stitch'), 'Stitch renders the operating table in WebGL')
       await page.goto(route)
       await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
       await settle(page, 1500)

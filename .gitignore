@@ -33,3 +33,9 @@ __pycache__/
 !.dev.vars.example
 # generated from THIRD_PARTY_NOTICES.txt by the prebuild script
 /public/third-party-notices.txt
+
+# Submission media kept beside the code (demo film, walkthrough, Devpost copy, snapshots); local only
+/possessed-film/
+/possessed-walkthrough/
+/possessed-devpost/
+/_possessed_snapshots/

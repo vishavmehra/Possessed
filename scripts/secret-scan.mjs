@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep, basename, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'scratch', '.git', '.wrangler', 'coverage', 'test-results', 'playwright-report', '.remember', '__fixtures__'])
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'scratch', 'possessed-film', 'possessed-walkthrough', 'possessed-devpost', '_possessed_snapshots', '.git', '.wrangler', 'coverage', 'test-results', 'playwright-report', '.remember', '__fixtures__'])
 const SKIP_FILES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'])
 // Local-only secret files are gitignored by policy (.gitignore); they legitimately hold secrets.
 const LOCAL_SECRET_FILE = /^(\.dev\.vars|\.env(\.(?!example$)[^/]+)?)$/
