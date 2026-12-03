@@ -1,31 +1,37 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Possessed logo: a lime ring around an open bone-white eye" width="72" height="72">
+<img src="public/favicon.svg" alt="Possessed logo: a lime ring around an open bone-white eye" width="88" height="88">
 
 # Possessed
 
 ### Every product on Earth just got a soul.
 
+**Scan it. Awaken it. Stitch it. Unleash it. Haunt the world with it.**
+
 Possessed turns a photo of a real product into a living character with a face, one of twelve personalities and a voice, cut out on your own device and ready to talk. The same creature then works for the brand: it stars in MP4 reels, stands on the real packaging to answer shoppers from the label's facts, and reports back what those shoppers asked.
 
-[![Kiroween 2026: Frankenstein](https://img.shields.io/badge/Kiroween%202026-Frankenstein-8B5CF6)](#the-problem-and-the-idea) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-built-possessed) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![React 19 and Three.js](https://img.shields.io/badge/React%2019-Three.js-61DAFB?logo=threedotjs&logoColor=white)](#3d-scene) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![Tests: 3,432 passing](https://img.shields.io/badge/tests-3%2C432%20passing-B6FF3B)](#testing-and-quality) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Kiroween 2026: Frankenstein](https://img.shields.io/badge/Kiroween%202026-Frankenstein-8B5CF6)](#the-problem-and-the-idea) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-built-possessed) [![CI](https://github.com/vishavmehra/Possessed/actions/workflows/ci.yml/badge.svg)](https://github.com/vishavmehra/Possessed/actions/workflows/ci.yml) [![Tests: 3,432 passing](https://img.shields.io/badge/tests-3%2C432%20passing-B6FF3B)](#testing-and-quality) [![Lighthouse accessibility 100](https://img.shields.io/badge/Lighthouse%20accessibility-100-B6FF3B)](#verification) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![React 19 and Three.js](https://img.shields.io/badge/React%2019-Three.js-61DAFB?logo=threedotjs&logoColor=white)](#3d-scene) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![Android app](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](#downloads) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 
-[**Try it**](#try-it) · [**Judge account**](#judge-account) · [The five rituals](#the-five-rituals) · [Architecture](#architecture) · [How Kiro built it](#how-kiro-built-possessed) · [Testing](#testing-and-quality) · [Verification](#verification) · [Run it locally](#run-it-locally)
+[**Watch**](#watch) · [**Try it**](#try-it) · [**Judge account**](#judge-account) · [**Downloads**](#downloads) · [The five rituals](#the-five-rituals) · [Architecture](#architecture) · [How Kiro built it](#how-kiro-built-possessed) · [Testing](#testing-and-quality) · [Run it locally](#run-it-locally)
 
 <img src=".github/readme/hero.jpg" alt="The Possessed entrance: the line 'Your products are not dead. Just waiting.' beside a stone doorway with a ketchup bottle called Madame Squeez, a speech bubble and a specimen label" width="900">
 
 </div>
 
-<!--
 ## Watch
 
-Uncomment this section once both YouTube links exist, and fill in the lengths.
+<table>
+  <tr>
+    <td width="50%"><a href="https://youtu.be/rMWjKbn6NWU"><img src=".github/readme/watch-demo.jpg" alt="Play the demo film on YouTube: IT'S ALIVE. Madame Squeez, the ketchup bottle, saying 'I am not being dramatic.'" width="100%"></a></td>
+    <td width="50%"><a href="https://youtu.be/z3ygZE3CuI8"><img src=".github/readme/watch-walkthrough.jpg" alt="Play the full walkthrough on YouTube: FULL TOUR. Stitch, the Haunted Arena and Whispers" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>▶ Demo film</b> (2:59). A ketchup bottle wakes up and speaks, then the five rituals, Whispers, the Haunted Arena and how Kiro built it. Every shot is the live app.</td>
+    <td valign="top"><b>▶ Full walkthrough</b> (1:30:54). Every screen end to end, the 24 architecture diagrams explained, and the Kiro steering, specs, hooks, agents and MCP server. YouTube chapters jump to each part.</td>
+  </tr>
+</table>
 
-| Video | Link |
-|---|---|
-| **Demo film** (under 3 minutes): a real product summoned, possessed, stitched, unleashed and put back on its package | (YouTube link) |
-| **Full walkthrough**: every ritual and room end to end, then the architecture diagrams and the Kiro workflow explained | (YouTube link) |
--->
+Click a picture to play it on YouTube. Both videos have English subtitles, and the files are in [Downloads](#downloads).
 
 ## Try it
 
@@ -35,9 +41,9 @@ Uncomment this section once both YouTube links exist, and fill in the lengths.
 |---|---|
 | **Live app** | <https://app.possessed.workers.dev> |
 | **Judge sign-in** | <https://app.possessed.workers.dev/judge> |
-| **Android app** | [`possessed.apk`](https://github.com/vishavmehra/Possessed/releases/download/v1.0.0/possessed.apk) from GitHub release v1.0.0 (1.4 MB), also served by the site at [`/downloads/possessed.apk`](https://app.possessed.workers.dev/downloads/possessed.apk) |
+| **Android app** | See [Downloads](#downloads) |
 
-The web app needs no install and runs in a current desktop or phone browser. **On Android**, Chrome may warn that the APK "can be harmful"; that is the standard warning for any app downloaded outside the Play Store. Open the file and allow installs from that source. The app is a signed Trusted Web Activity that opens the live site, so it needs the network on first launch ([Android app](#android-app)).
+The web app needs no install and runs in a current desktop or phone browser.
 
 ### Judge account
 
@@ -94,7 +100,45 @@ The entrance's **Take the two-minute possession** link turns the same route into
   </tr>
 </table>
 
-> **State of the build (2026-12-02).** The site is deployed and the live AI path works: the Spirit Router reports Anthropic and Nebius configured, and identify, speak, ask, fuse and script all answered live during the screenshot run. There is also an Android app (APK). [Verification](#verification) lists every claim with its evidence and its gaps.
+> **State of the build (2026-12-03).** The site is deployed and the live AI path works: the Spirit Router reports Anthropic and Nebius configured, and identify, speak, ask, fuse and script all answered live during the screenshot run. The Android app and both videos are published as GitHub releases. [Verification](#verification) lists every claim with its evidence and its gaps.
+
+## Downloads
+
+Everything is attached to this repository's GitHub releases: the Android app in [v1.0.0](https://github.com/vishavmehra/Possessed/releases/tag/v1.0.0) and the two videos in [videos](https://github.com/vishavmehra/Possessed/releases/tag/videos).
+
+| File | What it is | Size |
+|---|---|---|
+| [`possessed.apk`](https://github.com/vishavmehra/Possessed/releases/download/v1.0.0/possessed.apk) | The Android app: a signed Trusted Web Activity that opens the live site. The site also serves it at [`/downloads/possessed.apk`](https://app.possessed.workers.dev/downloads/possessed.apk) | 1.4 MB |
+| [`possessed-demo.mp4`](https://github.com/vishavmehra/Possessed/releases/download/videos/possessed-demo.mp4) with [subtitles](https://github.com/vishavmehra/Possessed/releases/download/videos/possessed-demo.srt) | The demo film, 2:59 at 1920 x 1080 | 102 MB |
+| [`possessed-walkthrough.mp4`](https://github.com/vishavmehra/Possessed/releases/download/videos/possessed-walkthrough.mp4) with [subtitles](https://github.com/vishavmehra/Possessed/releases/download/videos/possessed-walkthrough.srt) | The full walkthrough, 1:30:54 at 1920 x 1080 | 748 MB |
+
+**Installing the APK.** Chrome may warn that the file "can be harmful"; that is the standard warning for any app downloaded outside the Play Store. Open the file and allow installs from that source. The app needs the network on first launch ([Android app](#android-app)).
+
+## At a glance
+
+<table>
+  <tr>
+    <td align="center" width="25%"><h3>5</h3>rituals, from a photo to the real package</td>
+    <td align="center" width="25%"><h3>12 + 12</h3>personalities, each with a cursed twin</td>
+    <td align="center" width="25%"><h3>3</h3>languages: English, Hindi, Hinglish</td>
+    <td align="center" width="25%"><h3>5 x 3</h3>reel formats times hook styles, exported as MP4</td>
+  </tr>
+  <tr>
+    <td align="center"><h3>3,432</h3>unit and property tests passing</td>
+    <td align="center"><h3>92</h3>browser tests, 38 of them accessibility</td>
+    <td align="center"><h3>24</h3>architecture diagrams, all below</td>
+    <td align="center"><h3>104</h3>headless Kiro jobs, 12 specs, 11 MCP tools</td>
+  </tr>
+</table>
+
+**What makes it different**
+
+| | |
+|---|---|
+| **The photo stays home.** The product is cut out by a neural segmenter on your own device; only a 512 px crop of the product ever leaves it. [Summon](#i-summon) | **Lip-sync that tells the truth.** Nine mouth shapes timed to the voice, and the studio prints how they are timed, so a guessed mouth is never called lip-sync. [Possess](#ii-possess) |
+| **The lightning waits for the data.** The fusion show is one GSAP timeline that pauses at two gates until the real fusion is computed and saved. [Stitch](#iii-stitch) | **The preview is the export.** One pure `renderFrame` function drives both, and the MP4 is encoded in the browser with WebCodecs. [Unleash](#iv-unleash) |
+| **Answers with receipts.** On the real package, the creature answers shoppers only from verified facts, inside the brand's rules, and shows which facts it used. [Haunt](#v-haunt) | **Packaging that listens.** Questions shoppers choose to share become topics, information gaps and drafted label fixes. [Whispers](#whispers-what-shoppers-asked) |
+| **Honest labels everywhere.** Every guess, offline answer, demo record and fictional concept says so on screen. [Honest by design](#honest-by-design) | **Kiro did the engineering.** Steering, EARS specs, headless jobs, custom agents, hooks, skills and our own MCP server, with a journal of real runs. [How Kiro built Possessed](#how-kiro-built-possessed) |
 
 ## How we used Kiro, in one minute
 
@@ -112,6 +156,7 @@ The full account, including what failed and what Kiro did not do, is in [How Kir
 
 ## Contents
 
+- [Watch](#watch), [Try it](#try-it) with the [judge account](#judge-account), [Downloads](#downloads) and [At a glance](#at-a-glance)
 - [How we used Kiro, in one minute](#how-we-used-kiro-in-one-minute)
 - [The problem and the idea](#the-problem-and-the-idea): who it is for, and the labels that keep it honest
 - [The five rituals](#the-five-rituals)
@@ -657,7 +702,7 @@ On the left is everything a job is given. In the middle, a small runner starts o
 
 <a href=".github/readme/arch/23-testing-and-quality.png"><img src=".github/readme/arch/23-testing-and-quality.png" alt="Testing and quality: what was written (unit, property, tooling, Playwright and accessibility tests), the CI gates in order, and what is kept out of CI on purpose (golden frames, Kiro hooks, npm run verify)" width="900"></a>
 
-Across the top is what was written, in the middle the CI gates in order, and at the bottom what stays out of CI on purpose: golden-frame comparison depends on the GPU, so it is a local tool, and the Kiro hooks run checks on save. The counts in the diagram match the table below. The last box is the honest one: the CI end-to-end job has not yet passed on Linux, the budgets are proposals, and one golden baseline is committed.
+Across the top is what was written, in the middle the CI gates in order, and at the bottom what stays out of CI on purpose: golden-frame comparison depends on the GPU, so it is a local tool, and the Kiro hooks run checks on save. The counts in the diagram match the table below. The last box is the honest one: the budgets are proposals and one golden baseline is committed. The diagram predates 2026-12-03, when the CI end-to-end job first passed on Linux (45 of 45 smoke, route, reduced-motion and keyboard tests).
 
 ### Run every layer
 
@@ -703,7 +748,7 @@ Only real runs count as verified. Dates are 2026-12-02 and 2026-12-03. Mocked te
 |---|---|---|
 | Unit and property tests | `npm test`: 3,432 tests in 223 files, all passing | Coverage is not measured; the count is tests, not lines |
 | Typecheck and lint | Three typecheck projects exit 0; ESLint reports 0 errors | Warnings are not counted here |
-| Browser tests | 92 Playwright tests passing against the dev server, including 38 accessibility tests (axe-core on 15 routes at desktop and phone width). On the live site after the 2026-12-03 deploy, smoke, routes, journeys D (Unleash, including an export pressed while the HD voice records) and E (Haunt) and the judge sign-in ran: 51 of 51 passed. The accessibility suite passed on the live site on 2026-12-02 | Chromium only. The CI end-to-end job is advisory and has not yet passed on Linux CI |
+| Browser tests | 92 Playwright tests passing against the dev server, including 38 accessibility tests (axe-core on 15 routes at desktop and phone width). On the live site after the 2026-12-03 deploy, smoke, routes, journeys D (Unleash, including an export pressed while the HD voice records) and E (Haunt) and the judge sign-in ran: 51 of 51 passed. The accessibility suite passed on the live site on 2026-12-02 | Chromium only. The CI end-to-end job is advisory; it runs 45 of the 92 tests and passed on Linux for the first time on 2026-12-03 |
 | Live AI through the Spirit Router | `/api/health` reports Anthropic and Nebius configured. During the screenshot run, identify (**Spirit: live**), speak, ask, fuse and script all answered live | No live request that fell through to Nebius is recorded; the adapter is covered by mocked tests, and its model ids were checked against Nebius's model list |
 | On-device segmentation | In Chromium the segmenter reported "neural, GPU" and a mask covering 12% of the frame for the example photo | Other browsers not recorded |
 | MP4 export | Files exported at 720 x 1280 and 1080 x 1920 were H.264 with an AAC track, and the frame count equalled duration x 30 fps | Checked in Chrome and Edge; Firefox, Safari and phones not tested |
