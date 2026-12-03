@@ -107,8 +107,16 @@ test.describe('keyboard-only reachability', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
   for (const { route, action, find } of PRIMARY) {
     test(`${route}: Tab reaches "${action}"`, async ({ page }, testInfo) => {
-      // The operating table is the heaviest 3D scene; on CI's software renderer each Tab round trip waits on a busy main thread.
-      test.slow(route.startsWith('/stitch'), 'Stitch renders the operating table in WebGL')
+      // The operating table is the heaviest 3D scene. On CI's software renderer it starves the main thread, so Tab round trips
+      // time out (60 s, and 180 s with test.slow). The controls are DOM either way, so CI walks Stitch's no-WebGL flat table.
+      if (process.env.CI && route.startsWith('/stitch')) {
+        await page.addInitScript(() => {
+          const get = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+            return /^(webgl2?|experimental-webgl)$/.test(type) ? null : (get as (...a: unknown[]) => RenderingContext | null).call(this, type, ...rest)
+          } as typeof get
+        })
+      }
       await page.goto(route)
       await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
       await settle(page, 1500)
