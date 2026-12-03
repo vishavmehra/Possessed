@@ -16,7 +16,7 @@ export function ControlsPanel({ ctl, onPickFile, className }: { ctl: SummonContr
     <div className={cn('flex flex-col gap-6', className)}>
       <header className="flex flex-col gap-4">
         {/* md+ title; mobile shows a compact one above the stage (SummonPage) */}
-        <h1 className="font-display text-display text-bone max-md:hidden lg:text-title 2xl:text-display">{copy.title}</h1>
+        <h1 className="font-display text-display text-bone max-md:hidden lg:text-title">{copy.title}</h1>
         <p className="max-w-[62ch] text-lead text-ash">{copy.intro}</p>
       </header>
 

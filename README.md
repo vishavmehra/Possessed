@@ -8,7 +8,7 @@
 
 Possessed turns a photo of a real product into a living character with a face, one of twelve personalities and a voice, cut out on your own device and ready to talk. The same creature then works for the brand: it stars in MP4 reels, stands on the real packaging to answer shoppers from the label's facts, and reports back what those shoppers asked.
 
-[![Kiroween 2026: Frankenstein](https://img.shields.io/badge/Kiroween%202026-Frankenstein-8B5CF6)](#the-problem-and-the-idea) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-built-possessed) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![React 19 and Three.js](https://img.shields.io/badge/React%2019-Three.js-61DAFB?logo=threedotjs&logoColor=white)](#3d-scene) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![Tests: 3,409 passing](https://img.shields.io/badge/tests-3%2C409%20passing-B6FF3B)](#testing-and-quality) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Kiroween 2026: Frankenstein](https://img.shields.io/badge/Kiroween%202026-Frankenstein-8B5CF6)](#the-problem-and-the-idea) [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-1C1917)](#how-kiro-built-possessed) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#architecture) [![React 19 and Three.js](https://img.shields.io/badge/React%2019-Three.js-61DAFB?logo=threedotjs&logoColor=white)](#3d-scene) [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json) [![Tests: 3,432 passing](https://img.shields.io/badge/tests-3%2C432%20passing-B6FF3B)](#testing-and-quality) [![MCP server](https://img.shields.io/badge/MCP-possessed--mcp-1C1917?logo=modelcontextprotocol&logoColor=white)](#model-context-protocol-server) [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 
 [**Try it**](#try-it) · [**Judge account**](#judge-account) · [The five rituals](#the-five-rituals) · [Architecture](#architecture) · [How Kiro built it](#how-kiro-built-possessed) · [Testing](#testing-and-quality) · [Verification](#verification) · [Run it locally](#run-it-locally)
 
@@ -657,18 +657,18 @@ On the left is everything a job is given. In the middle, a small runner starts o
 
 <a href=".github/readme/arch/23-testing-and-quality.png"><img src=".github/readme/arch/23-testing-and-quality.png" alt="Testing and quality: what was written (unit, property, tooling, Playwright and accessibility tests), the CI gates in order, and what is kept out of CI on purpose (golden frames, Kiro hooks, npm run verify)" width="900"></a>
 
-Across the top is what was written, in the middle the CI gates in order, and at the bottom what stays out of CI on purpose: golden-frame comparison depends on the GPU, so it is a local tool, and the Kiro hooks run checks on save. The counts printed inside the diagram come from an earlier static `vitest list` and an earlier, smaller Playwright suite; the current numbers are in the table below. The last box is the honest one: the CI end-to-end job has not yet passed on Linux, the budgets are proposals, and one golden baseline is committed.
+Across the top is what was written, in the middle the CI gates in order, and at the bottom what stays out of CI on purpose: golden-frame comparison depends on the GPU, so it is a local tool, and the Kiro hooks run checks on save. The counts in the diagram match the table below. The last box is the honest one: the CI end-to-end job has not yet passed on Linux, the budgets are proposals, and one golden baseline is committed.
 
 ### Run every layer
 
 | Layer | Command | What it covers | Last result |
 |---|---|---|---|
-| Unit and property tests | `npm test` | Vitest with fast-check, beside the code in `src`, `shared` and `worker`. Provider traffic is mocked | **3,409 tests in 220 files, all passing** |
+| Unit and property tests | `npm test` | Vitest with fast-check, beside the code in `src`, `shared` and `worker`. Provider traffic is mocked | **3,432 tests in 223 files, all passing** |
 | Typecheck | `npm run typecheck`, `npm run typecheck:worker`, `npm run typecheck:tests` | App and shared code, the Worker, the Playwright specs | All three exit 0 |
 | Lint | `npm run lint` | ESLint over the repository | 0 errors |
 | Secret scan | `npm run secret-scan` | Key-shaped strings for Google, Anthropic, OpenAI, AWS, GitHub and Slack | Runs in CI |
 | Tooling tests | `npm run test:scripts` | The secret scan, bundle budget and image diff helpers | 17 passed |
-| Browser tests | `npm run e2e` | Playwright, Chromium: journeys A to E (Demo Crypt, Summon to Possess, Stitch, Unleash with MP4 export, Haunt), routes, smoke, keyboard, focus, reduced motion, and axe-core on 14 routes at 1440 x 900 and 390 x 844 | **89 passed** against the dev server, **36 of them accessibility tests** |
+| Browser tests | `npm run e2e` | Playwright, Chromium: journeys A to E (Demo Crypt, Summon to Possess, Stitch, Unleash with MP4 export, Haunt), routes, smoke, judge sign-in, keyboard, focus, reduced motion, and axe-core on 15 routes at 1440 x 900 and 390 x 844 | **92 passed** against the dev server, **38 of them accessibility tests** |
 | Golden frames | `npm run golden:diff` | Creature stage renders against approved frames (GPU-dependent) | Local tool |
 | Bundle budget | `npm run budget` (after `npm run build`) | Proposed size limits per chunk | Advisory |
 | Kiro hooks | `npm run kiro:selftest` | Hook helper scripts and `.kiro` config files | 14 checks pass |
@@ -697,13 +697,13 @@ Each line is a claim from this page and the quickest way to check it in the live
 
 ## Verification
 
-Only real runs count as verified. Dates are 2026-12-02. Mocked tests check Possessed's own logic around the providers and are never counted as proof that a model ran.
+Only real runs count as verified. Dates are 2026-12-02 and 2026-12-03. Mocked tests check Possessed's own logic around the providers and are never counted as proof that a model ran.
 
 | Claim | Evidence | Gaps |
 |---|---|---|
-| Unit and property tests | `npm test`: 3,409 tests in 220 files, all passing | Coverage is not measured; the count is tests, not lines |
+| Unit and property tests | `npm test`: 3,432 tests in 223 files, all passing | Coverage is not measured; the count is tests, not lines |
 | Typecheck and lint | Three typecheck projects exit 0; ESLint reports 0 errors | Warnings are not counted here |
-| Browser tests | 89 Playwright tests passing against the dev server, including 36 accessibility tests (axe-core on 14 routes at desktop and phone width). On the live site, journeys D (Unleash) and E (Haunt) plus the accessibility suite were re-run: 40 of 40 passed | Chromium only. The CI end-to-end job is advisory and has not yet passed on Linux CI |
+| Browser tests | 92 Playwright tests passing against the dev server, including 38 accessibility tests (axe-core on 15 routes at desktop and phone width). On the live site after the 2026-12-03 deploy, smoke, routes, journeys D (Unleash, including an export pressed while the HD voice records) and E (Haunt) and the judge sign-in ran: 51 of 51 passed. The accessibility suite passed on the live site on 2026-12-02 | Chromium only. The CI end-to-end job is advisory and has not yet passed on Linux CI |
 | Live AI through the Spirit Router | `/api/health` reports Anthropic and Nebius configured. During the screenshot run, identify (**Spirit: live**), speak, ask, fuse and script all answered live | No live request that fell through to Nebius is recorded; the adapter is covered by mocked tests, and its model ids were checked against Nebius's model list |
 | On-device segmentation | In Chromium the segmenter reported "neural, GPU" and a mask covering 12% of the frame for the example photo | Other browsers not recorded |
 | MP4 export | Files exported at 720 x 1280 and 1080 x 1920 were H.264 with an AAC track, and the frame count equalled duration x 30 fps | Checked in Chrome and Edge; Firefox, Safari and phones not tested |
